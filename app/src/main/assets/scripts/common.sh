@@ -298,6 +298,27 @@ copy_db_with_sidecars() {
     done
 }
 
+# A Firefox logins.json is non-empty when "logins" contains at least one
+# object. Most builds write compact JSON, but tolerate whitespace and line
+# breaks so a pretty-printed file is not mistaken for an empty one.
+gecko_logins_json_has_entries() {
+    local file="$1"
+    [ -f "$file" ] || return 1
+    tr -d '[:space:]' < "$file" 2>/dev/null | grep -q '"logins":\[{' 2>/dev/null
+}
+
+# 0 = source logins.json/key4.db may be copied, 1 = keep the target's
+# passwords. key4.db decrypts logins.json, so the two files must always move
+# together: replacing only key4.db would make the target's saved passwords
+# unreadable.
+gecko_should_copy_logins() {
+    local dst_logins="$1"
+    if gecko_logins_json_has_entries "$dst_logins"; then
+        return 1
+    fi
+    return 0
+}
+
 # Same-engine SQLite databases must be merged, not replaced: the target may
 # already contain the user's own history, bookmarks and cookies. Stage the
 # source copy beside the target and let the app merge it after the shell phase.

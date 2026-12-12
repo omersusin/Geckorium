@@ -45,6 +45,10 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             isDebuggable = true
+            // When CI provides a stable signing key, use it for debug builds
+            // too. Otherwise every CI run gets a fresh debug key and cannot
+            // update the previous test install.
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
         release {
             isMinifyEnabled = true

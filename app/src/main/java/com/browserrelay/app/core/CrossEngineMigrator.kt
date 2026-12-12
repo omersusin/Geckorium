@@ -1326,7 +1326,7 @@ class CrossEngineMigrator(private val context: Context) {
                         "mv -f ${BrowserPaths.q(staged + suffix)} " +
                         "${BrowserPaths.q(target + suffix)} || ok=0; fi"
                 } + "; " +
-                "if [ \"$ok\" = 1 ]; then echo __SWAPPED__; else echo __SIDECAR_FAILED__; fi; " +
+                "if [ \"\$ok\" = 1 ]; then echo __SWAPPED__; else echo __SIDECAR_FAILED__; fi; " +
                 "else echo __SWAP_FAILED__; fi"
         )
         if (!swap.stdout.contains("__SWAPPED__")) {

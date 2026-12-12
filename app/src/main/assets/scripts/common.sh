@@ -354,11 +354,25 @@ replace_path_transactionally() {
     local old="${dst}.trestle-old"
     rm -rf "$staged" "$old" 2>/dev/null
     if [ -d "$src" ]; then
-        mkdir -p "$staged" 2>/dev/null
-        cp -rf "$src/." "$staged/" 2>/dev/null
+        # Check cp directly. mkdir creates $staged even when the copy fails,
+        # so testing only for the directory would install a partial session
+        # store and delete the old target.
+        if ! mkdir -p "$staged" 2>/dev/null; then
+            log_error "Staging failed: $desc (target preserved)"
+            return 1
+        fi
+        if ! cp -rf "$src/." "$staged/" 2>/dev/null; then
+            rm -rf "$staged" 2>/dev/null
+            log_error "Staging copy failed: $desc (target preserved)"
+            return 1
+        fi
     else
         mkdir -p "$(dirname "$dst")" 2>/dev/null
-        cp -f "$src" "$staged" 2>/dev/null
+        if ! cp -f "$src" "$staged" 2>/dev/null; then
+            rm -f "$staged" 2>/dev/null
+            log_error "Staging copy failed: $desc (target preserved)"
+            return 1
+        fi
     fi
     if [ ! -e "$staged" ]; then
         rm -rf "$staged" 2>/dev/null

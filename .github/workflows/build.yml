@@ -2,10 +2,47 @@ name: Build APK
 
 on:
   push:
-    branches: [ main, master, dev, dev2 ]
+    branches: [ main, master, dev, dev2, "fix/**" ]
+  pull_request:
   workflow_dispatch:
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        cache: 'gradle'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        validate-wrappers: false
+
+    - name: Ensure Gradle Wrapper
+      run: |
+        gradle wrapper --gradle-version 8.6
+        chmod +x gradlew
+
+    - name: Unit tests
+      run: ./gradlew testDebugUnitTest --no-daemon
+
+    - name: Shell syntax
+      run: |
+        for f in app/src/main/assets/scripts/*.sh; do
+          sh -n "$f"
+        done
+
+    - name: Shell tests
+      run: sh app/src/test/shell/logins_guard_test.sh
+
   build:
     runs-on: ubuntu-latest
 
@@ -31,17 +68,48 @@ jobs:
         chmod +x gradlew
 
     - name: Prepare Keystore
+      env:
+        KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
       run: |
-        if [ ! -f app/keystore.jks ]; then
+        if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+          printf '%s' "$KEYSTORE_B64" | base64 -d > app/keystore.jks
+          echo "RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_ALIAS=browsermover" >> "$GITHUB_ENV"
+          echo "SIGNING_MODE=stable" >> "$GITHUB_ENV"
+          {
+            echo "### Signing: stable"
+            echo "Using RELEASE_KEYSTORE_B64 / RELEASE_STORE_PASSWORD. New APKs can update older installs signed with this key."
+          } >> "$GITHUB_STEP_SUMMARY"
+        else
+          # No repository secrets: generate a throwaway key so test builds
+          # still work. Every run gets a different key.
+          PASSWORD=$(openssl rand -hex 24)
           keytool -genkeypair \
             -alias browsermover \
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
             -keystore app/keystore.jks \
-            -storepass browsermover123 \
-            -keypass browsermover123 \
+            -storepass "$PASSWORD" \
+            -keypass "$PASSWORD" \
             -dname "CN=BrowserDataMover, OU=Dev, O=Dev, L=Unknown, ST=Unknown, C=TR"
+          echo "RELEASE_STORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_ALIAS=browsermover" >> "$GITHUB_ENV"
+          echo "SIGNING_MODE=ephemeral" >> "$GITHUB_ENV"
+          {
+            echo "### Signing: EPHEMERAL (test builds)"
+            echo ""
+            echo "RELEASE_KEYSTORE_B64 / RELEASE_STORE_PASSWORD are not set, so debug and release APKs are signed with a new key on every run."
+            echo "These APKs **cannot be installed over an existing build**: uninstall the old app once before installing this artifact."
+            echo ""
+            echo "To make future CI builds updateable, add the two repository secrets:"
+            echo '```'
+            echo "base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/browser-relay"
+            echo "printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/browser-relay"
+            echo '```'
+            echo "The keystore must use alias \`browsermover\` and the same password for the store and key."
+          } >> "$GITHUB_STEP_SUMMARY"
         fi
 
     - name: Build APKs
@@ -50,7 +118,7 @@ jobs:
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: BrowserDataMover-APKs
+        name: BrowserDataMover-APKs-${{ env.SIGNING_MODE }}
         path: |
           app/build/outputs/apk/debug/*.apk
           app/build/outputs/apk/release/*.apk

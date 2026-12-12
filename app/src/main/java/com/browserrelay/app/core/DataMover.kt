@@ -1,6 +1,7 @@
 package com.browserrelay.app.core
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import com.browserrelay.app.model.BrowserInfo
 import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.model.MigrationResult
@@ -9,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 
 class DataMover(private val context: Context) {
 
@@ -17,6 +19,7 @@ class DataMover(private val context: Context) {
         private const val SCRIPTS_DIR = "$WORK_DIR/scripts"
         private const val LOG_FILE = "$WORK_DIR/migration.log"
         private const val PUBLIC_LOG_DIR = "/sdcard/Download/BrowserRelay"
+        private const val MERGE_MANIFEST = "$WORK_DIR/gecko_merge_pending.tsv"
 
         private val SCRIPT_FILES = listOf(
             "scripts/common.sh",
@@ -24,6 +27,11 @@ class DataMover(private val context: Context) {
             "scripts/chromium_migrate.sh",
             "scripts/rollback.sh"
         )
+
+        private val DATABASE_SIDECARS = listOf("-wal", "-shm", "-journal")
+        private val DATABASE_SIDECARS_WITH_MAIN = listOf("", "-wal", "-shm", "-journal")
+        private val BACKUP_PATH_RE =
+            Regex("""^/data/local/tmp/browser_relay/backup_\d{8}_\d{6}$""")
 
         private val KNOWN_GECKO = setOf(
             "org.mozilla.firefox", "org.mozilla.firefox_beta",
@@ -185,6 +193,7 @@ class DataMover(private val context: Context) {
             }
 
             val patchFailures = mutableListOf<String>()
+            val mergeReports = mutableListOf<String>()
             if (exitCode == 0) {
                 emitProgress(onProgress, 6, "Finishing", "Finishing: patching and verifying the target profile...", 96)
                 if (engine == BrowserType.CHROMIUM) {
@@ -195,6 +204,9 @@ class DataMover(private val context: Context) {
                         patchFailures.addAll(verifyChromiumExtensions(sourcePkg, targetPkg))
                     }
                 } else if (engine == BrowserType.GECKO) {
+                    val (reports, mergeFailures) = mergeGeckoPending(targetPkg, onProgress)
+                    mergeReports.addAll(reports)
+                    patchFailures.addAll(mergeFailures)
                     if (options.includeExtensions) {
                         kotlinPatchGecko(sourcePkg, targetPkg).forEach {
                             if (!it.success) patchFailures.add(it.message)
@@ -211,7 +223,7 @@ class DataMover(private val context: Context) {
             }
 
             exportDiagnostics(sourcePkg, targetPkg, exitCode, errors, warnings + patchFailures, logLines)
-            buildResult(exitCode, errors, warnings, patchFailures, logLines)
+            buildResult(exitCode, errors, warnings, patchFailures, logLines, mergeReports)
 
         } catch (e: Exception) {
             exportDiagnostics(
@@ -247,6 +259,25 @@ class DataMover(private val context: Context) {
                 RootHelper.exec("rm -rf ${BrowserPaths.q(WORK_DIR)}/backup_*")
             }
             count
+        } catch (_: Exception) { 0 }
+    }
+
+    /**
+     * Explicit retention action from Settings. The newest [keep] backups stay
+     * untouched; older ones are deleted only after the user confirms. This is
+     * never called automatically, because a backup is the only way back from
+     * a migration that looked successful but was not.
+     */
+    suspend fun pruneBackups(keep: Int): Int = withContext(Dispatchers.IO) {
+        if (keep < 0) return@withContext 0
+        try {
+            val stale = listBackups().drop(keep)
+            var deleted = 0
+            for ((path, _) in stale) {
+                if (!BACKUP_PATH_RE.matches(path)) continue
+                if (RootHelper.exec("rm -rf ${BrowserPaths.q(path)}").success) deleted++
+            }
+            deleted
         } catch (_: Exception) { 0 }
     }
 
@@ -314,11 +345,165 @@ class DataMover(private val context: Context) {
                 val sanitized = jsonPatcher.sanitizeChromiumAccountState(dst.preferences)
                 if (!sanitized.success) results.add(sanitized)
             }
+            results.addAll(patchChromiumPathReferences(srcPkg, dstPkg))
         } else {
             results.add(JsonPatcher.PatchResult(false, "Could not locate Chromium profile for $dstPkg"))
         }
         return results
     }
+
+    /**
+     * Replace the source package name inside Chromium's SQLite databases.
+     * The shell script cannot do this reliably: Android ships no sqlite3 and
+     * the app deliberately does not bundle a per-ABI binary. Each database is
+     * copied to app cache, updated through Android's SQLite API, verified with
+     * PRAGMA quick_check, and only then swapped back atomically. A failure
+     * leaves the target database untouched.
+     */
+    private suspend fun patchChromiumPathReferences(
+        srcPkg: String,
+        dstPkg: String
+    ): List<JsonPatcher.PatchResult> {
+        val profile = try {
+            BrowserPaths.chromiumProfile(dstPkg)
+        } catch (_: Exception) {
+            null
+        } ?: return listOf(
+            JsonPatcher.PatchResult(false, "Chromium path rewrite: target profile not found")
+        )
+        val ownerUid = try { BrowserPaths.uid(dstPkg) } catch (_: Exception) { null }
+        val appUid = android.os.Process.myUid()
+        val databases = listOf(
+            profile.history,
+            profile.legacyCookies,
+            profile.networkCookies,
+            "${profile.profileDir}/Web Data",
+            "${profile.profileDir}/Favicons"
+        ).filter { BrowserPaths.exists(it) }.distinct()
+
+        val results = mutableListOf<JsonPatcher.PatchResult>()
+        for (target in databases) {
+            val name = target.substringAfterLast('/')
+            val local = File(
+                context.cacheDir,
+                "chromium_path_${name.replace(' ', '_')}_${System.nanoTime()}.db"
+            )
+            try {
+                if (!copyDbToCache(target, local.absolutePath, appUid)) {
+                    results.add(
+                        JsonPatcher.PatchResult(
+                            false, "$name: path rewrite skipped (database is unreadable)"
+                        )
+                    )
+                    continue
+                }
+                val changed = try {
+                    rewritePackageReferences(local.absolutePath, srcPkg, dstPkg)
+                } catch (e: Exception) {
+                    results.add(
+                        JsonPatcher.PatchResult(false, "$name: path rewrite failed: ${e.message}")
+                    )
+                    continue
+                }
+                if (changed == 0) continue
+                if (!installMergedDb(local.absolutePath, target, ownerUid)) {
+                    results.add(
+                        JsonPatcher.PatchResult(
+                            false,
+                            "$name: path rewrite could not be written back; target preserved"
+                        )
+                    )
+                } else {
+                    results.add(
+                        JsonPatcher.PatchResult(true, "$name: rewrote $changed row(s)")
+                    )
+                }
+            } finally {
+                for (suffix in DATABASE_SIDECARS_WITH_MAIN) {
+                    File(local.absolutePath + suffix).delete()
+                }
+            }
+        }
+        return results
+    }
+
+    private fun rewritePackageReferences(
+        path: String,
+        srcPkg: String,
+        dstPkg: String
+    ): Int {
+        val db = SQLiteDatabase.openDatabase(
+            path, null,
+            SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+        )
+        try {
+            db.rawQuery("PRAGMA journal_mode=DELETE", null).use { it.moveToFirst() }
+            val tables = mutableListOf<String>()
+            db.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table' " +
+                    "AND name NOT LIKE 'sqlite_%'",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) tables.add(cursor.getString(0))
+            }
+
+            var changed = 0
+            db.beginTransaction()
+            try {
+                for (table in tables) {
+                    val quotedTable = quoteIdentifier(table)
+                    val textColumns = mutableListOf<String>()
+                    db.rawQuery("PRAGMA table_info($quotedTable)", null).use { cursor ->
+                        val nameIndex = cursor.getColumnIndexOrThrow("name")
+                        val typeIndex = cursor.getColumnIndexOrThrow("type")
+                        while (cursor.moveToNext()) {
+                            val type = cursor.getString(typeIndex)
+                                ?.uppercase(Locale.US).orEmpty()
+                            // Empty affinity is SQLite's BLOB/no-type case;
+                            // only rewrite declared text columns.
+                            if (type.isEmpty() ||
+                                "CHAR" in type || "TEXT" in type || "CLOB" in type
+                            ) {
+                                textColumns.add(cursor.getString(nameIndex))
+                            }
+                        }
+                    }
+                    for (column in textColumns) {
+                        val quotedColumn = quoteIdentifier(column)
+                        val matches = db.rawQuery(
+                            "SELECT COUNT(*) FROM $quotedTable " +
+                                "WHERE INSTR($quotedColumn, ?) > 0",
+                            arrayOf(srcPkg)
+                        ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+                        if (matches <= 0) continue
+                        db.execSQL(
+                            "UPDATE $quotedTable SET $quotedColumn = " +
+                                "REPLACE($quotedColumn, ?, ?) " +
+                                "WHERE INSTR($quotedColumn, ?) > 0",
+                            arrayOf<Any>(srcPkg, dstPkg, srcPkg)
+                        )
+                        changed += matches.toInt()
+                    }
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+
+            val check = db.rawQuery("PRAGMA quick_check", null).use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+            if (check != null && !check.equals("ok", ignoreCase = true)) {
+                throw IllegalStateException("quick_check: $check")
+            }
+            return changed
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun quoteIdentifier(name: String): String =
+        "\"" + name.replace("\"", "\"\"") + "\""
 
     /**
      * The shell script copies fxaAppState.xml, but a failed cp/chown or a
@@ -565,6 +750,165 @@ class DataMover(private val context: Context) {
     }
 
     /**
+     * `gecko_migrate.sh` never replaces an existing places/cookies/formhistory
+     * database. It stages the source copy beside the target and writes a
+     * manifest. Merge the staged copy here, then swap the merged file in.
+     * A failure at any step leaves the target database untouched.
+     */
+    private suspend fun mergeGeckoPending(
+        targetPkg: String,
+        onProgress: suspend (MigrationResult.Progress) -> Unit
+    ): Pair<List<String>, List<String>> = withContext(Dispatchers.IO) {
+        val reports = mutableListOf<String>()
+        val failures = mutableListOf<String>()
+        val manifest = try {
+            RootHelper.exec("cat ${BrowserPaths.q(MERGE_MANIFEST)} 2>/dev/null").stdout
+        } catch (_: Exception) {
+            ""
+        }
+        val pending = GeckoMerge.parseManifest(manifest)
+        if (pending.isEmpty()) return@withContext (reports to failures)
+
+        emitProgress(
+            onProgress, 6, "Finishing",
+            "Merging ${pending.size} Gecko database(s) without replacing target data...", 97
+        )
+        val targetUid = try { BrowserPaths.uid(targetPkg) } catch (_: Exception) { null }
+        val appUid = android.os.Process.myUid()
+
+        for (item in pending) {
+            val srcLocal = File(context.cacheDir, "gecko_merge_src_${item.kind}.db")
+            val dstLocal = File(context.cacheDir, "gecko_merge_dst_${item.kind}.db")
+            try {
+                if (!copyDbToCache(item.source, srcLocal.absolutePath, appUid) ||
+                    !copyDbToCache(item.target, dstLocal.absolutePath, appUid)
+                ) {
+                    failures.add(
+                        "${item.kind}: the staged database could not be read; " +
+                            "the target database was preserved."
+                    )
+                    continue
+                }
+                val outcome = GeckoMerge.merge(
+                    GeckoMerge.Pending(item.kind, srcLocal.absolutePath, dstLocal.absolutePath)
+                )
+                if (!outcome.ok) {
+                    failures.add(outcome.detail)
+                    continue
+                }
+                if (!installMergedDb(dstLocal.absolutePath, item.target, targetUid)) {
+                    failures.add(
+                        "${item.kind}: the merged database could not be written back; " +
+                            "the target database was preserved."
+                    )
+                    continue
+                }
+                reports.add("Gecko merge: ${outcome.detail}")
+                cleanupStagedFiles(item.target)
+            } finally {
+                for (local in listOf(srcLocal, dstLocal)) {
+                    for (suffix in DATABASE_SIDECARS_WITH_MAIN) {
+                        File(local.absolutePath + suffix).delete()
+                    }
+                }
+            }
+        }
+        RootHelper.exec("rm -f ${BrowserPaths.q(MERGE_MANIFEST)} 2>/dev/null || true")
+        reports to failures
+    }
+
+    private suspend fun copyDbToCache(source: String, dest: String, ownerUid: Int): Boolean {
+        val commands = mutableListOf<String>()
+        commands.add(
+            "rm -f ${BrowserPaths.q(dest)} " +
+                DATABASE_SIDECARS.joinToString(" ") { BrowserPaths.q("$dest$it") }
+        )
+        commands.add("cp -f ${BrowserPaths.q(source)} ${BrowserPaths.q(dest)} 2>/dev/null")
+        for (suffix in DATABASE_SIDECARS) {
+            commands.add(
+                "[ -f ${BrowserPaths.q("$source$suffix")} ] && " +
+                    "cp -f ${BrowserPaths.q("$source$suffix")} " +
+                    "${BrowserPaths.q("$dest$suffix")} 2>/dev/null || true"
+            )
+        }
+        for (path in listOf(dest) + DATABASE_SIDECARS.map { "$dest$it" }) {
+            commands.add(
+                "[ -f ${BrowserPaths.q(path)} ] && " +
+                    "chown $ownerUid:$ownerUid ${BrowserPaths.q(path)} 2>/dev/null || true"
+            )
+            commands.add(
+                "[ -f ${BrowserPaths.q(path)} ] && " +
+                    "chmod 600 ${BrowserPaths.q(path)} 2>/dev/null || true"
+            )
+        }
+        commands.add("true")
+        RootHelper.execMultiple(commands)
+
+        val file = File(dest)
+        return file.isFile && file.length() > 0
+    }
+
+    private suspend fun installMergedDb(
+        local: String,
+        target: String,
+        ownerUid: String?
+    ): Boolean {
+        val staged = "$target.trestle-new"
+        val commands = mutableListOf<String>()
+        commands.add(
+            "rm -f ${BrowserPaths.q(staged)} " +
+                DATABASE_SIDECARS.joinToString(" ") { BrowserPaths.q("$staged$it") }
+        )
+        commands.add("cp -f ${BrowserPaths.q(local)} ${BrowserPaths.q(staged)} 2>/dev/null")
+        commands.add("chmod 600 ${BrowserPaths.q(staged)} 2>/dev/null || true")
+        if (!ownerUid.isNullOrBlank()) {
+            commands.add(
+                "chown $ownerUid:$ownerUid ${BrowserPaths.q(staged)} 2>/dev/null || true"
+            )
+        }
+        commands.add(
+            "command -v restorecon >/dev/null 2>&1 && " +
+                "restorecon -F ${BrowserPaths.q(staged)} 2>/dev/null || true"
+        )
+        // Atomic replace: if mv fails, the original database is still intact.
+        // Old WAL sidecars belong to the replaced file and are removed after
+        // the swap; the browser is stopped during the migration.
+        commands.add("mv -f ${BrowserPaths.q(staged)} ${BrowserPaths.q(target)} 2>/dev/null")
+        commands.add(
+            "rm -f ${BrowserPaths.q("$target-wal")} ${BrowserPaths.q("$target-shm")} " +
+                "${BrowserPaths.q("$target-journal")} 2>/dev/null || true"
+        )
+        if (!ownerUid.isNullOrBlank()) {
+            commands.add(
+                "chown $ownerUid:$ownerUid ${BrowserPaths.q(target)} 2>/dev/null || true"
+            )
+        }
+        commands.add("chmod 600 ${BrowserPaths.q(target)} 2>/dev/null || true")
+        commands.add(
+            "command -v restorecon >/dev/null 2>&1 && " +
+                "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
+        )
+        commands.add("true")
+        RootHelper.execMultiple(commands)
+
+        val size = try {
+            RootHelper.exec("stat -c %s ${BrowserPaths.q(target)} 2>/dev/null")
+                .stdout.trim().toLongOrNull()
+        } catch (_: Exception) {
+            null
+        }
+        return size != null && size == File(local).length()
+    }
+
+    private suspend fun cleanupStagedFiles(target: String) {
+        RootHelper.exec(
+            "rm -f " + DATABASE_SIDECARS_WITH_MAIN.joinToString(" ") {
+                BrowserPaths.q("$target.trestle-src$it")
+            } + " 2>/dev/null || true"
+        )
+    }
+
+    /**
      * 2.1.3 could only show the log in a dialog, which is hard to copy from a
      * phone. Write the same information to shared storage, together with the
      * profile paths and source/target file sizes needed to tell "copied to an
@@ -608,19 +952,29 @@ class DataMover(private val context: Context) {
             lines.takeLast(120).forEach { appendLine(it.take(500)) }
         }
         val tmp = File(context.cacheDir, "browser_relay_diagnostic.txt")
-        try { tmp.writeText(text) } catch (_: Exception) { }
+        val logTmp = File(context.cacheDir, "browser_relay_log.txt")
+        try { tmp.writeText(Privacy.redact(text)) } catch (_: Exception) { }
+        try {
+            // Read the private log through root and write a redacted copy for
+            // shared storage; never cp the raw log (it can contain URLs).
+            val rawLog = try {
+                RootHelper.exec("cat ${BrowserPaths.q(LOG_FILE)} 2>/dev/null").stdout
+            } catch (_: Exception) { "" }
+            logTmp.writeText(Privacy.redact(rawLog))
+        } catch (_: Exception) { }
         try {
             RootHelper.execMultiple(
                 listOf(
                     "mkdir -p ${BrowserPaths.q(PUBLIC_LOG_DIR)} 2>/dev/null || true",
                     "cp -f ${BrowserPaths.q(tmp.absolutePath)} ${BrowserPaths.q("$PUBLIC_LOG_DIR/diagnostic-latest.txt")} 2>/dev/null || true",
-                    "cp -f ${BrowserPaths.q(LOG_FILE)} ${BrowserPaths.q("$PUBLIC_LOG_DIR/migration-latest.log")} 2>/dev/null || true",
-                    "chmod 644 ${BrowserPaths.q("$PUBLIC_LOG_DIR/diagnostic-latest.txt")} " +
+                    "cp -f ${BrowserPaths.q(logTmp.absolutePath)} ${BrowserPaths.q("$PUBLIC_LOG_DIR/migration-latest.log")} 2>/dev/null || true",
+                    "chmod 600 ${BrowserPaths.q("$PUBLIC_LOG_DIR/diagnostic-latest.txt")} " +
                         "${BrowserPaths.q("$PUBLIC_LOG_DIR/migration-latest.log")} 2>/dev/null || true"
                 )
             )
         } catch (_: Exception) { }
         try { tmp.delete() } catch (_: Exception) { }
+        try { logTmp.delete() } catch (_: Exception) { }
     }
 
     private fun progressPct(p: Int, e: BrowserType) = if (e == BrowserType.GECKO) intArrayOf(12,22,45,70,85,92).getOrElse(p){92} else intArrayOf(8,22,38,52,62,75,85,92).getOrElse(p){95}
@@ -633,7 +987,8 @@ class DataMover(private val context: Context) {
         errs: List<String>,
         warns: List<String>,
         patchFailures: List<String>,
-        lines: List<String>
+        lines: List<String>,
+        mergeReports: List<String> = emptyList()
     ): MigrationResult {
         val hardScriptErrors = errs.filterNot { isBenignDiscoveryError(it) }
         return when {
@@ -644,12 +999,18 @@ class DataMover(private val context: Context) {
             }
             patchFailures.isNotEmpty() || hardScriptErrors.isNotEmpty() -> MigrationResult.Partial(
                 message = "The main data was copied, but some items need attention.",
-                successItems = listOf("Profile data copied to the target."),
+                successItems = (listOf("Profile data copied to the target.") + mergeReports).distinct(),
                 failedItems = (patchFailures + hardScriptErrors).distinct(),
                 logPath = LOG_FILE
             )
             else -> MigrationResult.Success(
-                "Migration successful!",
+                buildString {
+                    append("Migration successful!")
+                    if (mergeReports.isNotEmpty()) {
+                        append("\n")
+                        append(mergeReports.joinToString("\n"))
+                    }
+                },
                 warns.distinct(),
                 LOG_FILE
             )

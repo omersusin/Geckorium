@@ -542,7 +542,7 @@ class CrossEngineMigrator(private val context: Context) {
                 sourceGecko != null && targetChromium != null
             ) {
                 bridgeGeckoExtensions(
-                    sourceGecko, targetChromium, targetPkg, source,
+                    sourceGecko, targetChromium, targetPkg, source, target,
                     onProgress, warnings, pendingStoreUrls
                 )
             } else {
@@ -570,8 +570,10 @@ class CrossEngineMigrator(private val context: Context) {
             if (bridge.isNotEmpty()) {
                 warnings.add(
                     "Extension bridge: ${bridge.count { it.imported > 0 }} extension(s) had " +
-                        "settings converted; ${bridge.count { it.crxPath != null }} CRX file(s) " +
-                        "were downloaded. Store pages open after the tab restore; tap Add to Chrome."
+                        "settings converted; ${bridge.count { it.alreadyInstalled }} were already " +
+                        "installed and skipped the store; ${bridge.count { it.crxPath != null }} " +
+                        "CRX file(s) were downloaded. Store pages open after the tab restore; " +
+                        "tap Add to Chrome."
                 )
             }
             val path = htmlPath ?: jsonPath
@@ -609,6 +611,7 @@ class CrossEngineMigrator(private val context: Context) {
         val storeUrl: String,
         val imported: Int,
         val crxPath: String?,
+        val alreadyInstalled: Boolean = false,
         val warning: String? = null
     ) {
         fun describe(): String = buildString {
@@ -619,6 +622,7 @@ class CrossEngineMigrator(private val context: Context) {
             append(targetId)
             append(") imported=")
             append(imported)
+            if (alreadyInstalled) append(" already-installed")
             append(" crx=")
             append(crxPath ?: "-")
             append(" store=")
@@ -641,6 +645,7 @@ class CrossEngineMigrator(private val context: Context) {
         targetChromium: ChromiumProfile,
         targetPkg: String,
         source: List<ExtensionMigrator.Extension>,
+        target: List<ExtensionMigrator.Extension>,
         onProgress: suspend (MigrationResult.Progress) -> Unit,
         warnings: MutableList<String>,
         pendingStoreUrls: MutableList<String>
@@ -669,19 +674,22 @@ class CrossEngineMigrator(private val context: Context) {
             val outcome = try {
                 withTimeoutOrNull(90_000) {
                     bridgeOneGeckoExtension(
-                        sourceGecko, targetChromium, targetPkg, ext, publicDir, warnings
+                        sourceGecko, targetChromium, targetPkg, ext, target, publicDir, warnings
                     )
                 }
             } catch (e: Exception) {
                 BridgeOutcome(
                     ext.name, "", ext.name, "", 0, null,
-                    "bridge error: ${e.message}"
+                    warning = "bridge error: ${e.message}"
                 )
             }
             if (outcome == null) {
                 warnings.add("${ext.name}: extension bridge timed out.")
                 outcomes.add(
-                    BridgeOutcome(ext.name, "", ext.name, "", 0, null, "timed out")
+                    BridgeOutcome(
+                        ext.name, "", ext.name, "", 0, null,
+                        warning = "timed out"
+                    )
                 )
             } else {
                 outcome.warning?.let {
@@ -702,9 +710,37 @@ class CrossEngineMigrator(private val context: Context) {
         targetChromium: ChromiumProfile,
         targetPkg: String,
         ext: ExtensionMigrator.Extension,
+        target: List<ExtensionMigrator.Extension>,
         publicDir: String,
         warnings: MutableList<String>
     ): BridgeOutcome {
+        // The exact same add-on may already be installed (same ID or name).
+        // Resolving it through a web search and opening its store page would
+        // risk installing it twice and writing settings into the wrong ID;
+        // import straight into the installed extension instead.
+        val installed = target.firstOrNull { it.id.equals(ext.id, ignoreCase = true) }
+            ?: target.firstOrNull {
+                it.normalizedName.isNotBlank() && it.normalizedName == ext.normalizedName
+            }
+        if (installed != null) {
+            val (imported, warning) = importFirefoxStorage(
+                sourceGecko, targetChromium, targetPkg, ext, installed.id, warnings
+            )
+            return BridgeOutcome(
+                sourceName = ext.name,
+                targetId = installed.id,
+                targetName = installed.name,
+                storeUrl = "",
+                imported = imported,
+                crxPath = null,
+                alreadyInstalled = true,
+                warning = listOfNotNull(
+                    "already installed in the target; settings imported in place",
+                    warning
+                ).joinToString("; ")
+            )
+        }
+
         val store = ExtensionBridge.resolveStore(ext.name)
             ?: run {
                 // Equivalent add-ons sometimes use a different store title.
@@ -713,40 +749,14 @@ class CrossEngineMigrator(private val context: Context) {
                 val searchUrl = ExtensionBridge.storeSearchUrl(ext.name)
                 return BridgeOutcome(
                     ext.name, "", ext.name, searchUrl, 0, null,
-                    "no exact Chrome Web Store match; a store search page will open"
+                    warning = "no exact Chrome Web Store match; a store search page will open"
                 )
             }
 
-        // Read source storage before touching the target.
-        val storage = try {
-            FirefoxStorageReader.read(sourceGecko, ext.id, cacheRoot)
-        } catch (e: Exception) {
-            warnings.add("${ext.name}: Firefox storage read failed: ${e.message}")
-            null
-        }
-
-        var imported = 0
-        var warning: String? = null
-        if (storage != null && storage.values.isNotEmpty()) {
-            storage.warning?.let { warnings.add("${ext.name}: $it") }
-            val result = ExtensionBridge.importData(
-                targetPkg = targetPkg,
-                targetProfileDir = targetChromium.profileDir,
-                targetId = store.id,
-                targetName = store.name,
-                values = storage.values,
-                source = storage.source,
-                cacheDir = cacheRoot
-            )
-            if (result == null) {
-                warning = "storage conversion produced no values"
-            } else {
-                imported = result.valuesImported
-                result.warning?.let { warning = it }
-            }
-        } else {
-            warning = "no storage.local data was found in Firefox"
-        }
+        val (imported, storageWarning) = importFirefoxStorage(
+            sourceGecko, targetChromium, targetPkg, ext, store.id, warnings
+        )
+        var warning = storageWarning
 
         // Download the signed package for Bare's Install CRX flow. If the
         // store install succeeds, Chrome ignores the extra file.
@@ -772,6 +782,41 @@ class CrossEngineMigrator(private val context: Context) {
             crxPath = crx,
             warning = warning
         )
+    }
+
+    /**
+     * Read Firefox storage.local and convert it into the target Chromium
+     * extension's LevelDB. Kept separate so the already-installed path and the
+     * store-install path cannot drift apart.
+     */
+    private suspend fun importFirefoxStorage(
+        sourceGecko: GeckoProfile,
+        targetChromium: ChromiumProfile,
+        targetPkg: String,
+        ext: ExtensionMigrator.Extension,
+        targetId: String,
+        warnings: MutableList<String>
+    ): Pair<Int, String?> {
+        val storage = try {
+            FirefoxStorageReader.read(sourceGecko, ext.id, cacheRoot)
+        } catch (e: Exception) {
+            warnings.add("${ext.name}: Firefox storage read failed: ${e.message}")
+            null
+        }
+        if (storage == null || storage.values.isEmpty()) {
+            return 0 to "no storage.local data was found in Firefox"
+        }
+        storage.warning?.let { warnings.add("${ext.name}: $it") }
+        val result = ExtensionBridge.importData(
+            targetPkg = targetPkg,
+            targetProfileDir = targetChromium.profileDir,
+            targetId = targetId,
+            targetName = ext.name,
+            values = storage.values,
+            source = storage.source,
+            cacheDir = cacheRoot
+        ) ?: return 0 to "storage conversion produced no values"
+        return result.valuesImported to result.warning
     }
 
     /**
@@ -839,14 +884,19 @@ class CrossEngineMigrator(private val context: Context) {
     private suspend fun writeWorkText(content: String, target: String): String? {
         cacheRoot.mkdirs()
         val temp = File(cacheRoot, "report_${System.currentTimeMillis()}.txt")
+        val publicTemp = File(cacheRoot, "report_public_${System.currentTimeMillis()}.txt")
         return try {
             temp.writeText(content, Charsets.UTF_8)
+            publicTemp.writeText(Privacy.redact(content), Charsets.UTF_8)
             val result = RootHelper.execMultiple(listOf(
                 "mkdir -p ${BrowserPaths.q(WORK_DIR)}",
                 "cp -f ${BrowserPaths.q(temp.absolutePath)} ${BrowserPaths.q(target)}",
-                "chmod 644 ${BrowserPaths.q(target)}",
+                "chmod 600 ${BrowserPaths.q(target)}",
                 "mkdir -p ${BrowserPaths.q(PUBLIC_REPORT_DIR)} 2>/dev/null || true",
-                "cp -f ${BrowserPaths.q(target)} ${BrowserPaths.q(PUBLIC_REPORT_DIR)}/ " +
+                "cp -f ${BrowserPaths.q(publicTemp.absolutePath)} " +
+                    "${BrowserPaths.q(PUBLIC_REPORT_DIR)}/$(target.substringAfterLast('/')) " +
+                    "2>/dev/null || true",
+                "chmod 600 ${BrowserPaths.q("$PUBLIC_REPORT_DIR/${target.substringAfterLast('/')}")} " +
                     "2>/dev/null || true",
                 "command -v restorecon >/dev/null 2>&1 && " +
                     "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
@@ -856,6 +906,7 @@ class CrossEngineMigrator(private val context: Context) {
             null
         } finally {
             temp.delete()
+            publicTemp.delete()
         }
     }
 
@@ -1042,9 +1093,13 @@ class CrossEngineMigrator(private val context: Context) {
                 )
             }
             if (read.encryptedSkipped > 0) {
+                val hosts = read.encryptedHosts
+                val shown = hosts.take(8).joinToString(", ")
+                val extra = if (hosts.size > 8) " (+${hosts.size - 8} more)" else ""
                 warnings.add(
-                    "${read.encryptedSkipped} encrypted Chrome cookie(s) were skipped; " +
-                        "those sites may ask you to sign in again."
+                    "${read.encryptedSkipped} encrypted Chrome cookie(s) were skipped" +
+                        (if (shown.isNotBlank()) " for $shown$extra" else "") +
+                        "; those sites may ask you to sign in again."
                 )
             }
         } catch (e: Exception) {
@@ -1305,17 +1360,24 @@ class CrossEngineMigrator(private val context: Context) {
     private suspend fun exportLogToPublic() {
         try {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val raw = try {
+                RootHelper.exec("cat ${BrowserPaths.q(LOG_FILE)} 2>/dev/null").stdout
+            } catch (_: Exception) { "" }
+            val redacted = Privacy.redact(raw)
+            val tmp = File(context.cacheDir, "cross_engine_log_${System.currentTimeMillis()}.txt")
+            tmp.writeText(redacted, Charsets.UTF_8)
             RootHelper.exec(
                 "mkdir -p ${BrowserPaths.q(PUBLIC_REPORT_DIR)} 2>/dev/null || true; " +
-                    "cp -f ${BrowserPaths.q(LOG_FILE)} " +
+                    "cp -f ${BrowserPaths.q(tmp.absolutePath)} " +
                     "${BrowserPaths.q("$PUBLIC_REPORT_DIR/cross-engine-$stamp.log")} " +
                     "2>/dev/null || true; " +
-                    "cp -f ${BrowserPaths.q(LOG_FILE)} " +
+                    "cp -f ${BrowserPaths.q(tmp.absolutePath)} " +
                     "${BrowserPaths.q("$PUBLIC_REPORT_DIR/cross-engine-latest.log")} " +
                     "2>/dev/null || true; " +
-                    "chmod 644 ${BrowserPaths.q("$PUBLIC_REPORT_DIR/cross-engine-latest.log")} " +
+                    "chmod 600 ${BrowserPaths.q("$PUBLIC_REPORT_DIR/cross-engine-latest.log")} " +
                     "2>/dev/null || true"
             )
+            tmp.delete()
         } catch (_: Exception) {
         }
     }

@@ -976,6 +976,7 @@ internal object CrossEngineConverter {
             }
             val cookies = mutableListOf<SourceCookie>()
             var encrypted = 0
+            val encryptedHosts = LinkedHashSet<String>()
             db.rawQuery("SELECT * FROM cookies", null).use { c ->
                 val hostIdx = c.getColumnIndex("host_key")
                 val nameIdx = c.getColumnIndex("name")
@@ -997,6 +998,7 @@ internal object CrossEngineConverter {
                         // delegate, so this is rare. Never import ciphertext;
                         // it would be unreadable inside the other engine.
                         encrypted++
+                        if (host.isNotBlank()) encryptedHosts.add(host.trimStart('.'))
                         continue
                     }
                     val expiry = if (expIdx >= 0) c.getLong(expIdx) else 0L
@@ -1016,7 +1018,7 @@ internal object CrossEngineConverter {
                     )
                 }
             }
-            return CookieReadResult(cookies, encrypted)
+            return CookieReadResult(cookies, encrypted, encryptedHosts.toList())
         } finally {
             db.close()
         }
@@ -1457,7 +1459,7 @@ internal object CrossEngineConverter {
         return if (schemaVersion >= 16) seconds * 1000L else seconds
     }
 
-    private fun chromeToUnixMicros(value: Long): Long {
+    internal fun chromeToUnixMicros(value: Long): Long {
         if (value <= 0) return 0L
         return when {
             value >= CHROME_MICROSECOND_MIN -> {
@@ -1475,7 +1477,7 @@ internal object CrossEngineConverter {
         }
     }
 
-    private fun unixToChromeMicros(value: Long): Long {
+    internal fun unixToChromeMicros(value: Long): Long {
         if (value <= 0) return 0L
         val micros = when {
             value >= UNIX_MICROSECOND_MIN -> value
@@ -1500,7 +1502,7 @@ internal object CrossEngineConverter {
             "visit_count_local" in placeCols ||
             "is_local" in visitCols
 
-    private fun geckoRawToUnixMicros(value: Long, androidPlaces: Boolean): Long {
+    internal fun geckoRawToUnixMicros(value: Long, androidPlaces: Boolean): Long {
         if (value <= 0) return 0L
         return when {
             value >= CHROME_MICROSECOND_MIN -> {

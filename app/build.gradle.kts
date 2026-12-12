@@ -15,12 +15,28 @@ android {
         versionName = "2.6.0"
     }
 
+    // Release signing material never lives in the repository. CI generates an
+    // ephemeral keystore (or decodes a repository secret) and exports these
+    // variables for the build step. Without them assembleRelease still builds,
+    // producing an unsigned APK, instead of silently signing with a public
+    // password copied from the source tree.
+    val releaseStorePassword: String? =
+        providers.gradleProperty("RELEASE_STORE_PASSWORD").orNull
+            ?: providers.environmentVariable("RELEASE_STORE_PASSWORD").orNull
+    val releaseKeyAlias: String =
+        providers.gradleProperty("RELEASE_KEY_ALIAS").orNull
+            ?: providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
+            ?: "browsermover"
+    val releaseKeystore = file("keystore.jks")
+
     signingConfigs {
-        create("release") {
-            storeFile = file("keystore.jks")
-            storePassword = "browsermover123"
-            keyAlias = "browsermover"
-            keyPassword = "browsermover123"
+        if (releaseKeystore.exists() && !releaseStorePassword.isNullOrBlank()) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseStorePassword
+            }
         }
     }
 
@@ -29,6 +45,10 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             isDebuggable = true
+            // When CI provides a stable signing key, use it for debug builds
+            // too. Otherwise every CI run gets a fresh debug key and cannot
+            // update the previous test install.
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
         release {
             isMinifyEnabled = true
@@ -37,7 +57,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -84,4 +104,7 @@ dependencies {
     implementation("org.iq80.leveldb:leveldb:0.9")
     implementation("org.iq80.snappy:snappy:0.4")
     testImplementation("junit:junit:4.13.2")
+    // Android's android.jar only stubs org.json in local unit tests; the real
+    // implementation is needed for the prefs.js parser test.
+    testImplementation("org.json:json:20240303")
 }

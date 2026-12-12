@@ -200,7 +200,6 @@ main() {
     log_info "============================================"
 
     check_root
-    check_sqlite3
     check_package "$SRC" || exit 1
     check_package "$DST" || exit 1
 
@@ -410,34 +409,10 @@ main() {
     fi
 
     # ---- PHASE 5 ----
-    log_info "PHASE 5: SQLite PATCHING"
-
-    if [ -n "$SQLITE3_BIN" ]; then
-        for db_name in History Cookies "Web Data" "Login Data" Favicons; do
-            local db="${dst_profile}/${db_name}"
-            [ ! -f "$db" ] && continue
-
-            local tables
-            tables=$($SQLITE3_BIN "$db" "SELECT name FROM sqlite_master WHERE type='table';" 2>/dev/null)
-            local patched=0
-
-            for table in $tables; do
-                local cols
-                cols=$($SQLITE3_BIN "$db" "PRAGMA table_info([${table}]);" 2>/dev/null | awk -F'|' '{print $2}')
-                for col in $cols; do
-                    local cnt
-                    cnt=$($SQLITE3_BIN "$db" "SELECT COUNT(*) FROM [${table}] WHERE [${col}] LIKE '%${SRC}%';" 2>/dev/null)
-                    if [ -n "$cnt" ] && [ "$cnt" -gt 0 ] 2>/dev/null; then
-                        $SQLITE3_BIN "$db" "UPDATE [${table}] SET [${col}]=REPLACE([${col}],'${SRC}','${DST}') WHERE [${col}] LIKE '%${SRC}%';" 2>/dev/null
-                        patched=$((patched + cnt))
-                    fi
-                done
-            done
-            [ $patched -gt 0 ] && log_ok "SQLite: $db_name ($patched)"
-        done
-    else
-        log_info "sqlite3 not found, advanced SQLite path rewriting skipped (data is still copied)"
-    fi
+    # Package-name rewriting and SQLite integrity checks run in the Kotlin
+    # post-copy pass (DataMover.patchChromiumPathReferences). Android ships
+    # no sqlite3 binary, so the old shell path always skipped this silently.
+    log_info "PHASE 5: SQLITE PATCHING (handled by the Kotlin post-copy pass)"
 
     # ---- PHASE 6 ----
     log_info "PHASE 6: WEB STORAGE"
@@ -446,10 +421,6 @@ main() {
     safe_cp "${src_profile}/IndexedDB" "${dst_profile}/IndexedDB" "IndexedDB/"
     safe_cp "${src_profile}/databases" "${dst_profile}/databases" "WebSQL/"
     safe_cp "${src_profile}/Session Storage" "${dst_profile}/Session Storage" "Session Storage/"
-
-    verify_sqlite "${dst_profile}/History" "History"
-    verify_sqlite "${dst_profile}/Network/Cookies" "Network/Cookies"
-    verify_sqlite "${dst_profile}/Cookies" "Cookies"
 
     # ---- PHASE 7 ----
     log_info "PHASE 7: CLEANUP"

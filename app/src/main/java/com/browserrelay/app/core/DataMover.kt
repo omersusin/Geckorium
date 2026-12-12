@@ -1,6 +1,7 @@
 package com.browserrelay.app.core
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import com.browserrelay.app.model.BrowserInfo
 import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.model.MigrationResult
@@ -9,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 
 class DataMover(private val context: Context) {
 
@@ -343,11 +345,165 @@ class DataMover(private val context: Context) {
                 val sanitized = jsonPatcher.sanitizeChromiumAccountState(dst.preferences)
                 if (!sanitized.success) results.add(sanitized)
             }
+            results.addAll(patchChromiumPathReferences(srcPkg, dstPkg))
         } else {
             results.add(JsonPatcher.PatchResult(false, "Could not locate Chromium profile for $dstPkg"))
         }
         return results
     }
+
+    /**
+     * Replace the source package name inside Chromium's SQLite databases.
+     * The shell script cannot do this reliably: Android ships no sqlite3 and
+     * the app deliberately does not bundle a per-ABI binary. Each database is
+     * copied to app cache, updated through Android's SQLite API, verified with
+     * PRAGMA quick_check, and only then swapped back atomically. A failure
+     * leaves the target database untouched.
+     */
+    private suspend fun patchChromiumPathReferences(
+        srcPkg: String,
+        dstPkg: String
+    ): List<JsonPatcher.PatchResult> {
+        val profile = try {
+            BrowserPaths.chromiumProfile(dstPkg)
+        } catch (_: Exception) {
+            null
+        } ?: return listOf(
+            JsonPatcher.PatchResult(false, "Chromium path rewrite: target profile not found")
+        )
+        val ownerUid = try { BrowserPaths.uid(dstPkg) } catch (_: Exception) { null }
+        val appUid = android.os.Process.myUid()
+        val databases = listOf(
+            profile.history,
+            profile.legacyCookies,
+            profile.networkCookies,
+            "${profile.profileDir}/Web Data",
+            "${profile.profileDir}/Favicons"
+        ).filter { BrowserPaths.exists(it) }.distinct()
+
+        val results = mutableListOf<JsonPatcher.PatchResult>()
+        for (target in databases) {
+            val name = target.substringAfterLast('/')
+            val local = File(
+                context.cacheDir,
+                "chromium_path_${name.replace(' ', '_')}_${System.nanoTime()}.db"
+            )
+            try {
+                if (!copyDbToCache(target, local.absolutePath, appUid)) {
+                    results.add(
+                        JsonPatcher.PatchResult(
+                            false, "$name: path rewrite skipped (database is unreadable)"
+                        )
+                    )
+                    continue
+                }
+                val changed = try {
+                    rewritePackageReferences(local.absolutePath, srcPkg, dstPkg)
+                } catch (e: Exception) {
+                    results.add(
+                        JsonPatcher.PatchResult(false, "$name: path rewrite failed: ${e.message}")
+                    )
+                    continue
+                }
+                if (changed == 0) continue
+                if (!installMergedDb(local.absolutePath, target, ownerUid)) {
+                    results.add(
+                        JsonPatcher.PatchResult(
+                            false,
+                            "$name: path rewrite could not be written back; target preserved"
+                        )
+                    )
+                } else {
+                    results.add(
+                        JsonPatcher.PatchResult(true, "$name: rewrote $changed row(s)")
+                    )
+                }
+            } finally {
+                for (suffix in DATABASE_SIDECARS_WITH_MAIN) {
+                    File(local.absolutePath + suffix).delete()
+                }
+            }
+        }
+        return results
+    }
+
+    private fun rewritePackageReferences(
+        path: String,
+        srcPkg: String,
+        dstPkg: String
+    ): Int {
+        val db = SQLiteDatabase.openDatabase(
+            path, null,
+            SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+        )
+        try {
+            db.rawQuery("PRAGMA journal_mode=DELETE", null).use { it.moveToFirst() }
+            val tables = mutableListOf<String>()
+            db.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type='table' " +
+                    "AND name NOT LIKE 'sqlite_%'",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) tables.add(cursor.getString(0))
+            }
+
+            var changed = 0
+            db.beginTransaction()
+            try {
+                for (table in tables) {
+                    val quotedTable = quoteIdentifier(table)
+                    val textColumns = mutableListOf<String>()
+                    db.rawQuery("PRAGMA table_info($quotedTable)", null).use { cursor ->
+                        val nameIndex = cursor.getColumnIndexOrThrow("name")
+                        val typeIndex = cursor.getColumnIndexOrThrow("type")
+                        while (cursor.moveToNext()) {
+                            val type = cursor.getString(typeIndex)
+                                ?.uppercase(Locale.US).orEmpty()
+                            // Empty affinity is SQLite's BLOB/no-type case;
+                            // only rewrite declared text columns.
+                            if (type.isEmpty() ||
+                                "CHAR" in type || "TEXT" in type || "CLOB" in type
+                            ) {
+                                textColumns.add(cursor.getString(nameIndex))
+                            }
+                        }
+                    }
+                    for (column in textColumns) {
+                        val quotedColumn = quoteIdentifier(column)
+                        val matches = db.rawQuery(
+                            "SELECT COUNT(*) FROM $quotedTable " +
+                                "WHERE INSTR($quotedColumn, ?) > 0",
+                            arrayOf(srcPkg)
+                        ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+                        if (matches <= 0) continue
+                        db.execSQL(
+                            "UPDATE $quotedTable SET $quotedColumn = " +
+                                "REPLACE($quotedColumn, ?, ?) " +
+                                "WHERE INSTR($quotedColumn, ?) > 0",
+                            arrayOf<Any>(srcPkg, dstPkg, srcPkg)
+                        )
+                        changed += matches.toInt()
+                    }
+                }
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+
+            val check = db.rawQuery("PRAGMA quick_check", null).use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+            if (check != null && !check.equals("ok", ignoreCase = true)) {
+                throw IllegalStateException("quick_check: $check")
+            }
+            return changed
+        } finally {
+            db.close()
+        }
+    }
+
+    private fun quoteIdentifier(name: String): String =
+        "\"" + name.replace("\"", "\"\"") + "\""
 
     /**
      * The shell script copies fxaAppState.xml, but a failed cp/chown or a

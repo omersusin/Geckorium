@@ -907,7 +907,13 @@ class CrossEngineMigrator(private val context: Context) {
                 "command -v restorecon >/dev/null 2>&1 && " +
                     "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
             ))
-            if (result.success && BrowserPaths.exists(target)) target else null
+            if (!result.success) return null
+            // The app process cannot stat files under WORK_DIR (root 0700),
+            // so verify the copy through the same privileged shell.
+            val verify = RootHelper.exec(
+                "test -f ${BrowserPaths.q(target)} && echo TRESTLE_REPORT_OK"
+            )
+            if (verify.success && verify.stdout.contains("TRESTLE_REPORT_OK")) target else null
         } catch (_: Exception) {
             null
         } finally {
@@ -1029,7 +1035,7 @@ class CrossEngineMigrator(private val context: Context) {
             true,
             "${imported.message} ${bookmarksJson.added} new bookmark(s) were merged into Chrome" +
                 if (bookmarksJson.skipped > 0) {
-                    " (${bookmarksJson.skipped} already existed)."
+                    " (${bookmarksJson.skipped} duplicate or already-present bookmark(s) skipped)."
                 } else {
                     "."
                 },

@@ -62,7 +62,9 @@ internal data class SourceCookie(
 
 internal data class CookieReadResult(
     val cookies: List<SourceCookie>,
-    val encryptedSkipped: Int = 0
+    val encryptedSkipped: Int = 0,
+    /** Hosts whose only cookie value was encrypted and therefore skipped. */
+    val encryptedHosts: List<String> = emptyList()
 )
 
 internal data class CookieImportResult(

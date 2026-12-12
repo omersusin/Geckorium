@@ -1093,9 +1093,13 @@ class CrossEngineMigrator(private val context: Context) {
                 )
             }
             if (read.encryptedSkipped > 0) {
+                val hosts = read.encryptedHosts
+                val shown = hosts.take(8).joinToString(", ")
+                val extra = if (hosts.size > 8) " (+${hosts.size - 8} more)" else ""
                 warnings.add(
-                    "${read.encryptedSkipped} encrypted Chrome cookie(s) were skipped; " +
-                        "those sites may ask you to sign in again."
+                    "${read.encryptedSkipped} encrypted Chrome cookie(s) were skipped" +
+                        (if (shown.isNotBlank()) " for $shown$extra" else "") +
+                        "; those sites may ask you to sign in again."
                 )
             }
         } catch (e: Exception) {

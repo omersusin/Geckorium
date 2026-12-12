@@ -44,7 +44,9 @@ class CrossEngineMigrator(private val context: Context) {
             emit(onProgress, 0, "Cross-engine", "Preparing ${sourceEngine.name} -> ${targetEngine.name} migration...", 4)
 
             if (!RootHelper.checkRoot()) {
-                return@withContext MigrationResult.Failure("Root access is required for cross-engine migration.")
+                return@withContext failWithLog(
+                    "Root access is required for cross-engine migration."
+                )
             }
             RootHelper.exec(
                 "mkdir -p ${BrowserPaths.q(WORK_DIR)}; : > ${BrowserPaths.q(LOG_FILE)}"
@@ -74,14 +76,14 @@ class CrossEngineMigrator(private val context: Context) {
             }
 
             if (sourceEngine == BrowserType.CHROMIUM && sourceChromium == null) {
-                return@withContext MigrationResult.Failure(
+                return@withContext failWithLog(
                     "Chrome profile not found for $sourcePkg. Open the source browser once, then retry."
                 )
             }
             if (sourceEngine == BrowserType.GECKO &&
                 (sourceGecko == null || !BrowserPaths.exists(sourceGecko.placesDb))
             ) {
-                return@withContext MigrationResult.Failure(
+                return@withContext failWithLog(
                     "Firefox places.sqlite not found for $sourcePkg. Open the source browser once, then retry."
                 )
             }
@@ -121,14 +123,15 @@ class CrossEngineMigrator(private val context: Context) {
             if (targetEngine == BrowserType.CHROMIUM &&
                 (targetChromium == null || !BrowserPaths.exists(targetChromium.history))
             ) {
-                return@withContext MigrationResult.Failure(
-                    "Chromium target History not found for $targetPkg. Open the target browser once, then retry."
+                return@withContext failWithLog(
+                    "Chromium target History not found for $targetPkg. Open the target browser " +
+                        "once, finish its first-run/setup screen, browse a page, close it, then retry."
                 )
             }
             if (targetEngine == BrowserType.GECKO &&
                 (targetGecko == null || !BrowserPaths.exists(targetGecko.placesDb))
             ) {
-                return@withContext MigrationResult.Failure(
+                return@withContext failWithLog(
                     "Target profile is not ready for $targetPkg. Open the target browser once, " +
                         "complete any first-run/setup screen, close it, then retry. " +
                         "Trestle will not copy data into an unused synthetic profile."
@@ -191,6 +194,7 @@ class CrossEngineMigrator(private val context: Context) {
 
             if (!result.success) {
                 appendLog("FAILED: ${result.message}")
+                android.util.Log.e("BrowserRelay", "Cross-engine failed: ${result.message}")
                 val detail = if (!backupPath.isNullOrBlank()) {
                     "${result.message}\nTarget backup: $backupPath"
                 } else {
@@ -275,6 +279,7 @@ class CrossEngineMigrator(private val context: Context) {
             }
             appendLog(summary)
             for (warning in warnings) appendLog("WARN: $warning")
+            android.util.Log.i("BrowserRelay", "Cross-engine completed: ${result.message}")
             MigrationResult.Success(
                 summary,
                 warnings.distinct(),
@@ -282,6 +287,7 @@ class CrossEngineMigrator(private val context: Context) {
             )
         } catch (e: Exception) {
             appendLog("ERROR: ${e.message}")
+            android.util.Log.e("BrowserRelay", "Cross-engine error: ${e.message}", e)
             MigrationResult.Failure(
                 "Cross-engine error: ${e.message}",
                 e.stackTraceToString().take(1500),
@@ -901,7 +907,13 @@ class CrossEngineMigrator(private val context: Context) {
                 "command -v restorecon >/dev/null 2>&1 && " +
                     "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
             ))
-            if (result.success && BrowserPaths.exists(target)) target else null
+            if (!result.success) return null
+            // The app process cannot stat files under WORK_DIR (root 0700),
+            // so verify the copy through the same privileged shell.
+            val verify = RootHelper.exec(
+                "test -f ${BrowserPaths.q(target)} && echo TRESTLE_REPORT_OK"
+            )
+            if (verify.success && verify.stdout.contains("TRESTLE_REPORT_OK")) target else null
         } catch (_: Exception) {
             null
         } finally {
@@ -1023,7 +1035,7 @@ class CrossEngineMigrator(private val context: Context) {
             true,
             "${imported.message} ${bookmarksJson.added} new bookmark(s) were merged into Chrome" +
                 if (bookmarksJson.skipped > 0) {
-                    " (${bookmarksJson.skipped} already existed)."
+                    " (${bookmarksJson.skipped} duplicate or already-present bookmark(s) skipped)."
                 } else {
                     "."
                 },
@@ -1278,42 +1290,89 @@ class CrossEngineMigrator(private val context: Context) {
 
     private suspend fun writeToTarget(local: String, target: String, pkg: String): Boolean {
         val uid = BrowserPaths.uid(pkg)
-        val commands = mutableListOf(
-            "rm -f ${BrowserPaths.q("$target-wal")} ${BrowserPaths.q("$target-shm")} " +
-                "${BrowserPaths.q("$target-journal")}",
-            "cp -f ${BrowserPaths.q(local)} ${BrowserPaths.q(target)}",
-            "chmod 600 ${BrowserPaths.q(target)}"
+        val staged = "$target.trestle-new"
+        val sidecars = listOf("-wal", "-shm", "-journal")
+
+        val prep = StringBuilder(
+            "rm -f ${BrowserPaths.q(staged)} " +
+                sidecars.joinToString(" ") { BrowserPaths.q("$staged$it") } + "; " +
+                "if cp -f ${BrowserPaths.q(local)} ${BrowserPaths.q(staged)} 2>/dev/null; then " +
+                "chmod 600 ${BrowserPaths.q(staged)} 2>/dev/null || true; "
         )
         if (!uid.isNullOrBlank()) {
-            commands.add("chown $uid:$uid ${BrowserPaths.q(target)} 2>/dev/null || true")
-        }
-        // Gecko writes cookies in WAL mode. SQLite may not have checkpointed
-        // the cache copy when we close it, so carry the sidecars along instead
-        // of silently discarding the newest cookies.
-        for (suffix in listOf("-wal", "-shm", "-journal")) {
-            commands.add(
-                "if [ -f ${BrowserPaths.q(local + suffix)} ]; then " +
-                    "cp -f ${BrowserPaths.q(local + suffix)} ${BrowserPaths.q(target + suffix)} && " +
-                    "chmod 600 ${BrowserPaths.q(target + suffix)}; fi"
+            prep.append(
+                "chown $uid:$uid ${BrowserPaths.q(staged)} 2>/dev/null || true; "
             )
+        }
+        prep.append(
+            "command -v restorecon >/dev/null 2>&1 && " +
+                "restorecon -F ${BrowserPaths.q(staged)} 2>/dev/null || true; " +
+                "echo __STAGED__; else echo __STAGE_FAILED__; fi"
+        )
+        if (!RootHelper.exec(prep.toString()).stdout.contains("__STAGED__")) return false
+
+        // Gecko writes cookies in WAL mode. SQLite may not have checkpointed
+        // the cache copy when we close it, so carry the sidecars along.
+        for (suffix in sidecars) {
+            RootHelper.exec(
+                "if [ -f ${BrowserPaths.q(local + suffix)} ]; then " +
+                    "cp -f ${BrowserPaths.q(local + suffix)} ${BrowserPaths.q(staged + suffix)} && " +
+                    "chmod 600 ${BrowserPaths.q(staged + suffix)} 2>/dev/null || true; fi"
+            )
+        }
+
+        // Swap the main file first, then discard the old sidecars and move the
+        // matching new ones. A failed copy never reaches this point.
+        val swap = RootHelper.exec(
+            "if mv -f ${BrowserPaths.q(staged)} ${BrowserPaths.q(target)} 2>/dev/null; then " +
+                "rm -f " + sidecars.joinToString(" ") { BrowserPaths.q("$target$it") } + " && " +
+                "ok=1; " +
+                sidecars.joinToString("; ") { suffix ->
+                    "if [ -f ${BrowserPaths.q(staged + suffix)} ]; then " +
+                        "mv -f ${BrowserPaths.q(staged + suffix)} " +
+                        "${BrowserPaths.q(target + suffix)} || ok=0; fi"
+                } + "; " +
+                "if [ \"\$ok\" = 1 ]; then echo __SWAPPED__; else echo __SIDECAR_FAILED__; fi; " +
+                "else echo __SWAP_FAILED__; fi"
+        )
+        if (!swap.stdout.contains("__SWAPPED__")) {
+            RootHelper.exec("rm -f ${BrowserPaths.q(staged)} 2>/dev/null || true")
+            return false
+        }
+
+        val post = mutableListOf<String>()
+        if (!uid.isNullOrBlank()) {
+            post.add(
+                "chown $uid:$uid ${BrowserPaths.q(target)} 2>/dev/null || true"
+            )
+        }
+        post.add("chmod 600 ${BrowserPaths.q(target)} 2>/dev/null || true")
+        post.add(
+            "command -v restorecon >/dev/null 2>&1 && " +
+                "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
+        )
+        for (suffix in sidecars) {
             if (!uid.isNullOrBlank()) {
-                commands.add(
+                post.add(
                     "if [ -f ${BrowserPaths.q(target + suffix)} ]; then " +
                         "chown $uid:$uid ${BrowserPaths.q(target + suffix)} 2>/dev/null || true; fi"
                 )
             }
-            commands.add(
+            post.add(
                 "if [ -f ${BrowserPaths.q(target + suffix)} ]; then " +
                     "command -v restorecon >/dev/null 2>&1 && " +
                     "restorecon -F ${BrowserPaths.q(target + suffix)} 2>/dev/null || true; fi"
             )
         }
-        commands.add(
-            "command -v restorecon >/dev/null 2>&1 && " +
-                "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
-        )
-        val result = RootHelper.execMultiple(commands)
-        return result.success && BrowserPaths.exists(target)
+        RootHelper.execMultiple(post)
+
+        val size = try {
+            RootHelper.exec("stat -c %s ${BrowserPaths.q(target)} 2>/dev/null")
+                .stdout.trim().toLongOrNull()
+        } catch (_: Exception) {
+            null
+        }
+        return size != null && size == File(local).length()
     }
 
     private suspend fun writeTextToTarget(content: String, target: String, pkg: String): Boolean {
@@ -1342,6 +1401,12 @@ class CrossEngineMigrator(private val context: Context) {
         percent: Int
     ) = withContext(Dispatchers.Main) {
         callback(MigrationResult.Progress(phase, name, detail, percent))
+    }
+
+    private suspend fun failWithLog(message: String): MigrationResult.Failure {
+        android.util.Log.e("BrowserRelay", "Cross-engine failed: $message")
+        appendLog("FAILED: $message")
+        return MigrationResult.Failure(message, "", LOG_FILE)
     }
 
     private suspend fun appendLog(message: String) {

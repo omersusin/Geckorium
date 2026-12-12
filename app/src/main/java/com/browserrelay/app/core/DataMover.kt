@@ -222,7 +222,10 @@ class DataMover(private val context: Context) {
                 warnings.add("Post-copy patching was skipped because the migration script failed.")
             }
 
-            exportDiagnostics(sourcePkg, targetPkg, exitCode, errors, warnings + patchFailures, logLines)
+            exportDiagnostics(
+                sourcePkg, targetPkg, exitCode, errors, warnings + patchFailures,
+                logLines, mergeReports
+            )
             buildResult(exitCode, errors, warnings, patchFailures, logLines, mergeReports)
 
         } catch (e: Exception) {
@@ -783,10 +786,10 @@ class DataMover(private val context: Context) {
                 if (!copyDbToCache(item.source, srcLocal.absolutePath, appUid) ||
                     !copyDbToCache(item.target, dstLocal.absolutePath, appUid)
                 ) {
-                    failures.add(
-                        "${item.kind}: the staged database could not be read; " +
-                            "the target database was preserved."
-                    )
+                    val detail = "${item.kind}: the staged database could not be read; " +
+                        "the target database was preserved."
+                    failures.add(detail)
+                    logMergeLine("Gecko merge failed: $detail")
                     continue
                 }
                 val outcome = GeckoMerge.merge(
@@ -794,16 +797,18 @@ class DataMover(private val context: Context) {
                 )
                 if (!outcome.ok) {
                     failures.add(outcome.detail)
+                    logMergeLine("Gecko merge failed: ${outcome.detail}")
                     continue
                 }
                 if (!installMergedDb(dstLocal.absolutePath, item.target, targetUid)) {
-                    failures.add(
-                        "${item.kind}: the merged database could not be written back; " +
-                            "the target database was preserved."
-                    )
+                    val detail = "${item.kind}: the merged database could not be written back; " +
+                        "the target database was preserved."
+                    failures.add(detail)
+                    logMergeLine("Gecko merge failed: $detail")
                     continue
                 }
                 reports.add("Gecko merge: ${outcome.detail}")
+                logMergeLine("Gecko merge: ${outcome.detail}")
                 cleanupStagedFiles(item.target)
             } finally {
                 for (local in listOf(srcLocal, dstLocal)) {
@@ -815,6 +820,14 @@ class DataMover(private val context: Context) {
         }
         RootHelper.exec("rm -f ${BrowserPaths.q(MERGE_MANIFEST)} 2>/dev/null || true")
         reports to failures
+    }
+
+    private suspend fun logMergeLine(line: String) {
+        val safe = line.replace('\n', ' ').replace('\r', ' ')
+        android.util.Log.i("BrowserRelay", safe)
+        RootHelper.exec(
+            "printf '%s\\n' ${BrowserPaths.q(safe)} >> ${BrowserPaths.q(LOG_FILE)} 2>/dev/null || true"
+        )
     }
 
     private suspend fun copyDbToCache(source: String, dest: String, ownerUid: Int): Boolean {
@@ -859,37 +872,55 @@ class DataMover(private val context: Context) {
             "rm -f ${BrowserPaths.q(staged)} " +
                 DATABASE_SIDECARS.joinToString(" ") { BrowserPaths.q("$staged$it") }
         )
-        commands.add("cp -f ${BrowserPaths.q(local)} ${BrowserPaths.q(staged)} 2>/dev/null")
-        commands.add("chmod 600 ${BrowserPaths.q(staged)} 2>/dev/null || true")
+        // Keep the copy and the swap in one guarded command. A failed cp used
+        // to leave a partial .trestle-new that mv could install, and the old
+        // WAL sidecars were removed even when mv itself failed.
+        val stage = StringBuilder(
+            "if cp -f ${BrowserPaths.q(local)} ${BrowserPaths.q(staged)} 2>/dev/null; then " +
+                "chmod 600 ${BrowserPaths.q(staged)} 2>/dev/null || true; "
+        )
         if (!ownerUid.isNullOrBlank()) {
-            commands.add(
-                "chown $ownerUid:$ownerUid ${BrowserPaths.q(staged)} 2>/dev/null || true"
+            stage.append(
+                "chown $ownerUid:$ownerUid ${BrowserPaths.q(staged)} 2>/dev/null || true; "
             )
         }
-        commands.add(
+        stage.append(
             "command -v restorecon >/dev/null 2>&1 && " +
-                "restorecon -F ${BrowserPaths.q(staged)} 2>/dev/null || true"
+                "restorecon -F ${BrowserPaths.q(staged)} 2>/dev/null || true; " +
+                "echo __STAGED__; else echo __STAGE_FAILED__; fi"
         )
-        // Atomic replace: if mv fails, the original database is still intact.
-        // Old WAL sidecars belong to the replaced file and are removed after
-        // the swap; the browser is stopped during the migration.
-        commands.add("mv -f ${BrowserPaths.q(staged)} ${BrowserPaths.q(target)} 2>/dev/null")
-        commands.add(
-            "rm -f ${BrowserPaths.q("$target-wal")} ${BrowserPaths.q("$target-shm")} " +
-                "${BrowserPaths.q("$target-journal")} 2>/dev/null || true"
+        commands.add(stage.toString())
+        val prepared = RootHelper.execMultiple(commands)
+        if (!prepared.stdout.contains("__STAGED__")) {
+            RootHelper.exec("rm -f ${BrowserPaths.q(staged)} 2>/dev/null || true")
+            return false
+        }
+
+        // Atomic replace: the original database and its WAL stay intact unless
+        // mv succeeds. Only then can the old sidecars be discarded.
+        val swap = RootHelper.exec(
+            "if mv -f ${BrowserPaths.q(staged)} ${BrowserPaths.q(target)} 2>/dev/null; then " +
+                "rm -f ${BrowserPaths.q("$target-wal")} ${BrowserPaths.q("$target-shm")} " +
+                "${BrowserPaths.q("$target-journal")} 2>/dev/null && echo __SWAPPED__ " +
+                "|| echo __SIDECAR_FAILED__; else echo __SWAP_FAILED__; fi"
         )
+        if (!swap.stdout.contains("__SWAPPED__")) {
+            RootHelper.exec("rm -f ${BrowserPaths.q(staged)} 2>/dev/null || true")
+            return false
+        }
+
+        val post = mutableListOf<String>()
         if (!ownerUid.isNullOrBlank()) {
-            commands.add(
+            post.add(
                 "chown $ownerUid:$ownerUid ${BrowserPaths.q(target)} 2>/dev/null || true"
             )
         }
-        commands.add("chmod 600 ${BrowserPaths.q(target)} 2>/dev/null || true")
-        commands.add(
+        post.add("chmod 600 ${BrowserPaths.q(target)} 2>/dev/null || true")
+        post.add(
             "command -v restorecon >/dev/null 2>&1 && " +
                 "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
         )
-        commands.add("true")
-        RootHelper.execMultiple(commands)
+        RootHelper.execMultiple(post)
 
         val size = try {
             RootHelper.exec("stat -c %s ${BrowserPaths.q(target)} 2>/dev/null")
@@ -920,7 +951,8 @@ class DataMover(private val context: Context) {
         exit: Int,
         errs: List<String>,
         warns: List<String>,
-        lines: List<String>
+        lines: List<String>,
+        mergeReports: List<String> = emptyList()
     ) {
         val access = try { RootHelper.accessLabel() } catch (_: Exception) { "unknown" }
         val srcData = try { BrowserPaths.dataDir(srcPkg) } catch (_: Exception) { null }
@@ -946,6 +978,10 @@ class DataMover(private val context: Context) {
             appendLine("sourceAccountFound=${srcAccount?.found} secureOnly=${srcAccount?.secureOnly}")
             appendLine("targetAccountFound=${dstAccount?.found} secureOnly=${dstAccount?.secureOnly}")
             appendLine("errors=${errs.size} warnings=${warns.size} lines=${lines.size}")
+            if (mergeReports.isNotEmpty()) {
+                appendLine("--- merge reports ---")
+                mergeReports.forEach { appendLine(it.take(500)) }
+            }
             appendLine("--- warnings ---")
             warns.take(40).forEach { appendLine(it.take(500)) }
             appendLine("--- log tail ---")

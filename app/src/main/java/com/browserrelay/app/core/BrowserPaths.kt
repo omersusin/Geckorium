@@ -155,42 +155,24 @@ object BrowserPaths {
     suspend fun ensureChromiumProfile(pkg: String): ChromiumProfile? {
         // A directory alone is not enough: a fresh Chromium fork can create
         // app_chrome/Default without ever writing History or Bookmarks. Start
-        // it once so there is a real database to merge into.
+        // it so there is a real database to merge into.
         val existing = chromiumProfile(pkg)
         if (existing != null && exists(existing.history)) {
             return existing
         }
 
-        startAndStop(pkg)
-        delay(8_000)
-        val afterStart = chromiumProfile(pkg)
-        if (afterStart != null && exists(afterStart.history)) {
-            return afterStart
+        // Match the shell flow: three launches. Never synthesize a profile as
+        // root. Chromium selects its own profile directory, and a root-owned
+        // app_chrome/Default makes the real browser unable to write there.
+        repeat(3) {
+            startAndStop(pkg)
+            delay(8_000)
+            val afterStart = chromiumProfile(pkg)
+            if (afterStart != null && exists(afterStart.history)) {
+                return afterStart
+            }
         }
-
-        // Last resort: create the conventional directory. The browser fills in
-        // the rest on its next launch; the migration only needs the directory.
-        val dd = dataDir(pkg) ?: return null
-        val base = "$dd/${guessChromiumBase(pkg)}"
-        val profile = "$base/Default"
-        RootHelper.execMultiple(listOf(
-            "mkdir -p ${q(profile)}",
-            "chmod 700 ${q(profile)}"
-        ))
-        return chromiumProfile(pkg)
-    }
-
-    private fun guessChromiumBase(pkg: String): String = when {
-        pkg.contains("brave") -> "app_brave"
-        pkg.contains("vivaldi") -> "app_vivaldi"
-        pkg.contains("emmx") || pkg.contains("edge") -> "app_edge"
-        pkg.contains("sbrowser") -> "app_sbrowser"
-        pkg.contains("kiwi") -> "app_kiwi"
-        pkg.contains("opera") -> "app_opera"
-        pkg.contains("duckduckgo") -> "app_ddg"
-        pkg.contains("barebrowser") -> "app_barebrowser"
-        pkg.contains("helium") -> "app_helium"
-        else -> "app_chrome"
+        return null
     }
 
     /**

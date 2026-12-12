@@ -47,7 +47,8 @@ internal object GeckoMerge {
     )
 
     private val VISIT_COLUMNS = listOf(
-        "place_id", "visit_date", "visit_type", "session", "visit_duration"
+        "place_id", "visit_date", "visit_type", "is_local", "from_visit",
+        "session", "visit_duration"
     )
 
     fun parseManifest(text: String): List<Pending> =
@@ -176,8 +177,15 @@ internal object GeckoMerge {
         if ("visit_date" !in insertCols) return 0
 
         var added = 0
+        // from_visit points at another visit id. Source ids are not preserved,
+        // so insert every visit first and remap the chain afterwards.
+        val pendingFromVisits = mutableListOf<Pair<Long, Long>>()
+        val visitIdMap = HashMap<Long, Long>()
         val visitCursor = src.rawQuery("SELECT * FROM moz_historyvisits", null)
         try {
+            val sourceIdIndex = visitCursor.getColumnIndex("id")
+            val fromVisitIndex = visitCursor.getColumnIndex("from_visit")
+            val isLocalIndex = visitCursor.getColumnIndex("is_local")
             while (visitCursor.moveToNext()) {
                 val sourcePlace = visitCursor.getLong(visitCursor.getColumnIndexOrThrow("place_id"))
                 val targetPlace = idMap[sourcePlace] ?: continue
@@ -186,19 +194,53 @@ internal object GeckoMerge {
 
                 val values = ContentValues()
                 for (column in insertCols) {
-                    if (column == "place_id") {
-                        values.put(column, targetPlace)
-                    } else {
-                        putTyped(values, column, value(visitCursor, column))
+                    when (column) {
+                        "place_id" -> values.put(column, targetPlace)
+                        // Remapped after every row has a target id.
+                        "from_visit" -> Unit
+                        "is_local" -> values.put(
+                            column,
+                            if (isLocalIndex < 0 || visitCursor.isNull(isLocalIndex)) {
+                                1
+                            } else {
+                                visitCursor.getInt(isLocalIndex)
+                            }
+                        )
+                        else -> putTyped(values, column, value(visitCursor, column))
                     }
+                }
+                // Older Gecko schemas do not have is_local, but current mobile
+                // schemas declare it NOT NULL without a default.
+                if ("is_local" in dstCols && "is_local" !in insertCols) {
+                    values.put("is_local", 1)
                 }
                 val row = dst.insertWithOnConflict(
                     "moz_historyvisits", null, values, SQLiteDatabase.CONFLICT_IGNORE
                 )
-                if (row > 0) added++
+                if (row > 0) {
+                    added++
+                    if (sourceIdIndex >= 0) {
+                        visitIdMap[visitCursor.getLong(sourceIdIndex)] = row
+                    }
+                    if (fromVisitIndex >= 0 && !visitCursor.isNull(fromVisitIndex)) {
+                        val sourceFrom = visitCursor.getLong(fromVisitIndex)
+                        if (sourceFrom > 0) pendingFromVisits.add(row to sourceFrom)
+                    }
+                }
             }
         } finally {
             visitCursor.close()
+        }
+
+        if ("from_visit" in dstCols) {
+            for ((targetId, sourceFrom) in pendingFromVisits) {
+                val mapped = visitIdMap[sourceFrom] ?: continue
+                val values = ContentValues()
+                values.put("from_visit", mapped)
+                dst.update(
+                    "moz_historyvisits", values, "id = ?", arrayOf(targetId.toString())
+                )
+            }
         }
         return added
     }

@@ -10,8 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:animateFirstView="false"
-        android:inAnimation="@anim/slide_in_right"
-        android:outAnimation="@anim/slide_out_left">
+        android:inAnimation="@anim/screen_enter"
+        android:outAnimation="@anim/screen_exit">
 
         <include
             android:id="@+id/screenHome"

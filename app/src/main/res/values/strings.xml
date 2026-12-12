@@ -6,6 +6,8 @@
     <string name="brand">TRESTLE</string>
     <string name="home_title">Move everything.\nKeep the feel.</string>
     <string name="home_subtitle">Bookmarks, history, open tabs, extensions and site sessions move with you. On this device only.</string>
+    <string name="home_lede">Choose a source and a target browser.</string>
+    <string name="review_lede">Choose what moves, then start.</string>
     <string name="hero_eyebrow">ON DEVICE · NO CLOUD</string>
     <string name="access_title">Privileged access</string>
     <string name="access_checking">Checking privileged access…</string>

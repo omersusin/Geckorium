@@ -216,11 +216,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             b.screenFlipper.setInAnimation(
                 this,
-                if (forward) R.anim.slide_in_right else R.anim.slide_in_left
+                if (forward) R.anim.screen_enter else R.anim.screen_enter_back
             )
             b.screenFlipper.setOutAnimation(
                 this,
-                if (forward) R.anim.slide_out_left else R.anim.slide_out_right
+                if (forward) R.anim.screen_exit else R.anim.screen_exit_back
             )
         }
         b.screenFlipper.displayedChild = index
@@ -601,7 +601,7 @@ class MainActivity : AppCompatActivity() {
         when {
             source == null || target == null -> {
                 b.screenHome.txtRoute.text = getString(R.string.route_pick_both)
-                b.screenHome.txtRouteDesc.text = getString(R.string.home_subtitle)
+                b.screenHome.txtRouteDesc.text = getString(R.string.home_lede)
                 card.setCardBackgroundColor(cSurfaceHigh)
                 b.screenHome.txtRoute.setTextColor(cOnSurface)
                 b.screenHome.txtRouteDesc.setTextColor(cOnSurfaceVariant)

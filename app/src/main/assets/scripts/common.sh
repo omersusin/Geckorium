@@ -3,14 +3,16 @@
 #  common.sh v3 — stdout/stderr separation fixed
 # ============================================================
 
-WORK_DIR="/data/local/tmp/browser_relay"
-LOG_FILE="${WORK_DIR}/migration.log"
+# Allow tests to source this file with an isolated work/log directory. The
+# migration scripts never set these variables, so production paths are kept.
+WORK_DIR="${WORK_DIR:-/data/local/tmp/browser_relay}"
+LOG_FILE="${LOG_FILE:-${WORK_DIR}/migration.log}"
 PUBLIC_LOG_DIR="${PUBLIC_LOG_DIR:-/sdcard/Download/BrowserRelay}"
 BACKUP_DIR=""
 SQLITE3_BIN=""
 # Written by the Gecko script, consumed by Kotlin after the script exits.
 # Each line is: kind<TAB>staged-source<TAB>target.
-MERGE_MANIFEST="${WORK_DIR}/gecko_merge_pending.tsv"
+MERGE_MANIFEST="${MERGE_MANIFEST:-${WORK_DIR}/gecko_merge_pending.tsv}"
 
 # ============================================================
 #  LOG — ALWAYS write to stderr (don't pollute stdout)
@@ -316,6 +318,26 @@ gecko_should_copy_logins() {
     if gecko_logins_json_has_entries "$dst_logins"; then
         return 1
     fi
+    return 0
+}
+
+# Copy logins.json/key4.db as one unit. key4.db decrypts logins.json, so the
+# pair may only move when the target has no logins of its own. An incomplete
+# source pair is skipped instead of leaving an unreadable logins.json behind.
+gecko_copy_logins_if_safe() {
+    local src_logins="$1" src_key4="$2" dst_logins="$3" dst_key4="$4"
+
+    if gecko_logins_json_has_entries "$dst_logins"; then
+        log_warn "Target already has saved passwords; source passwords were not copied (target passwords preserved)"
+        return 1
+    fi
+    if [ ! -f "$src_logins" ] || [ ! -f "$src_key4" ]; then
+        log_warn "Source password files are incomplete; passwords were not copied"
+        return 1
+    fi
+
+    safe_cp "$src_logins" "$dst_logins" "logins.json"
+    copy_db_with_sidecars "$src_key4" "$dst_key4" "key4.db"
     return 0
 }
 

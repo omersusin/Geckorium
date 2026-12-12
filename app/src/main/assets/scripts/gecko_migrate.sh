@@ -700,27 +700,14 @@ main() {
 
     # --- logins.json + key4.db (Passwords) ---
     local src_file dst_file
-    local src_logins dst_logins
+    local src_logins src_key4 dst_logins dst_key4
     src_logins=$(gecko_src_path "logins.json" 2>/dev/null || true)
     if [ -n "$src_logins" ]; then
+        src_key4=$(gecko_src_path "key4.db" 2>/dev/null || true)
         dst_logins=$(gecko_dst_path "logins.json")
-        if ! gecko_should_copy_logins "$dst_logins"; then
-            # key4.db decrypts logins.json. Copying either file on its own
-            # would break the target's existing saved passwords, so both stay.
-            log_warn "Target already has saved passwords; source passwords were not copied (target passwords preserved)"
-        else
-            for name in logins.json key4.db; do
-                src_file=$(gecko_src_path "$name" 2>/dev/null || true)
-                if [ -n "$src_file" ]; then
-                    dst_file=$(gecko_dst_path "$name")
-                    if [ "$name" = "key4.db" ]; then
-                        copy_db_with_sidecars "$src_file" "$dst_file" "$name"
-                    else
-                        safe_cp "$src_file" "$dst_file" "$name"
-                    fi
-                fi
-            done
-        fi
+        dst_key4=$(gecko_dst_path "key4.db")
+        gecko_copy_logins_if_safe \
+            "$src_logins" "${src_key4:-}" "$dst_logins" "$dst_key4" || true
     fi
 
     # --- Open tabs (optional) ---

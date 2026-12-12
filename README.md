@@ -197,5 +197,21 @@ cd browser-relay
 ./gradlew assembleRelease
 ```
 
+### CI test APK signing
+CI generates a throwaway signing key unless both repository secrets are set:
+
+- `RELEASE_KEYSTORE_B64` — base64 of a JKS keystore using alias `browsermover`
+- `RELEASE_STORE_PASSWORD` — the store/key password (the build uses it for both)
+
+Without those secrets every CI run signs with a new key. Such an APK **cannot
+be installed over an existing build**; uninstall the old app once before
+installing it. The workflow summary and artifact name (`...-ephemeral`) say
+which mode was used. To make CI APKs updateable:
+
+```bash
+base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/browser-relay
+printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/browser-relay
+```
+
 ---
 *Developed with ❤️ for the Android community.*

@@ -35,7 +35,7 @@ class SettingsRepository(private val helper: AppDatabase) {
         return true
     }
 
-    private fun <T> writeRaw(db: SQLiteDatabase, key: String, encoded: String) {
+    private fun writeRaw(db: SQLiteDatabase, key: String, encoded: String) {
         writeEncoded(db, key, encoded, System.currentTimeMillis())
     }
 

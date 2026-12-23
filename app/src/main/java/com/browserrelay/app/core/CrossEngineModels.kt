@@ -1,7 +1,7 @@
 package com.browserrelay.app.core
 
 /** A bookmark read from either engine, with the folder path it lived in. */
-internal data class SourceBookmark(
+data class SourceBookmark(
     val title: String,
     val url: String,
     val path: List<String>,
@@ -9,7 +9,7 @@ internal data class SourceBookmark(
 )
 
 /** A URL plus all of its visit timestamps (microseconds since Unix epoch). */
-internal data class SourcePlace(
+data class SourcePlace(
     val url: String,
     val title: String,
     val visitCount: Int,
@@ -49,7 +49,7 @@ internal data class TabVisit(
  * cookie). SameSite uses the Gecko encoding internally: 0 = none/unset,
  * 1 = lax, 2 = strict.
  */
-internal data class SourceCookie(
+data class SourceCookie(
     val host: String,
     val name: String,
     val value: String,
@@ -60,7 +60,7 @@ internal data class SourceCookie(
     val sameSite: Int
 )
 
-internal data class CookieReadResult(
+data class CookieReadResult(
     val cookies: List<SourceCookie>,
     val encryptedSkipped: Int = 0,
     /** Hosts whose only cookie value was encrypted and therefore skipped. */

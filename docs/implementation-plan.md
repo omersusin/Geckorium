@@ -105,14 +105,18 @@ burnt-orange/sage palette and visual language are rejected.
 
 ## Geckorium execution ledger
 
-- [~] R0 Preflight: branch audit on 2026-12-23 found all local/remote
+- [x] R0 Preflight: branch audit on 2026-12-23 found all local/remote
       non-cancelled branches contained in `feat/route-slip` except
       `feat/compact-ui`, which has one unmerged commit `1ee1239` (closed PR #4,
-      legacy compact transfer desk UI). Awaiting owner confirmation before
-      deleting/consolidating that branch, renaming `omersusin/trestle` to
-      `omersusin/Geckorium`, or switching the default branch to `main`. No
-      branches were dropped and the remote repository was not renamed.
-- [~] R1 Rebrand foundation: commit `e5a7419` (CI run `51433027639` green)
+      legacy compact transfer desk UI). Owner confirmed on 2026-12-23 to keep
+      `feat/compact-ui` untouched as historical branch. Fast-forwarded `main`
+      from `71ecbd6` to consolidated `feat/route-slip` state `87e745e`, renamed
+      `omersusin/trestle` to `omersusin/Geckorium`, switched default branch to
+      `main`, verified all eight branches retained, and confirmed stable
+      signing secrets `RELEASE_KEYSTORE_B64` / `RELEASE_STORE_PASSWORD` remain.
+      No branch was dropped. Owner still needs to create `omersusin/support`
+      and enable GitHub Pages.
+- [x] R1 Rebrand foundation: commit `e5a7419` (CI run `51433027639` green)
       moves the app to `com.omersusin.geckorium`, label/root project Geckorium,
       version `3.0.0` / code `26`, `geckorium.db`, work dir
       `/data/local/tmp/geckorium`, new `GECKORIUM_*` protocol identifiers with
@@ -122,9 +126,10 @@ burnt-orange/sage palette and visual language are rejected.
       local checks. Stable artifact `Geckorium-APKs-stable` (package
       `com.omersusin.geckorium`, versionName `3.0.0`, versionCode `26`) was
       installed alongside existing Trestle 2.6.0 on the authorized device; old
-      Trestle package and database hash remained unchanged. README overhaul
-      remains pending in R6. Repo rename/default branch switch wait on R0
-      confirmation.
+      Trestle package and database hash remained unchanged. `LICENSE` is the
+      GNU GPLv3 text and `NOTICE` carries the exact copyright/o-later notice.
+      README overhaul remains pending in R6. Repo rename/default branch switch
+      completed under R0.
 - [ ] R2 Fresh design system + four icon concepts (awaiting owner visual
       approval before locking default icon or Phase 6 UI).
 - [ ] R3 Icon picker.

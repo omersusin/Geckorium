@@ -337,7 +337,8 @@ object RootHelper {
             val outJob = async(Dispatchers.IO) {
                 try {
                     val reader = BufferedReader(InputStreamReader(p.inputStream))
-                    reader.forEachLine { line ->
+                    while (true) {
+                        val line = reader.readLine() ?: break
                         withContext(Dispatchers.Main) { onProtocolLine(line) }
                     }
                     reader.close()
@@ -349,7 +350,8 @@ object RootHelper {
             val errJob = async(Dispatchers.IO) {
                 try {
                     val reader = BufferedReader(InputStreamReader(p.errorStream))
-                    reader.forEachLine { line ->
+                    while (true) {
+                        val line = reader.readLine() ?: break
                         withContext(Dispatchers.Main) { onLogLine(line) }
                     }
                     reader.close()

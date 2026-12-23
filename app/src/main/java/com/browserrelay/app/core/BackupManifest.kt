@@ -325,7 +325,7 @@ object BackupManifest {
 
     private fun collectAllFiles(root: Path): List<File> {
         val files = ArrayList<File>()
-        Files.walk(root, LinkOption.NOFOLLOW_LINKS).use { stream ->
+        Files.walk(root).use { stream ->
             stream.forEach { p ->
                 if (!Files.isSymbolicLink(p) && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)) {
                     files.add(p.toFile())

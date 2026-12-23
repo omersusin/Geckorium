@@ -3,6 +3,7 @@ package com.browserrelay.app.core
 import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.core.EngineDetector.ApkMarker
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EngineDetectorTest {
@@ -101,9 +102,9 @@ class EngineDetectorTest {
     fun migrationRequiresKnownEnginesOnBothSides() {
         assertEquals(BrowserType.GECKO, DataMover.migrationEngine(BrowserType.GECKO, BrowserType.GECKO))
         assertEquals(BrowserType.CHROMIUM, DataMover.migrationEngine(BrowserType.CHROMIUM, BrowserType.CHROMIUM))
-        assertEquals(null, DataMover.migrationEngine(BrowserType.GECKO, BrowserType.UNKNOWN))
-        assertEquals(null, DataMover.migrationEngine(BrowserType.UNKNOWN, BrowserType.CHROMIUM))
-        assertEquals(null, DataMover.migrationEngine(BrowserType.GECKO, BrowserType.CHROMIUM))
+        assertNull(DataMover.migrationEngine(BrowserType.GECKO, BrowserType.UNKNOWN))
+        assertNull(DataMover.migrationEngine(BrowserType.UNKNOWN, BrowserType.CHROMIUM))
+        assertNull(DataMover.migrationEngine(BrowserType.GECKO, BrowserType.CHROMIUM))
     }
 
     @Test

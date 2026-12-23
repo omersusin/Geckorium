@@ -74,7 +74,7 @@ trust `git log` over recollection.
 
 Mark `complete` only after the phase's acceptance checks were actually run.
 
-- [ ] Phase 0: CI gate (`build` needs `test`), baseline green, design gate.
+- [x] Phase 0: CI gate (`build` needs `test`), baseline green, design gate. (run 51268674194 green)
 - [ ] Phase 1: Engine capabilities + WebView source adapters (Maglev, 1DM+,
       manual generic WebView) and catalog/route integration.
 - [ ] Phase 2: Settings + History SQLite repositories and legacy migration.

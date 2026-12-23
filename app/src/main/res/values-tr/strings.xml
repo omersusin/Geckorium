@@ -35,11 +35,14 @@
     <string name="add_package">Ekle</string>
     <string name="package_not_installed">Paket yüklü değil.</string>
     <string name="not_supported_browser">Desteklenen bir tarayıcı uygulaması değil (Firefox veya Chromium motoru bulunamadı).</string>
+    <string name="error_webview_target">WebView uygulamaları salt okunur kaynaktır, hedef olamaz.</string>
     <string name="engine_gecko">Firefox motoru</string>
     <string name="engine_chromium">Chromium motoru</string>
+    <string name="engine_webview">WebView uygulaması</string>
     <string name="engine_unknown">Bilinmeyen motor</string>
     <string name="route_same">Aynı motor · tam profil</string>
     <string name="route_cross">Farklı motor · dönüştürülen veri</string>
+    <string name="route_webview_source">Salt okunur kaynak · dönüştürülen veri</string>
     <string name="route_pick_both">Farklı iki tarayıcı seçin</string>
     <string name="same_browser">Kaynak ve hedef farklı olmalı.</string>
     <string name="what_moves">Neler taşınır</string>

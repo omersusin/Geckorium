@@ -1,6 +1,6 @@
 package com.browserrelay.app.core
 
-import com.browserrelay.app.model.BrowserType
+import com.browserrelay.app.core.capability.EngineKind
 import com.browserrelay.app.root.RootHelper
 import kotlinx.coroutines.delay
 import java.io.File
@@ -82,12 +82,12 @@ object BrowserPaths {
     }
 
     /** Root-side engine probe for callers that only need a single verdict. */
-    suspend fun probeEngine(pkg: String): BrowserType {
+    suspend fun probeEngine(pkg: String): EngineKind {
         val signals = profileSignals(pkg)
         return when {
-            signals.gecko && !signals.chromium -> BrowserType.GECKO
-            signals.chromium && !signals.gecko -> BrowserType.CHROMIUM
-            else -> BrowserType.UNKNOWN
+            signals.gecko && !signals.chromium -> EngineKind.GECKO
+            signals.chromium && !signals.gecko -> EngineKind.CHROMIUM
+            else -> EngineKind.UNKNOWN
         }
     }
 

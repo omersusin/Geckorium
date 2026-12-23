@@ -49,6 +49,9 @@
         <package android:name="io.github.jqssun.helium" />
         <package android:name="org.cromite.cromite" />
         <package android:name="org.bromite.bromite" />
+        <!-- Read-only WebView source apps with verified adapters. -->
+        <package android:name="com.maglev" />
+        <package android:name="idm.internet.download.manager.plus" />
 
         <!-- Let the picker find browser forks that were not in the catalog.
              A package that handles web links is visible without the broad

@@ -1,61 +1,81 @@
 package com.browserrelay.app.core
 
-import com.browserrelay.app.model.BrowserType
+import com.browserrelay.app.core.capability.EngineKind
+import com.browserrelay.app.core.source.SourceAdapterId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BrowserCatalogTest {
 
     @Test
     fun classifiesKnownGeckoForksIncludingWaterfox() {
-        assertEquals(BrowserType.GECKO, BrowserCatalog.typeFor("net.waterfox.android.release", "Waterfox"))
-        assertEquals(BrowserType.GECKO, BrowserCatalog.typeFor("io.github.forkmaintainers.iceraven", "Iceraven"))
-        assertEquals(BrowserType.GECKO, BrowserCatalog.typeFor("us.spotco.fennec_dos", "Mull"))
-        assertEquals(BrowserType.GECKO, BrowserCatalog.typeFor("org.torproject.torbrowser", "Tor Browser"))
-        assertEquals(BrowserType.GECKO, BrowserCatalog.typeFor("com.jhaiian.clint.gecko", "Clint Gecko"))
+        assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("net.waterfox.android.release", "Waterfox"))
+        assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("io.github.forkmaintainers.iceraven", "Iceraven"))
+        assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("us.spotco.fennec_dos", "Mull"))
+        assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("org.torproject.torbrowser", "Tor Browser"))
+        assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("com.jhaiian.clint.gecko", "Clint Gecko"))
     }
 
     @Test
     fun classifiesChromiumForksByNameAndPackage() {
-        assertEquals(BrowserType.CHROMIUM, BrowserCatalog.typeFor("com.brave.browser_nightly", "Brave Nightly"))
-        assertEquals(BrowserType.CHROMIUM, BrowserCatalog.typeFor("org.cromite.cromite", "Cromite"))
-        assertEquals(BrowserType.CHROMIUM, BrowserCatalog.typeFor("io.github.jqssun.helium", "Helium"))
-        assertEquals(BrowserType.CHROMIUM, BrowserCatalog.typeFor("io.github.jqssun.helium", "Unknown label"))
+        assertEquals(EngineKind.CHROMIUM, BrowserCatalog.typeFor("com.brave.browser_nightly", "Brave Nightly"))
+        assertEquals(EngineKind.CHROMIUM, BrowserCatalog.typeFor("org.cromite.cromite", "Cromite"))
+        assertEquals(EngineKind.CHROMIUM, BrowserCatalog.typeFor("io.github.jqssun.helium", "Helium"))
+        assertEquals(EngineKind.CHROMIUM, BrowserCatalog.typeFor("io.github.jqssun.helium", "Unknown label"))
     }
 
     @Test
     fun detectsUnlistedForksFromTheirDisplayLabel() {
-        assertEquals(BrowserType.GECKO, BrowserCatalog.detectType("com.example.browser", "Waterfox Classic"))
-        assertEquals(BrowserType.GECKO, BrowserCatalog.detectType("app.unknown", "Tor Browser"))
-        assertEquals(BrowserType.CHROMIUM, BrowserCatalog.detectType("com.example.web", "Chromium"))
-        assertEquals(BrowserType.CHROMIUM, BrowserCatalog.detectType("com.example.web", "Microsoft Edge"))
-        assertEquals(BrowserType.CHROMIUM, BrowserCatalog.detectType("com.ecosia.android", "Ecosia"))
-        assertEquals(BrowserType.CHROMIUM, BrowserCatalog.detectType("com.example.uc", "UC Browser"))
+        assertEquals(EngineKind.GECKO, BrowserCatalog.detectType("com.example.browser", "Waterfox Classic"))
+        assertEquals(EngineKind.GECKO, BrowserCatalog.detectType("app.unknown", "Tor Browser"))
+        assertEquals(EngineKind.CHROMIUM, BrowserCatalog.detectType("com.example.web", "Chromium"))
+        assertEquals(EngineKind.CHROMIUM, BrowserCatalog.detectType("com.example.web", "Microsoft Edge"))
+        assertEquals(EngineKind.CHROMIUM, BrowserCatalog.detectType("com.ecosia.android", "Ecosia"))
+        assertEquals(EngineKind.CHROMIUM, BrowserCatalog.detectType("com.example.uc", "UC Browser"))
     }
 
     @Test
     fun shortTokensDoNotMatchInsideUnrelatedWords() {
-        assertEquals(BrowserType.UNKNOWN, BrowserCatalog.detectType("com.example.app", "Knowledge Base"))
-        assertEquals(BrowserType.UNKNOWN, BrowserCatalog.detectType("com.example.tool", "Mulligan Tool"))
-        assertEquals(BrowserType.UNKNOWN, BrowserCatalog.detectType("com.example.notes", "Plain Notes"))
+        assertEquals(EngineKind.UNKNOWN, BrowserCatalog.detectType("com.example.app", "Knowledge Base"))
+        assertEquals(EngineKind.UNKNOWN, BrowserCatalog.detectType("com.example.tool", "Mulligan Tool"))
+        assertEquals(EngineKind.UNKNOWN, BrowserCatalog.detectType("com.example.notes", "Plain Notes"))
     }
 
     @Test
-    fun linkHandlersWithoutABrowserEngineAreNotSupported() {
+    fun webViewAppsAreSourcesOnlyThroughExplicitAdapters() {
         assertEquals(
-            false,
-            BrowserCatalog.isSupportedBrowser(
-                BrowserCatalog.detectType("com.maglev", "Maglev")
-            )
+            EngineKind.WEBVIEW,
+            BrowserCatalog.typeFor("com.maglev", "Maglev")
         )
         assertEquals(
-            false,
-            BrowserCatalog.isSupportedBrowser(
-                BrowserCatalog.detectType("idm.internet.download.manager.plus", "1DM+")
-            )
+            EngineKind.WEBVIEW,
+            BrowserCatalog.typeFor("idm.internet.download.manager.plus", "1DM+")
         )
         assertEquals(
-            true,
+            SourceAdapterId.MAGLEV.id,
+            BrowserCatalog.adapterIdFor("com.maglev")
+        )
+        assertEquals(
+            SourceAdapterId.ONE_DM_PLUS.id,
+            BrowserCatalog.adapterIdFor("idm.internet.download.manager.plus")
+        )
+        assertTrue(BrowserCatalog.canSelectBrowser(EngineKind.WEBVIEW, asSource = true))
+        assertFalse(BrowserCatalog.canSelectBrowser(EngineKind.WEBVIEW, asSource = false))
+        assertTrue(BrowserCatalog.isSupportedBrowser(EngineKind.WEBVIEW))
+        assertFalse(BrowserCatalog.isSupportedBrowser(EngineKind.UNKNOWN))
+        assertFalse(BrowserCatalog.canSelectBrowser(EngineKind.UNKNOWN, asSource = true))
+        assertFalse(BrowserCatalog.canSelectBrowser(EngineKind.UNKNOWN, asSource = false))
+        assertFalse(
+            BrowserCatalog.detectType("idm.internet.download.manager.plus", "1DM+") ==
+                EngineKind.CHROMIUM
+        )
+    }
+
+    @Test
+    fun nativeEngineDetectionStillAcceptsGeckoAndChromium() {
+        assertTrue(
             BrowserCatalog.isSupportedBrowser(
                 EngineDetector.score(
                     "app.sideraven.browser", "Sideraven",
@@ -63,11 +83,13 @@ class BrowserCatalogTest {
                 )
             )
         )
+        assertTrue(BrowserCatalog.canSelectBrowser(EngineKind.CHROMIUM, asSource = false))
+        assertTrue(BrowserCatalog.canSelectBrowser(EngineKind.GECKO, asSource = false))
     }
 
     @Test
     fun geckoWinsWhenLabelMentionsBothFamilies() {
         // A Gecko fork might describe itself as a Firefox-based browser.
-        assertEquals(BrowserType.GECKO, BrowserCatalog.detectType("com.example.fork", "Firefox Chromium Fork"))
+        assertEquals(EngineKind.GECKO, BrowserCatalog.detectType("com.example.fork", "Firefox Chromium Fork"))
     }
 }

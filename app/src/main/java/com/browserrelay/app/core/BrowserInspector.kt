@@ -1,5 +1,7 @@
 package com.browserrelay.app.core
 
+import com.browserrelay.app.core.capability.EngineKind
+import com.browserrelay.app.core.capability.TransferCapabilities
 import com.browserrelay.app.model.BrowserType
 
 /** Read-only preflight information shown before a migration starts. */
@@ -12,13 +14,20 @@ internal object BrowserInspector {
 
     suspend fun extensions(
         sourcePkg: String,
-        sourceType: BrowserType,
+        sourceEngine: EngineKind,
         targetPkg: String,
-        targetType: BrowserType
+        targetEngine: EngineKind
     ): ExtensionPreview {
-        if (sourceType == BrowserType.UNKNOWN || targetType == BrowserType.UNKNOWN) {
+        if (sourceEngine == EngineKind.UNKNOWN || targetEngine == EngineKind.UNKNOWN) {
             return ExtensionPreview(null, "Unknown browser engine")
         }
+        if (sourceEngine == EngineKind.WEBVIEW || targetEngine == EngineKind.WEBVIEW) {
+            return ExtensionPreview(null, "WebView apps do not provide browser extensions")
+        }
+        val sourceType = TransferCapabilities.toBrowserType(sourceEngine)
+            ?: return ExtensionPreview(null, "Unknown browser engine")
+        val targetType = TransferCapabilities.toBrowserType(targetEngine)
+            ?: return ExtensionPreview(null, "Unknown browser engine")
         return try {
             val source = when (sourceType) {
                 BrowserType.GECKO -> BrowserPaths.geckoProfile(sourcePkg)
@@ -32,7 +41,7 @@ internal object BrowserInspector {
                     ?.let { ExtensionMigrator.collectGecko(it) }
                 BrowserType.CHROMIUM -> BrowserPaths.chromiumProfile(targetPkg)
                     ?.let { ExtensionMigrator.collectChromium(it) }
-                else -> null
+                else -> emptyList()
             } ?: emptyList()
             ExtensionPreview(
                 ExtensionMigrator.buildReport(sourceType, targetType, source, target)

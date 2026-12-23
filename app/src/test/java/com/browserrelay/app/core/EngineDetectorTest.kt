@@ -1,7 +1,7 @@
 package com.browserrelay.app.core
 
-import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.core.EngineDetector.ApkMarker
+import com.browserrelay.app.core.capability.EngineKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -11,7 +11,7 @@ class EngineDetectorTest {
     @Test
     fun sideravenForkIsClassifiedFromNativeMarkers() {
         assertEquals(
-            BrowserType.GECKO,
+            EngineKind.GECKO,
             EngineDetector.score(
                 "app.sideraven.browser",
                 "Sideraven",
@@ -23,11 +23,11 @@ class EngineDetectorTest {
     @Test
     fun strongNativeLibraryDecidesEngine() {
         assertEquals(
-            BrowserType.GECKO,
+            EngineKind.GECKO,
             EngineDetector.score("app.unknown", "Notes", setOf(ApkMarker.XUL))
         )
         assertEquals(
-            BrowserType.CHROMIUM,
+            EngineKind.CHROMIUM,
             EngineDetector.score("app.unknown", "Notes", setOf(ApkMarker.CHROME))
         )
     }
@@ -35,18 +35,18 @@ class EngineDetectorTest {
     @Test
     fun weakSignalsAloneStayUnknown() {
         assertEquals(
-            BrowserType.UNKNOWN,
+            EngineKind.UNKNOWN,
             EngineDetector.score("app.unknown", "Notes", emptySet())
         )
         assertEquals(
-            BrowserType.UNKNOWN,
+            EngineKind.UNKNOWN,
             EngineDetector.score(
                 "app.unknown", "Notes", emptySet(),
                 EngineDetector.ProfileSignals(gecko = true)
             )
         )
         assertEquals(
-            BrowserType.UNKNOWN,
+            EngineKind.UNKNOWN,
             EngineDetector.score(
                 "app.unknown", "Notes", emptySet(),
                 EngineDetector.ProfileSignals(gecko = true, chromium = true)
@@ -57,21 +57,21 @@ class EngineDetectorTest {
     @Test
     fun profileSignalsCombineWithSecondaryMarkersOrHints() {
         assertEquals(
-            BrowserType.GECKO,
+            EngineKind.GECKO,
             EngineDetector.score(
                 "app.unknown", "Notes", setOf(ApkMarker.MOZGLUE),
                 EngineDetector.ProfileSignals(gecko = true)
             )
         )
         assertEquals(
-            BrowserType.GECKO,
+            EngineKind.GECKO,
             EngineDetector.score(
                 "app.unknown", "Waterfox Classic", emptySet(),
                 EngineDetector.ProfileSignals(gecko = true)
             )
         )
         assertEquals(
-            BrowserType.CHROMIUM,
+            EngineKind.CHROMIUM,
             EngineDetector.score(
                 "app.unknown", "Chromium Browser", emptySet(),
                 EngineDetector.ProfileSignals(chromium = true)
@@ -82,14 +82,14 @@ class EngineDetectorTest {
     @Test
     fun conflictingStrongMarkersNeedMoreEvidence() {
         assertEquals(
-            BrowserType.UNKNOWN,
+            EngineKind.UNKNOWN,
             EngineDetector.score(
                 "app.unknown", "Notes",
                 setOf(ApkMarker.XUL, ApkMarker.CHROME)
             )
         )
         assertEquals(
-            BrowserType.GECKO,
+            EngineKind.GECKO,
             EngineDetector.score(
                 "app.unknown", "Notes",
                 setOf(ApkMarker.XUL, ApkMarker.CHROME),
@@ -100,17 +100,18 @@ class EngineDetectorTest {
 
     @Test
     fun migrationRequiresKnownEnginesOnBothSides() {
-        assertEquals(BrowserType.GECKO, DataMover.migrationEngine(BrowserType.GECKO, BrowserType.GECKO))
-        assertEquals(BrowserType.CHROMIUM, DataMover.migrationEngine(BrowserType.CHROMIUM, BrowserType.CHROMIUM))
-        assertNull(DataMover.migrationEngine(BrowserType.GECKO, BrowserType.UNKNOWN))
-        assertNull(DataMover.migrationEngine(BrowserType.UNKNOWN, BrowserType.CHROMIUM))
-        assertNull(DataMover.migrationEngine(BrowserType.GECKO, BrowserType.CHROMIUM))
+        assertEquals(EngineKind.GECKO, DataMover.migrationEngine(EngineKind.GECKO, EngineKind.GECKO))
+        assertEquals(EngineKind.CHROMIUM, DataMover.migrationEngine(EngineKind.CHROMIUM, EngineKind.CHROMIUM))
+        assertNull(DataMover.migrationEngine(EngineKind.GECKO, EngineKind.UNKNOWN))
+        assertNull(DataMover.migrationEngine(EngineKind.UNKNOWN, EngineKind.CHROMIUM))
+        assertNull(DataMover.migrationEngine(EngineKind.GECKO, EngineKind.CHROMIUM))
+        assertNull(DataMover.migrationEngine(EngineKind.WEBVIEW, EngineKind.WEBVIEW))
     }
 
     @Test
     fun webViewOnlyMarkerIsNotABrowserEngine() {
         assertEquals(
-            BrowserType.UNKNOWN,
+            EngineKind.UNKNOWN,
             EngineDetector.score(
                 "app.unknown", "Notes",
                 setOf(ApkMarker.WEBVIEW_CHROMIUM)

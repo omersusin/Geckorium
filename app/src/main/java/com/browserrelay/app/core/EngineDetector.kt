@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
-import com.browserrelay.app.model.BrowserType
+import com.browserrelay.app.core.capability.EngineKind
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
@@ -16,7 +16,7 @@ import java.util.zip.ZipFile
  * Strong native libraries inside the installed base + split APKs are read with
  * [ZipFile] (installed APKs are world-readable, so this works without root).
  * Signals are weighted so one strong engine library wins over weaker label or
- * profile hints, and weak-only evidence stays [BrowserType.UNKNOWN] instead of
+ * profile hints, and weak-only evidence stays [EngineKind.UNKNOWN] instead of
  * misclassifying an unrelated app. Marker scans are cached per package
  * version; catalog/manual overrides always win at the call site.
  */
@@ -54,7 +54,7 @@ object EngineDetector {
         pkg: String,
         label: String? = null,
         profile: ProfileSignals = ProfileSignals()
-    ): BrowserType {
+    ): EngineKind {
         val packageInfo = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.packageManager.getPackageInfo(
@@ -85,7 +85,7 @@ object EngineDetector {
         label: String?,
         markers: Set<ApkMarker>,
         profile: ProfileSignals = ProfileSignals()
-    ): BrowserType {
+    ): EngineKind {
         var gecko = 0
         var chromium = 0
         if (ApkMarker.XUL in markers) gecko += WEIGHT_STRONG_LIB
@@ -95,22 +95,22 @@ object EngineDetector {
         if (profile.chromium) chromium += WEIGHT_PROFILE
 
         when (BrowserCatalog.detectType(pkg, label.orEmpty())) {
-            BrowserType.GECKO -> gecko += WEIGHT_HINT
-            BrowserType.CHROMIUM -> chromium += WEIGHT_HINT
-            BrowserType.UNKNOWN -> Unit
+            EngineKind.GECKO -> gecko += WEIGHT_HINT
+            EngineKind.CHROMIUM -> chromium += WEIGHT_HINT
+            EngineKind.UNKNOWN -> Unit
         }
 
         // A WebView provider ships libwebviewchromium.so without the browser
         // profile markers. It is not a browser engine we can migrate, so the
         // marker is deliberately not converted into a Chromium verdict.
         if (ApkMarker.WEBVIEW_CHROMIUM in markers && gecko == 0 && chromium == 0) {
-            return BrowserType.UNKNOWN
+            return EngineKind.UNKNOWN
         }
 
         return when {
-            gecko >= MIN_DECISIVE_SCORE && gecko > chromium -> BrowserType.GECKO
-            chromium >= MIN_DECISIVE_SCORE && chromium > gecko -> BrowserType.CHROMIUM
-            else -> BrowserType.UNKNOWN
+            gecko >= MIN_DECISIVE_SCORE && gecko > chromium -> EngineKind.GECKO
+            chromium >= MIN_DECISIVE_SCORE && chromium > gecko -> EngineKind.CHROMIUM
+            else -> EngineKind.UNKNOWN
         }
     }
 

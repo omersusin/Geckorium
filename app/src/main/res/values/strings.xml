@@ -35,11 +35,14 @@
     <string name="add_package">Add</string>
     <string name="package_not_installed">Package is not installed.</string>
     <string name="not_supported_browser">Not a supported browser app (Firefox or Chromium engine not found).</string>
+    <string name="error_webview_target">WebView apps are read-only sources and cannot be a target.</string>
     <string name="engine_gecko">Firefox engine</string>
     <string name="engine_chromium">Chromium engine</string>
+    <string name="engine_webview">WebView app</string>
     <string name="engine_unknown">Unknown engine</string>
     <string name="route_same">Same engine · full profile</string>
     <string name="route_cross">Cross-engine · converted data</string>
+    <string name="route_webview_source">Read-only source · converted data</string>
     <string name="route_pick_both">Pick two different browsers</string>
     <string name="same_browser">Source and target must be different.</string>
     <string name="choose_browsers">Choose browsers</string>

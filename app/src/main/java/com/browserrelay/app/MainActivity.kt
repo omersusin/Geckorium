@@ -47,6 +47,8 @@ import com.browserrelay.app.core.FirefoxAccountState
 import com.browserrelay.app.core.InstalledBrowser
 import com.browserrelay.app.core.MigrationOptions
 import com.browserrelay.app.core.PackageValidator
+import com.browserrelay.app.core.capability.EngineKind
+import com.browserrelay.app.core.capability.TransferCapabilities
 import com.browserrelay.app.databinding.ActivityMainBinding
 import com.browserrelay.app.databinding.ItemBrowserBinding
 import com.browserrelay.app.databinding.ItemExtensionBinding
@@ -155,6 +157,8 @@ class MainActivity : AppCompatActivity() {
     private val cPrimaryContainer by lazy { ContextCompat.getColor(this, R.color.md_primary_container) }
     private val cTertiaryContainer by lazy { ContextCompat.getColor(this, R.color.md_tertiary_container) }
     private val cOnTertiaryContainer by lazy { ContextCompat.getColor(this, R.color.md_on_tertiary_container) }
+    private val cSecondaryContainer by lazy { ContextCompat.getColor(this, R.color.md_secondary_container) }
+    private val cOnSecondaryContainer by lazy { ContextCompat.getColor(this, R.color.md_on_secondary_container) }
     private val cSurfaceHigh by lazy { ContextCompat.getColor(this, R.color.md_surface_container_high) }
     private val cOnSurface by lazy { ContextCompat.getColor(this, R.color.md_on_surface) }
     private val cOnSurfaceVariant by lazy { ContextCompat.getColor(this, R.color.md_on_surface_variant) }
@@ -690,13 +694,17 @@ class MainActivity : AppCompatActivity() {
         val savedSource = prefs.getString(KEY_SOURCE, null)
         val savedTarget = prefs.getString(KEY_TARGET, null)
 
-        sourceBrowser = savedSource?.let { pkg -> installedBrowsers.firstOrNull { it.packageName == pkg } }
-        targetBrowser = savedTarget?.let { pkg -> installedBrowsers.firstOrNull { it.packageName == pkg } }
+        sourceBrowser = savedSource?.let { pkg ->
+            installedBrowsers.firstOrNull { it.packageName == pkg && it.canBeSource }
+        }
+        targetBrowser = savedTarget?.let { pkg ->
+            installedBrowsers.firstOrNull { it.packageName == pkg && it.canBeTarget }
+        }
 
-        if (sourceBrowser == null) sourceBrowser = installedBrowsers.firstOrNull()
+        if (sourceBrowser == null) sourceBrowser = installedBrowsers.firstOrNull { it.canBeSource }
         if (targetBrowser == null || targetBrowser?.packageName == sourceBrowser?.packageName) {
             targetBrowser = installedBrowsers.firstOrNull {
-                it.packageName != sourceBrowser?.packageName
+                it.packageName != sourceBrowser?.packageName && it.canBeTarget
             }
         }
         saveSelection()
@@ -715,8 +723,13 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.same_browser))
             return false
         }
-        if (!BrowserCatalog.isSupportedBrowser(browser.type)) {
-            toast(getString(R.string.not_supported_browser))
+        if (!BrowserCatalog.canSelectBrowser(browser.engine, isSource)) {
+            val message = if (!isSource && browser.engine == EngineKind.WEBVIEW) {
+                R.string.error_webview_target
+            } else {
+                R.string.not_supported_browser
+            }
+            toast(getString(message))
             return false
         }
         if (isSource) sourceBrowser = browser else targetBrowser = browser
@@ -730,7 +743,12 @@ class MainActivity : AppCompatActivity() {
     private fun swapBrowsers() {
         if (isMigrating || isRestoring) return
         val source = sourceBrowser
-        sourceBrowser = targetBrowser
+        val target = targetBrowser
+        if ((target != null && !target.canBeSource) || (source != null && !source.canBeTarget)) {
+            toast(getString(R.string.error_webview_target))
+            return
+        }
+        sourceBrowser = target
         targetBrowser = source
         userAccountChoice = null
         saveSelection()
@@ -771,8 +789,7 @@ class MainActivity : AppCompatActivity() {
         val target = targetBrowser
         val validPair = source != null && target != null &&
             source.packageName != target.packageName &&
-            BrowserCatalog.isSupportedBrowser(source.type) &&
-            BrowserCatalog.isSupportedBrowser(target.type)
+            source.canBeSource && target.canBeTarget
 
         b.screenHome.btnReview.isEnabled = validPair
         b.screenHome.btnReview.alpha = if (validPair) 1f else 0.5f
@@ -780,8 +797,8 @@ class MainActivity : AppCompatActivity() {
         updateRoute()
         updateReviewRoute()
 
-        val geckoPair = sourceBrowser?.type == BrowserType.GECKO &&
-            targetBrowser?.type == BrowserType.GECKO
+        val geckoPair = sourceBrowser?.engine == EngineKind.GECKO &&
+            targetBrowser?.engine == EngineKind.GECKO
         b.screenHome.cardAccount.visibility = if (geckoPair) View.VISIBLE else View.GONE
         b.screenReview.rowReviewAccount.visibility = if (geckoPair) View.VISIBLE else View.GONE
         b.screenReview.txtReviewAccountNote.visibility = if (geckoPair) View.VISIBLE else View.GONE
@@ -807,10 +824,9 @@ class MainActivity : AppCompatActivity() {
         val target = targetBrowser
         val validPair = source != null && target != null &&
             source.packageName != target.packageName &&
-            BrowserCatalog.isSupportedBrowser(source.type) &&
-            BrowserCatalog.isSupportedBrowser(target.type)
-        val geckoPair = source?.type == BrowserType.GECKO &&
-            target?.type == BrowserType.GECKO
+            source.canBeSource && target.canBeTarget
+        val geckoPair = source?.engine == EngineKind.GECKO &&
+            target?.engine == EngineKind.GECKO
         val preflightReady = !geckoPair || sourceAccount != null
         val enabled = validPair && preflightReady && !isMigrating && !isRestoring
         b.screenReview.btnStart.isEnabled = enabled
@@ -825,9 +841,9 @@ class MainActivity : AppCompatActivity() {
         b.screenReview.txtReviewTarget.text =
             target?.label ?: getString(R.string.no_browser_selected)
         b.screenReview.txtReviewSourceMeta.text =
-            source?.let { engineLabel(it.type) } ?: getString(R.string.choose_source)
+            source?.let { engineLabel(it.engine) } ?: getString(R.string.choose_source)
         b.screenReview.txtReviewTargetMeta.text =
-            target?.let { engineLabel(it.type) } ?: getString(R.string.choose_target)
+            target?.let { engineLabel(it.engine) } ?: getString(R.string.choose_target)
         val route = b.screenReview.txtReviewRoute
         val desc = b.screenReview.txtReviewRouteDesc
         when {
@@ -839,7 +855,13 @@ class MainActivity : AppCompatActivity() {
                 route.text = getString(R.string.same_browser)
                 desc.text = getString(R.string.route_pick_both)
             }
-            source.type == target.type -> {
+            source.engine == EngineKind.WEBVIEW -> {
+                route.text = getString(R.string.route_webview_source)
+                desc.text = getString(
+                    R.string.route_summary, source.label, target.label
+                )
+            }
+            source.engine == target.engine -> {
                 route.text = getString(R.string.route_same)
                 desc.text = getString(
                     R.string.route_summary, source.label, target.label
@@ -849,8 +871,8 @@ class MainActivity : AppCompatActivity() {
                 route.text = getString(R.string.route_cross)
                 desc.text = getString(
                     R.string.route_summary,
-                    engineLabel(source.type),
-                    engineLabel(target.type)
+                    engineLabel(source.engine),
+                    engineLabel(target.engine)
                 )
             }
         }
@@ -885,7 +907,7 @@ class MainActivity : AppCompatActivity() {
             label.text = browser.label
             meta.text = getString(
                 R.string.route_summary,
-                engineLabel(browser.type),
+                engineLabel(browser.engine),
                 browser.packageName
             )
             frame.backgroundTintList = null
@@ -921,7 +943,7 @@ class MainActivity : AppCompatActivity() {
                 b.screenHome.txtRouteDesc.setTextColor(cOnSurfaceVariant)
                 icon.imageTintList = ColorStateList.valueOf(cError)
             }
-            source.type == BrowserType.UNKNOWN || target.type == BrowserType.UNKNOWN -> {
+            source.engine == EngineKind.UNKNOWN || target.engine == EngineKind.UNKNOWN -> {
                 b.screenHome.txtRoute.text = getString(R.string.engine_unknown)
                 b.screenHome.txtRouteDesc.text = getString(R.string.route_cross)
                 card.setCardBackgroundColor(cTertiaryContainer)
@@ -929,9 +951,21 @@ class MainActivity : AppCompatActivity() {
                 b.screenHome.txtRouteDesc.setTextColor(cOnTertiaryContainer)
                 icon.imageTintList = ColorStateList.valueOf(cOnTertiaryContainer)
             }
-            source.type == target.type -> {
+            source.engine == EngineKind.WEBVIEW -> {
+                b.screenHome.txtRoute.text = getString(R.string.route_webview_source)
+                b.screenHome.txtRouteDesc.text = getString(
+                    R.string.route_summary,
+                    engineLabel(source.engine),
+                    engineLabel(target.engine)
+                )
+                card.setCardBackgroundColor(cSecondaryContainer)
+                b.screenHome.txtRoute.setTextColor(cOnSecondaryContainer)
+                b.screenHome.txtRouteDesc.setTextColor(cOnSecondaryContainer)
+                icon.imageTintList = ColorStateList.valueOf(cOnSecondaryContainer)
+            }
+            source.engine == target.engine -> {
                 b.screenHome.txtRoute.text = getString(R.string.route_same)
-                b.screenHome.txtRouteDesc.text = engineLabel(source.type)
+                b.screenHome.txtRouteDesc.text = engineLabel(source.engine)
                 card.setCardBackgroundColor(cPrimaryContainer)
                 b.screenHome.txtRoute.setTextColor(cOnPrimaryContainer)
                 b.screenHome.txtRouteDesc.setTextColor(cOnPrimaryContainer)
@@ -941,8 +975,8 @@ class MainActivity : AppCompatActivity() {
                 b.screenHome.txtRoute.text = getString(R.string.route_cross)
                 b.screenHome.txtRouteDesc.text = getString(
                     R.string.route_summary,
-                    engineLabel(source.type),
-                    engineLabel(target.type)
+                    engineLabel(source.engine),
+                    engineLabel(target.engine)
                 )
                 card.setCardBackgroundColor(cTertiaryContainer)
                 b.screenHome.txtRoute.setTextColor(cOnTertiaryContainer)
@@ -950,6 +984,13 @@ class MainActivity : AppCompatActivity() {
                 icon.imageTintList = ColorStateList.valueOf(cOnTertiaryContainer)
             }
         }
+    }
+
+    private fun engineLabel(engine: EngineKind): String = when (engine) {
+        EngineKind.GECKO -> getString(R.string.engine_gecko)
+        EngineKind.CHROMIUM -> getString(R.string.engine_chromium)
+        EngineKind.WEBVIEW -> getString(R.string.engine_webview)
+        EngineKind.UNKNOWN -> getString(R.string.engine_unknown)
     }
 
     private fun engineLabel(type: BrowserType): String = when (type) {
@@ -978,15 +1019,19 @@ class MainActivity : AppCompatActivity() {
         binding.layoutBrowserList.adapter = adapter
         binding.layoutBrowserList.itemAnimator = null
 
+        val candidates = installedBrowsers.filter {
+            if (isSource) it.canBeSource else it.canBeTarget
+        }
+
         fun applyFilter(query: String) {
             val q = query.trim().lowercase(Locale.ROOT)
             val filtered = if (q.isEmpty()) {
-                installedBrowsers
+                candidates
             } else {
-                installedBrowsers.filter { browser ->
+                candidates.filter { browser ->
                     browser.label.lowercase(Locale.ROOT).contains(q) ||
                         browser.packageName.lowercase(Locale.ROOT).contains(q) ||
-                        engineLabel(browser.type).lowercase(Locale.ROOT).contains(q)
+                        engineLabel(browser.engine).lowercase(Locale.ROOT).contains(q)
                 }
             }
             adapter.submit(filtered)
@@ -1032,16 +1077,25 @@ class MainActivity : AppCompatActivity() {
                     if (!BrowserCatalog.isInstalled(this@MainActivity, pkg)) {
                         null
                     } else {
-                        BrowserCatalog.findByPackage(this@MainActivity, pkg)
+                        BrowserCatalog.findByPackage(
+                            this@MainActivity,
+                            pkg,
+                            includeGenericWebView = isSource
+                        )
                     }
                 }
                 if (!dialog.isShowing) return@launch
                 if (browser == null) {
                     binding.etCustomPackage.error =
                         getString(R.string.package_not_installed)
-                } else if (!BrowserCatalog.isSupportedBrowser(browser.type)) {
-                    binding.etCustomPackage.error =
-                        getString(R.string.not_supported_browser)
+                } else if (!BrowserCatalog.canSelectBrowser(browser.engine, isSource)) {
+                    binding.etCustomPackage.error = getString(
+                        if (!isSource && browser.engine == EngineKind.WEBVIEW) {
+                            R.string.error_webview_target
+                        } else {
+                            R.string.not_supported_browser
+                        }
+                    )
                 } else if (selectBrowser(isSource, browser)) {
                     dialog.dismiss()
                 }
@@ -1078,16 +1132,18 @@ class MainActivity : AppCompatActivity() {
             val item = holder.item
             item.txtBrowserName.text = browser.label
             item.txtBrowserPackage.text = browser.packageName
-            item.txtBrowserEngine.text = engineLabel(browser.type)
-            val chipColor = when (browser.type) {
-                BrowserType.GECKO -> cTertiaryContainer
-                BrowserType.CHROMIUM -> cPrimaryContainer
-                BrowserType.UNKNOWN -> cSurfaceHigh
+            item.txtBrowserEngine.text = engineLabel(browser.engine)
+            val chipColor = when (browser.engine) {
+                EngineKind.GECKO -> cTertiaryContainer
+                EngineKind.CHROMIUM -> cPrimaryContainer
+                EngineKind.WEBVIEW -> cSecondaryContainer
+                EngineKind.UNKNOWN -> cSurfaceHigh
             }
-            val chipTextColor = when (browser.type) {
-                BrowserType.GECKO -> cOnTertiaryContainer
-                BrowserType.CHROMIUM -> cOnPrimaryContainer
-                BrowserType.UNKNOWN -> cOnSurfaceVariant
+            val chipTextColor = when (browser.engine) {
+                EngineKind.GECKO -> cOnTertiaryContainer
+                EngineKind.CHROMIUM -> cOnPrimaryContainer
+                EngineKind.WEBVIEW -> cOnSecondaryContainer
+                EngineKind.UNKNOWN -> cOnSurfaceVariant
             }
             item.txtBrowserEngine.backgroundTintList = ColorStateList.valueOf(chipColor)
             item.txtBrowserEngine.setTextColor(chipTextColor)
@@ -1103,7 +1159,7 @@ class MainActivity : AppCompatActivity() {
             item.imgBrowserCheck.visibility = if (isSelected) View.VISIBLE else View.GONE
             item.root.isSelected = isSelected
             item.root.contentDescription = browser.label + ", " + browser.packageName + ", " +
-                engineLabel(browser.type) + ", " +
+                engineLabel(browser.engine) + ", " +
                 getString(if (isSelected) R.string.browser_selected else R.string.tap_to_choose)
             item.root.setOnClickListener {
                 haptic(it)
@@ -1211,10 +1267,8 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.error_same))
             return
         }
-        if (!BrowserCatalog.isSupportedBrowser(source.type) ||
-            !BrowserCatalog.isSupportedBrowser(target.type)
-        ) {
-            toast(getString(R.string.not_supported_browser))
+        if (!source.canBeSource || !target.canBeTarget) {
+            toast(getString(R.string.error_webview_target))
             return
         }
         if (!hasPrivilegedAccess) {
@@ -1234,7 +1288,7 @@ class MainActivity : AppCompatActivity() {
 
         val source = sourceBrowser ?: return
         val target = targetBrowser ?: return
-        val geckoPair = source.type == BrowserType.GECKO && target.type == BrowserType.GECKO
+        val geckoPair = source.engine == EngineKind.GECKO && target.engine == EngineKind.GECKO
         if (geckoPair) {
             b.screenReview.rowReviewAccount.visibility = View.VISIBLE
             b.screenReview.txtReviewAccountNote.visibility = View.VISIBLE
@@ -1268,9 +1322,9 @@ class MainActivity : AppCompatActivity() {
                     val preview = try {
                         BrowserInspector.extensions(
                             source.packageName,
-                            source.type,
+                            source.engine,
                             target.packageName,
-                            target.type
+                            target.engine
                         )
                     } catch (e: Exception) {
                         BrowserInspector.ExtensionPreview(null, e.message)
@@ -1302,7 +1356,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateAccountUi() {
         val source = sourceBrowser ?: return
         val target = targetBrowser ?: return
-        if (source.type != BrowserType.GECKO || target.type != BrowserType.GECKO) return
+        if (source.engine != EngineKind.GECKO || target.engine != EngineKind.GECKO) return
 
         val state = sourceAccount
         val canCopy = state?.canTransfer == true
@@ -1408,10 +1462,8 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.error_same))
             return
         }
-        if (!BrowserCatalog.isSupportedBrowser(source.type) ||
-            !BrowserCatalog.isSupportedBrowser(target.type)
-        ) {
-            toast(getString(R.string.not_supported_browser))
+        if (!source.canBeSource || !target.canBeTarget) {
+            toast(getString(R.string.error_webview_target))
             return
         }
         if (!hasPrivilegedAccess) {
@@ -1425,7 +1477,7 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.error_not_installed))
             return
         }
-        if (source.type == BrowserType.GECKO && target.type == BrowserType.GECKO &&
+        if (source.engine == EngineKind.GECKO && target.engine == EngineKind.GECKO &&
             sourceAccount == null
         ) {
             toast(getString(R.string.account_unknown))
@@ -1438,8 +1490,8 @@ class MainActivity : AppCompatActivity() {
         extensionPreview = null
 
         val options = MigrationOptions(
-            copyFirefoxAccount = source.type == BrowserType.GECKO &&
-                target.type == BrowserType.GECKO &&
+            copyFirefoxAccount = source.engine == EngineKind.GECKO &&
+                target.engine == EngineKind.GECKO &&
                 b.screenReview.switchAccount.isChecked &&
                 sourceAccount?.canTransfer == true,
             includeExtensions = b.screenReview.switchExtensions.isChecked,
@@ -1896,9 +1948,9 @@ class MainActivity : AppCompatActivity() {
                 try {
                     BrowserInspector.extensions(
                         source.packageName,
-                        source.type,
+                        source.engine,
                         target.packageName,
-                        target.type
+                        target.engine
                     )
                 } catch (e: CancellationException) {
                     throw e
@@ -1937,7 +1989,9 @@ class MainActivity : AppCompatActivity() {
         }
         b.screenExtensions.txtExtensionsEmpty.visibility = View.GONE
 
-        val targetType = targetBrowser?.type ?: report.source.first().engine
+        val targetType = targetBrowser?.engine
+            ?.let { TransferCapabilities.toBrowserType(it) }
+            ?: report.source.first().engine
         val matchById = report.matched.associate { it.first.id to it.second }
         val capped = report.source.take(EXTENSIONS_MAX)
         val visibleExtensions = capped.take(extensionVisibleCount.coerceAtLeast(EXTENSION_PAGE_SIZE))

@@ -3,6 +3,11 @@ package com.browserrelay.app.core
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.browserrelay.app.model.BrowserInfo
+import com.browserrelay.app.core.capability.EngineKind
+import com.browserrelay.app.core.capability.TransferCapabilities
+import com.browserrelay.app.core.capability.TransferRoute
+import com.browserrelay.app.core.capability.TransferRouter
+import com.browserrelay.app.core.source.SourceAdapterId
 import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.model.MigrationResult
 import com.browserrelay.app.root.RootHelper
@@ -34,12 +39,13 @@ class DataMover(private val context: Context) {
         private val BACKUP_PATH_RE =
             Regex("""^/data/local/tmp/browser_relay/backup_\d{8}_\d{6}$""")
 
-        /** Never run a migration when either side has no known engine. */
+        /** Never run a same-engine migration unless both sides are Gecko or Chromium. */
         internal fun migrationEngine(
-            source: BrowserType,
-            target: BrowserType
-        ): BrowserType? = when {
-            source == BrowserType.UNKNOWN || target == BrowserType.UNKNOWN -> null
+            source: EngineKind,
+            target: EngineKind
+        ): EngineKind? = when {
+            source != EngineKind.GECKO && source != EngineKind.CHROMIUM -> null
+            target != EngineKind.GECKO && target != EngineKind.CHROMIUM -> null
             source == target -> source
             else -> null
         }
@@ -48,23 +54,30 @@ class DataMover(private val context: Context) {
     private val jsonPatcher = JsonPatcher(context)
     private val crossEngineMigrator = CrossEngineMigrator(context)
 
-    private suspend fun detectEngine(pkg: String): BrowserType {
+    private suspend fun detectEngine(
+        pkg: String,
+        includeGenericWebView: Boolean = false
+    ): EngineKind {
         // Catalog, label hints and APK markers first. This catches known forks
-        // such as Waterfox/Iceraven without root.
+        // such as Waterfox/Iceraven and explicit WebView sources without root.
         val browser = BrowserCatalog.findByPackage(context, pkg)
-        if (browser != null && browser.type != BrowserType.UNKNOWN) return browser.type
+        if (browser != null && browser.engine != EngineKind.UNKNOWN) return browser.engine
 
         // Fallback for renamed or not-yet-listed forks: add root-side profile
         // evidence to the weighted score, and only trust a single unambiguous
         // profile marker when no APK/label evidence was available.
         val signals = BrowserPaths.profileSignals(pkg)
         val detected = EngineDetector.detect(context, pkg, browser?.label, signals)
-        if (detected != BrowserType.UNKNOWN) return detected
-        return when {
-            signals.gecko && !signals.chromium -> BrowserType.GECKO
-            signals.chromium && !signals.gecko -> BrowserType.CHROMIUM
-            else -> BrowserType.UNKNOWN
+        if (detected != EngineKind.UNKNOWN) return detected
+        val byProfile = when {
+            signals.gecko && !signals.chromium -> EngineKind.GECKO
+            signals.chromium && !signals.gecko -> EngineKind.CHROMIUM
+            else -> EngineKind.UNKNOWN
         }
+        if (byProfile != EngineKind.UNKNOWN) return byProfile
+        // A package with no native engine evidence is treated as the generic
+        // read-only WebView source only when the caller opted in explicitly.
+        return if (includeGenericWebView) EngineKind.WEBVIEW else EngineKind.UNKNOWN
     }
 
     suspend fun migrate(
@@ -91,30 +104,57 @@ class DataMover(private val context: Context) {
             }
 
             emitProgress(onProgress, 0, "Detection", "Detecting browser engines...", 3)
-            val srcEngine = detectEngine(sourcePkg)
+            val srcEngine = detectEngine(sourcePkg, includeGenericWebView = true)
             val dstEngine = detectEngine(targetPkg)
 
-            if (srcEngine == BrowserType.UNKNOWN || dstEngine == BrowserType.UNKNOWN) {
+            if (dstEngine == EngineKind.WEBVIEW) {
+                return@withContext MigrationResult.Failure(
+                    "WebView apps are read-only sources and cannot be a migration target."
+                )
+            }
+            val routeAdapterId = BrowserCatalog.adapterIdFor(sourcePkg)
+                ?: if (srcEngine == EngineKind.WEBVIEW) SourceAdapterId.GENERIC.id else null
+            val route = TransferRouter.route(
+                srcEngine, dstEngine, sourceAdapterId = routeAdapterId
+            )
+            if (srcEngine == EngineKind.UNKNOWN || dstEngine == EngineKind.UNKNOWN ||
+                !route.canStart
+            ) {
                 return@withContext MigrationResult.Failure(
                     "Could not determine the browser engine for $sourcePkg or $targetPkg. " +
                         "Open both browsers once and retry."
                 )
             }
-            if (srcEngine != dstEngine) {
+            if (route.route == TransferRoute.WEBVIEW_SOURCE) {
+                return@withContext MigrationResult.Failure(
+                    "WebView source import is not available in this build yet."
+                )
+            }
+            val srcType = TransferCapabilities.toBrowserType(srcEngine)
+            val dstType = TransferCapabilities.toBrowserType(dstEngine)
+            if (srcType == null || dstType == null) {
+                return@withContext MigrationResult.Failure(
+                    "Could not determine the browser engine for $sourcePkg or $targetPkg. " +
+                        "Open both browsers once and retry."
+                )
+            }
+            if (srcType != dstType) {
                 emitProgress(
                     onProgress, 0, "Cross-engine",
-                    "Cross-engine transfer: ${srcEngine.name} -> ${dstEngine.name}", 6
+                    "Cross-engine transfer: ${srcType.name} -> ${dstType.name}", 6
                 )
                 return@withContext crossEngineMigrator.migrate(
-                    sourcePkg, targetPkg, srcEngine, dstEngine, options, onProgress
+                    sourcePkg, targetPkg, srcType, dstType, options, onProgress
                 )
             }
 
-            val engine = migrationEngine(srcEngine, dstEngine)
+            val engineKind = migrationEngine(srcEngine, dstEngine)
                 ?: return@withContext MigrationResult.Failure(
                     "Could not determine the browser engine for $sourcePkg or $targetPkg. " +
                         "Open both browsers once and retry."
                 )
+            val engine = TransferCapabilities.toBrowserType(engineKind)
+                ?: return@withContext MigrationResult.Failure("Engine selection failed")
 
             emitProgress(onProgress, 0, "Preparation", "Extracting scripts...", 5)
             if (!extractScripts()) {
@@ -135,7 +175,7 @@ class DataMover(private val context: Context) {
             val errors = mutableListOf<String>()
 
             if (options.includeExtensions &&
-                dstEngine == BrowserType.CHROMIUM &&
+                dstType == BrowserType.CHROMIUM &&
                 !BrowserCatalog.chromiumExtensionUiAvailable(targetPkg)
             ) {
                 warnings.add(

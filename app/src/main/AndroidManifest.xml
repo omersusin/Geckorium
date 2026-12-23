@@ -81,12 +81,59 @@
             android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:resizeableActivity="true"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Stable launcher aliases: exactly one enabled at a time. The default
+             is the approved monogram; LauncherIconManager reconciles and persists
+             the choice in SQLite meta without killing the process. -->
+        <activity-alias
+            android:name=".IconAliasBridge"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_bridge"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconAliasGeckoTab"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_geckotab"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconAliasDualTone"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_dualtone"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconAliasMonogram"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_monogram"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Keep profile work alive while the target browser takes focus. -->
         <service

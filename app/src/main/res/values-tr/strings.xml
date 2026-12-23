@@ -149,6 +149,16 @@
 
     <!-- Settings -->
     <string name="settings_title">Ayarlar</string>
+    <string name="settings_app_icon">Uygulama simgesi</string>
+    <string name="icon_bridge">Köprü</string>
+    <string name="icon_geckotab">GeckoTab</string>
+    <string name="icon_dualtone">Çift Ton</string>
+    <string name="icon_monogram">Monogram</string>
+    <string name="icon_monogram_default">Monogram (varsayılan)</string>
+    <string name="icon_reset_default">Varsayılana sıfırla</string>
+    <string name="icon_switch_failed">Uygulama simgesi değiştirilemedi. Mevcut simge korundu.</string>
+    <string name="icon_switch_pending">Bazı başlatıcılar simgeyi birkaç saniye sonra veya ana ekrana dönünce günceller.</string>
+    <string name="icon_switch_blocked">Simgeyi değiştirmeden önce etkin aktarımı veya geri yüklemeyi bitirin.</string>
     <string name="settings_language">Dil</string>
     <string name="settings_language_system">Sistem varsayılanı</string>
     <string name="settings_language_en">İngilizce</string>

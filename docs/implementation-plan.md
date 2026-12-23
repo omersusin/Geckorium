@@ -130,7 +130,7 @@ burnt-orange/sage palette and visual language are rejected.
       GNU GPLv3 text and `NOTICE` carries the exact copyright/o-later notice.
       README overhaul remains pending in R6. Repo rename/default branch switch
       completed under R0.
-- [~] R2 Fresh design system + four icon concepts: fresh Mineral Transfer
+- [x] R2 Fresh design system + four icon concepts: fresh Mineral Transfer
       Desk proposal written in `docs/design/design-system.md` with
       `docs/design/design-system-board.png`, `docs/design/icon-concepts.png`,
       four SVG layer sets and previews under `docs/design/icons/`, plus

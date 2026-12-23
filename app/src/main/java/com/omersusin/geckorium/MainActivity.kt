@@ -45,6 +45,7 @@ import com.omersusin.geckorium.core.ExtensionMigrator
 import com.omersusin.geckorium.core.FirefoxAccountInspector
 import com.omersusin.geckorium.core.FirefoxAccountState
 import com.omersusin.geckorium.core.InstalledBrowser
+import com.omersusin.geckorium.core.LauncherIcon
 import com.omersusin.geckorium.core.MigrationOptions
 import com.omersusin.geckorium.core.PackageValidator
 import com.omersusin.geckorium.core.capability.EngineKind
@@ -182,6 +183,8 @@ class MainActivity : AppCompatActivity() {
         appDatabase = AppDatabase.getInstance(applicationContext)
         settingsRepository = SettingsRepository(appDatabase)
         historyRepository = HistoryRepository(appDatabase)
+        // Repair launcher aliases from persisted meta before any UI is shown.
+        LauncherIconManager.reconcile(this)
         val legacyPrefs = getSharedPreferences(
             LegacyPrefsMigrator.LEGACY_PREFS_NAME,
             MODE_PRIVATE
@@ -2209,7 +2212,14 @@ class MainActivity : AppCompatActivity() {
         binding.txtSettingsShizuku.text = accessLabelText
         binding.txtLanguageValue.text = languageLabel()
         binding.txtAppearanceValue.text = themeLabel()
+        binding.txtAppIconValue.text = iconCurrentLabel(LauncherIconManager.currentIcon(this))
 
+        binding.rowAppIcon.setOnClickListener {
+            showIconPickerDialog {
+                binding.txtAppIconValue.text =
+                    iconCurrentLabel(LauncherIconManager.currentIcon(this))
+            }
+        }
         binding.rowLanguage.setOnClickListener { showLanguageDialog() }
         binding.rowAppearance.setOnClickListener { showThemeDialog() }
         binding.btnCloseSettings.setOnClickListener { dialog.dismiss() }
@@ -2253,6 +2263,63 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.MODE_NIGHT_NO -> getString(R.string.settings_theme_light)
         AppCompatDelegate.MODE_NIGHT_YES -> getString(R.string.settings_theme_dark)
         else -> getString(R.string.settings_theme_system)
+    }
+
+    private fun iconLabelRes(icon: LauncherIcon): Int = when (icon) {
+        LauncherIcon.BRIDGE -> R.string.icon_bridge
+        LauncherIcon.GECKOTAB -> R.string.icon_geckotab
+        LauncherIcon.DUALTONE -> R.string.icon_dualtone
+        LauncherIcon.MONOGRAM -> R.string.icon_monogram
+    }
+
+    private fun iconOptionLabel(icon: LauncherIcon): String =
+        if (icon == LauncherIcon.DEFAULT) {
+            getString(R.string.icon_monogram_default)
+        } else {
+            getString(iconLabelRes(icon))
+        }
+
+    private fun iconCurrentLabel(icon: LauncherIcon): String = iconOptionLabel(icon)
+
+    private fun showIconPickerDialog(onChanged: () -> Unit) {
+        if (isMigrating || isRestoring) {
+            toast(getString(R.string.icon_switch_blocked))
+            return
+        }
+        val icons = LauncherIcon.values().toList()
+        val current = LauncherIconManager.currentIcon(this)
+        val labels = icons.map { iconOptionLabel(it) }.toTypedArray()
+        val checked = icons.indexOf(current).coerceAtLeast(0)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_app_icon)
+            .setSingleChoiceItems(labels, checked) { picker, which ->
+                picker.dismiss()
+                switchLauncherIcon(icons[which], onChanged)
+            }
+            .setNeutralButton(R.string.icon_reset_default) { _, _ ->
+                switchLauncherIcon(LauncherIcon.DEFAULT, onChanged)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.show()
+        if (current == LauncherIcon.DEFAULT) {
+            dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL)
+                ?.visibility = View.GONE
+        }
+    }
+
+    private fun switchLauncherIcon(icon: LauncherIcon, onChanged: () -> Unit) {
+        if (isMigrating || isRestoring) {
+            toast(getString(R.string.icon_switch_blocked))
+            return
+        }
+        val result = LauncherIconManager.select(this, icon)
+        if (!result.success) {
+            toast(getString(R.string.icon_switch_failed))
+            return
+        }
+        onChanged()
+        toast(getString(R.string.icon_switch_pending))
     }
 
     private fun showThemeDialog() {

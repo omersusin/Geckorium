@@ -41,6 +41,10 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(
         const val TABLE_HISTORY = "history"
         const val TABLE_META = "meta"
 
+        /** Persisted launcher icon id and reconciliation marker. */
+        const val META_LAUNCHER_ICON_ID = "launcher_icon_id"
+        const val META_LAUNCHER_ICON_RECONCILED = "launcher_icon_reconciled"
+
         const val COL_SETTINGS_KEY = "key"
         const val COL_SETTINGS_VALUE = "value"
         const val COL_SETTINGS_UPDATED_AT = "updated_at"

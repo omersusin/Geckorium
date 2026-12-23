@@ -149,6 +149,16 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
+    <string name="settings_app_icon">App icon</string>
+    <string name="icon_bridge">Bridge</string>
+    <string name="icon_geckotab">GeckoTab</string>
+    <string name="icon_dualtone">DualTone</string>
+    <string name="icon_monogram">Monogram</string>
+    <string name="icon_monogram_default">Monogram (default)</string>
+    <string name="icon_reset_default">Reset to default</string>
+    <string name="icon_switch_failed">Could not change the app icon. The current icon was kept.</string>
+    <string name="icon_switch_pending">Some launchers update the icon after a few seconds or after returning home.</string>
+    <string name="icon_switch_blocked">Finish the active transfer or restore before changing the app icon.</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">System default</string>
     <string name="settings_language_en">English</string>

@@ -1,8 +1,9 @@
 # Geckorium design system and icon concepts (R2 proposal)
 
-Status: proposal for owner visual approval, 2026-12-24. Do not lock a default
-icon, implement the icon picker, or start Phase 6 UI until the owner approves
-this system and one preferred icon concept. Visual concept sheet:
+Status: approved by the owner on 2026-12-24 (R2 gate passed). Default icon
+concept selected: Original Geckorium monogram. Do not implement Phase 6 UI
+until the R3 icon picker and R4 Trestle import contracts are verified. Visual
+concept sheet:
 `docs/design/icon-concepts.png`. Icon layer sources:
 `docs/design/icons/icon-<concept>-{background,foreground,monochrome}.svg`.
 Research plan and source ledger: `docs/design/research-plan.json`.
@@ -455,10 +456,10 @@ surfaces at `docs/design/icon-concepts.png`; individual previews are in
    rounded-square G loop with tab-straight top and curling gecko-tail crossbar.
    Alias: `.IconAliasMonogram`.
 
-**My design decision (not in M3):** for the initial default candidate, after
-owner approval, recommend concept 4 (Original Geckorium monogram) because it
-is the most ownable mark at 48dp and works with the bold lime/forest pair. It
-is not locked until the owner approves; the other three remain selectable.
+Approved default on 2026-12-24: concept 4 (Original Geckorium monogram).
+It is the default icon; the other three remain selectable in the icon picker.
+The approved design system and icon selection are recorded in
+`docs/implementation-plan.md`.
 
 Implementation gate: when approved, draw these as Android adaptive XML vectors
 in `res/drawable` and `<adaptive-icon>` resources, verify render on the

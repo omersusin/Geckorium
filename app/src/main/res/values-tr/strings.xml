@@ -262,4 +262,11 @@
     <string name="access_label_shizuku_permission">Shizuku bulundu; izin verilmedi</string>
     <string name="access_label_shizuku_adb">Shizuku ADB (UID %1$d) — uygulamaya özel veriler okunamaz</string>
     <string name="access_label_none">Root veya Shizuku root erişimi yok</string>
+
+    <!-- Ongoing transfer notification -->
+    <string name="notification_channel_name">Profil aktarımı</string>
+    <string name="notification_channel_description">Uygulamalar arasında geçerken aktarımın sürmesini sağlar.</string>
+    <string name="notification_work_title">Trestle çalışıyor</string>
+    <string name="notification_work_migrating">Bu cihazda tarayıcı verileri taşınıyor</string>
+    <string name="notification_work_restoring">Bu cihazda tarayıcı yedeği geri yükleniyor</string>
 </resources>

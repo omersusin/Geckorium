@@ -91,6 +91,7 @@ class MigrationViewModel(application: Application) : AndroidViewModel(applicatio
         restoreResultClaimed = false
         val startedAt = System.currentTimeMillis()
         acquireWakeLock()
+        startWorkService(R.string.notification_work_migrating)
         _migration.value = MigrationState.Running(
             sourcePkg = sourcePkg,
             targetPkg = targetPkg,
@@ -98,28 +99,31 @@ class MigrationViewModel(application: Application) : AndroidViewModel(applicatio
             startedAt = startedAt
         )
         migrationJob = viewModelScope.launch {
-            val result = try {
-                mover.migrate(sourcePkg, targetPkg, options) { progress ->
-                    appendProgress(progress)
+            try {
+                val result = try {
+                    mover.migrate(sourcePkg, targetPkg, options) { progress ->
+                        appendProgress(progress)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Unexpected failures outside DataMover's own error handling.
+                    // Keep the UI log readable: raw stack traces stay out of it.
+                    MigrationResult.Failure(e.message ?: e.javaClass.simpleName)
                 }
-            } catch (e: CancellationException) {
+                _migration.value = MigrationState.Finished(
+                    sourcePkg = sourcePkg,
+                    targetPkg = targetPkg,
+                    options = options,
+                    startedAt = startedAt,
+                    finishedAt = System.currentTimeMillis(),
+                    result = result,
+                    log = logLines.toList()
+                )
+            } finally {
                 releaseWakeLock()
-                throw e
-            } catch (e: Exception) {
-                // Unexpected failures outside DataMover's own error handling.
-                // Keep the UI log readable: raw stack traces stay out of it.
-                MigrationResult.Failure(e.message ?: e.javaClass.simpleName)
+                stopWorkService()
             }
-            _migration.value = MigrationState.Finished(
-                sourcePkg = sourcePkg,
-                targetPkg = targetPkg,
-                options = options,
-                startedAt = startedAt,
-                finishedAt = System.currentTimeMillis(),
-                result = result,
-                log = logLines.toList()
-            )
-            releaseWakeLock()
         }
     }
 
@@ -164,27 +168,33 @@ class MigrationViewModel(application: Application) : AndroidViewModel(applicatio
         restoreLines.clear()
         restoreResultClaimed = false
         acquireWakeLock()
+        startWorkService(R.string.notification_work_restoring)
         _restore.value = RestoreState.Running(backupPath)
         restoreJob = viewModelScope.launch {
-            val ok = try {
-                mover.rollback(backupPath) { line ->
-                    val safe = line.trim().take(600)
-                    if (safe.isNotBlank()) {
-                        restoreLines.add(safe)
-                        if (restoreLines.size > MAX_LOG_LINES) {
-                            restoreLines.subList(0, restoreLines.size - MAX_LOG_LINES).clear()
+            try {
+                val ok = try {
+                    mover.rollback(backupPath) { line ->
+                        val safe = line.trim().take(600)
+                        if (safe.isNotBlank()) {
+                            restoreLines.add(safe)
+                            if (restoreLines.size > MAX_LOG_LINES) {
+                                restoreLines.subList(
+                                    0, restoreLines.size - MAX_LOG_LINES
+                                ).clear()
+                            }
+                            _restore.value = RestoreState.Running(backupPath, restoreLines.toList())
                         }
-                        _restore.value = RestoreState.Running(backupPath, restoreLines.toList())
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
                 }
-            } catch (e: CancellationException) {
+                _restore.value = RestoreState.Finished(backupPath, ok, restoreLines.toList())
+            } finally {
                 releaseWakeLock()
-                throw e
-            } catch (_: Exception) {
-                false
+                stopWorkService()
             }
-            _restore.value = RestoreState.Finished(backupPath, ok, restoreLines.toList())
-            releaseWakeLock()
         }
     }
 
@@ -199,6 +209,15 @@ class MigrationViewModel(application: Application) : AndroidViewModel(applicatio
         if (_restore.value is RestoreState.Finished) {
             _restore.value = RestoreState.Idle
         }
+    }
+
+    private fun startWorkService(messageRes: Int) {
+        val app = getApplication<Application>()
+        MigrationService.start(app, app.getString(messageRes))
+    }
+
+    private fun stopWorkService() {
+        MigrationService.stop(getApplication())
     }
 
     private fun acquireWakeLock() {
@@ -229,6 +248,7 @@ class MigrationViewModel(application: Application) : AndroidViewModel(applicatio
     override fun onCleared() {
         migrationJob?.cancel()
         restoreJob?.cancel()
+        stopWorkService()
         releaseWakeLock()
         super.onCleared()
     }

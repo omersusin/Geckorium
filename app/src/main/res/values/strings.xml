@@ -262,4 +262,11 @@
     <string name="access_label_shizuku_permission">Shizuku found; permission not granted</string>
     <string name="access_label_shizuku_adb">Shizuku ADB (UID %1$d) — app-private data is not readable</string>
     <string name="access_label_none">No root or Shizuku root access</string>
+
+    <!-- Ongoing transfer notification -->
+    <string name="notification_channel_name">Profile transfer</string>
+    <string name="notification_channel_description">Keeps a transfer running while you switch apps.</string>
+    <string name="notification_work_title">Trestle is working</string>
+    <string name="notification_work_migrating">Migrating browser data on this device</string>
+    <string name="notification_work_restoring">Restoring a browser backup on this device</string>
 </resources>

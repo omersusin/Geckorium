@@ -27,6 +27,109 @@ class CrossEngineMigrator(private val context: Context) {
         private const val WORK_DIR = "/data/local/tmp/browser_relay"
         private const val PUBLIC_REPORT_DIR = "/sdcard/Download/BrowserRelay"
         private const val LOG_FILE = "$WORK_DIR/migration.log"
+        private const val TAB_VISIT_WAIT_MS = 15_000L
+        private const val TAB_VISIT_POLL_MS = 1_000L
+
+        /**
+         * Shell commands that copy a redacted report to shared Downloads.
+         * Kept as a pure function so unit tests catch accidental Kotlin
+         * interpolation where a shell command substitution was intended.
+         */
+        internal fun publicReportCopyCommands(
+            tempPath: String,
+            target: String
+        ): List<String> {
+            val destination = "$PUBLIC_REPORT_DIR/${target.substringAfterLast('/')}"
+            return listOf(
+                "cp -f ${BrowserPaths.q(tempPath)} ${BrowserPaths.q(destination)} " +
+                    "2>/dev/null || true",
+                "chmod 600 ${BrowserPaths.q(destination)} 2>/dev/null || true"
+            )
+        }
+
+        internal fun targetBackupManifest(
+            targetPkg: String,
+            engine: BrowserType,
+            profile: String,
+            dataDir: String,
+            baseDir: String,
+            date: String
+        ): String = buildString {
+            appendLine("TARGET=$targetPkg")
+            appendLine("TARGET_PACKAGE=$targetPkg")
+            appendLine("ENGINE=${engine.name}")
+            appendLine("PROFILE=$profile")
+            appendLine("TARGET_PROFILE=$profile")
+            appendLine("DATA_DIR=$dataDir")
+            appendLine("TARGET_DATA_DIR=$dataDir")
+            appendLine("BASE_DIR=$baseDir")
+            appendLine("TARGET_BASE=$baseDir")
+            appendLine("BACKUP_KIND=${if (engine == BrowserType.CHROMIUM) "profile" else "files"}")
+            appendLine("DATE=$date")
+        }
+
+        /**
+         * Backup script shared by live migration and JVM tests. Paths are
+         * explicit so tests can execute the generated script against a temp
+         * directory, including the conditional shared_prefs/Local State copy.
+         */
+        internal fun targetBackupScript(
+            backup: String,
+            source: String,
+            dest: String,
+            sharedSrc: String?,
+            localStorage: String?,
+            manifest: String
+        ): String {
+            val q: (String) -> String = { BrowserPaths.q(it) }
+            return buildString {
+                append("set -e\n")
+                append("mkdir -p ${q(dest)}\n")
+                append(
+                    "cp -a ${q(source)}/. ${q(dest)}/ 2>/dev/null || " +
+                        "cp -rf ${q(source)}/. ${q(dest)}/\n"
+                )
+                if (sharedSrc != null) {
+                    append("if [ -d ${q(sharedSrc)} ]; then\n")
+                    append("mkdir -p ${q("$backup/target_shared_prefs")}\n")
+                    append(
+                        "cp -a ${q(sharedSrc)}/. ${q("$backup/target_shared_prefs")}/ " +
+                            "2>/dev/null || cp -rf ${q(sharedSrc)}/. " +
+                            "${q("$backup/target_shared_prefs")}/\n"
+                    )
+                    append("fi\n")
+                }
+                if (localStorage != null) {
+                    append("if [ -f ${q(localStorage)} ]; then\n")
+                    append("mkdir -p ${q("$backup/target_local_state")}\n")
+                    append(
+                        "cp -f ${q(localStorage)} " +
+                            "${q("$backup/target_local_state/Local State")}\n"
+                    )
+                    append("fi\n")
+                }
+                append(
+                    "payload_files=\$(find ${q(backup)} -type f " +
+                        "2>/dev/null | wc -l | tr -d ' ')\n"
+                )
+                append(
+                    "payload_bytes=\$(du -sb ${q(backup)} " +
+                        "2>/dev/null | awk '{print \$1}')\n"
+                )
+                append("cat > ${q("$backup/manifest.txt")} <<'EOF'\n")
+                append(manifest)
+                append("EOF\n")
+                append(
+                    "printf 'PAYLOAD_FILES=%s\\n' \"\${payload_files:-0}\" >> " +
+                        "${q("$backup/manifest.txt")}\n"
+                )
+                append(
+                    "printf 'PAYLOAD_BYTES=%s\\n' \"\${payload_bytes:-0}\" >> " +
+                        "${q("$backup/manifest.txt")}\n"
+                )
+                append("touch ${q("$backup/COMPLETE")}\n")
+            }
+        }
     }
 
     private val cacheRoot = File(context.cacheDir, "cross_engine")
@@ -156,10 +259,12 @@ class CrossEngineMigrator(private val context: Context) {
                 targetPkg, targetEngine, targetChromium, targetGecko
             )
             if (backup == null) {
-                warnings.add("Could not create a target backup. Continuing without one.")
-            } else {
-                backupPath = backup
+                val message = "Could not create a target backup. Migration stopped " +
+                    "before changing $targetPkg."
+                appendLog("FAILED: $message")
+                return@withContext MigrationResult.Failure(message, "", LOG_FILE)
             }
+            backupPath = backup
 
             cacheRoot.mkdirs()
             warnings.add(
@@ -437,22 +542,15 @@ class CrossEngineMigrator(private val context: Context) {
         // obviously broken values instead of writing year-1601 or future
         // history rows into the target.
         val timed = tabs.filter {
-            it.lastAccessMillis in 946_684_800_000L..(now + 86_400_000L)
+            CrossEngineConverter.isValidTabAccessMillis(it.lastAccessMillis, now)
         }
         if (timed.isEmpty()) return 0
         // Only visits created by the launch are candidates. Imported history
-        // was written before the target started, so a five-second margin
-        // keeps a tab's original visit out of the rewrite set.
-        val since = if (openedAtMillis > 0) openedAtMillis - 5_000L
-            else now - 10 * 60 * 1000L
-
-        // Let the target write its session on pause before force-stopping it.
-        RootHelper.exec(
-            "input keyevent 3 >/dev/null 2>&1 || true; " +
-                "am start -a android.intent.action.MAIN -c android.intent.category.HOME " +
-                ">/dev/null 2>&1 || true; sleep 2; " +
-                "am force-stop ${BrowserPaths.q(targetPkg)}; sleep 1"
-        )
+        // was written before the target launched, so any visit timestamp at
+        // or after openedAtMillis must come from the tab intents. Do not use a
+        // negative margin: a tab visited just before migration would already
+        // have an imported row inside the rewrite window.
+        val since = if (openedAtMillis > 0) openedAtMillis else now
 
         val dbPath = when (targetEngine) {
             BrowserType.CHROMIUM -> targetChromium?.history
@@ -463,9 +561,57 @@ class CrossEngineMigrator(private val context: Context) {
         }
         if (dbPath == null) {
             warnings.add("Open-tab dates: target history database was not found.")
-            restartTarget(targetPkg)
             return 0
         }
+
+        // A cold browser start writes the VIEW-intent history visits
+        // asynchronously, often several seconds after am start returns. Wait
+        // for them to land before force-stopping the target; otherwise the
+        // rewrite finds no rows, returns 0, and the target writes fresh
+        // migration-time visits when it restarts.
+        val urls = timed.map { it.url }
+        val expected = urls.distinct().size
+        var seen = 0
+        val deadline = System.currentTimeMillis() + TAB_VISIT_WAIT_MS
+        while (true) {
+            val probe = exportToCache(dbPath, "tab_visit_probe.db")
+            if (probe != null) {
+                seen = try {
+                    when (targetEngine) {
+                        BrowserType.CHROMIUM ->
+                            CrossEngineConverter.countChromiumTabVisitsSince(
+                                probe, urls, since
+                            )
+                        BrowserType.GECKO ->
+                            CrossEngineConverter.countGeckoTabVisitsSince(
+                                probe, urls, since
+                            )
+                        else -> 0
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    0
+                }
+                if (seen >= expected) break
+            }
+            if (System.currentTimeMillis() >= deadline) break
+            delay(TAB_VISIT_POLL_MS)
+        }
+        if (seen < expected) {
+            warnings.add(
+                "Open-tab dates: target recorded $seen of $expected new tab visit(s) " +
+                    "within ${TAB_VISIT_WAIT_MS / 1000}s."
+            )
+        }
+
+        // Let the target write its session on pause before force-stopping it.
+        RootHelper.exec(
+            "input keyevent 3 >/dev/null 2>&1 || true; " +
+                "am start -a android.intent.action.MAIN -c android.intent.category.HOME " +
+                ">/dev/null 2>&1 || true; sleep 2; " +
+                "am force-stop ${BrowserPaths.q(targetPkg)}; sleep 1"
+        )
 
         val local = exportToCache(dbPath, "tab_visit_repair.db")
         if (local == null) {
@@ -476,12 +622,17 @@ class CrossEngineMigrator(private val context: Context) {
         val visits = timed.map {
             TabVisit(it.url, it.lastAccessMillis)
         }
+        val rewriteErrors = mutableListOf<String>()
         val repaired = try {
             when (targetEngine) {
                 BrowserType.CHROMIUM ->
-                    CrossEngineConverter.repairChromiumTabVisits(local, visits, since)
+                    CrossEngineConverter.repairChromiumTabVisits(local, visits, since) {
+                        rewriteErrors.add(it)
+                    }
                 BrowserType.GECKO ->
-                    CrossEngineConverter.repairGeckoTabVisits(local, visits, since)
+                    CrossEngineConverter.repairGeckoTabVisits(local, visits, since) {
+                        rewriteErrors.add(it)
+                    }
                 else -> 0
             }
         } catch (e: CancellationException) {
@@ -490,14 +641,21 @@ class CrossEngineMigrator(private val context: Context) {
             warnings.add("Open-tab dates: repair failed (${e.message}).")
             0
         }
+        if (rewriteErrors.isNotEmpty()) {
+            warnings.add(
+                "Open-tab dates: ${rewriteErrors.distinct().joinToString("; ")}."
+            )
+        }
 
+        var applied = repaired
         if (repaired > 0 && !writeToTarget(local, dbPath, targetPkg)) {
             warnings.add("Open-tab dates: repaired history could not be written back.")
+            applied = 0
         }
 
         // Leave the target running, as it was before the repair.
         restartTarget(targetPkg)
-        return repaired
+        return applied
     }
 
     private suspend fun restartTarget(pkg: String) {
@@ -603,11 +761,6 @@ class CrossEngineMigrator(private val context: Context) {
                         "$WORK_DIR/extension_bridge_$stamp.txt"
                     )
                     if (bridgePath != null) warnings.add("Extension bridge log: $bridgePath")
-                }
-                if (archive != null) {
-                    "Extension report: $path (archive: $archive)"
-                } else {
-                    "Extension report: $path"
                 }
             } else {
                 warnings.add("Could not write the extension report to $WORK_DIR.")
@@ -916,19 +1069,18 @@ class CrossEngineMigrator(private val context: Context) {
         return try {
             temp.writeText(content, Charsets.UTF_8)
             publicTemp.writeText(Privacy.redact(content), Charsets.UTF_8)
-            val result = RootHelper.execMultiple(listOf(
-                "mkdir -p ${BrowserPaths.q(WORK_DIR)}",
-                "cp -f ${BrowserPaths.q(temp.absolutePath)} ${BrowserPaths.q(target)}",
-                "chmod 600 ${BrowserPaths.q(target)}",
-                "mkdir -p ${BrowserPaths.q(PUBLIC_REPORT_DIR)} 2>/dev/null || true",
-                "cp -f ${BrowserPaths.q(publicTemp.absolutePath)} " +
-                    "${BrowserPaths.q(PUBLIC_REPORT_DIR)}/$(target.substringAfterLast('/')) " +
-                    "2>/dev/null || true",
-                "chmod 600 ${BrowserPaths.q("$PUBLIC_REPORT_DIR/${target.substringAfterLast('/')}")} " +
-                    "2>/dev/null || true",
-                "command -v restorecon >/dev/null 2>&1 && " +
-                    "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
-            ))
+            val publicCommands = publicReportCopyCommands(publicTemp.absolutePath, target)
+            val result = RootHelper.execMultiple(
+                listOf(
+                    "mkdir -p ${BrowserPaths.q(WORK_DIR)}",
+                    "cp -f ${BrowserPaths.q(temp.absolutePath)} ${BrowserPaths.q(target)}",
+                    "chmod 600 ${BrowserPaths.q(target)}",
+                    "mkdir -p ${BrowserPaths.q(PUBLIC_REPORT_DIR)} 2>/dev/null || true"
+                ) + publicCommands + listOf(
+                    "command -v restorecon >/dev/null 2>&1 && " +
+                        "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
+                )
+            )
             if (!result.success) return null
             // The app process cannot stat files under WORK_DIR (root 0700),
             // so verify the copy through the same privileged shell.
@@ -1239,50 +1391,43 @@ class CrossEngineMigrator(private val context: Context) {
         }
         val profile = chromium?.profileDir ?: gecko?.profileDir.orEmpty()
         val dataDir = chromium?.dataDir ?: gecko?.dataDir.orEmpty()
-        val manifest = buildString {
-            appendLine("TARGET=$targetPkg")
-            appendLine("TARGET_PACKAGE=$targetPkg")
-            appendLine("ENGINE=${engine.name}")
-            appendLine("PROFILE=$profile")
-            appendLine("TARGET_PROFILE=$profile")
-            appendLine("DATA_DIR=$dataDir")
-            appendLine("TARGET_DATA_DIR=$dataDir")
-            appendLine("BACKUP_KIND=${if (engine == BrowserType.CHROMIUM) "profile" else "files"}")
-            appendLine("DATE=${Date()}")
-        }
+        val baseDir = if (engine == BrowserType.CHROMIUM) chromium?.baseDir.orEmpty() else ""
+        val manifest = targetBackupManifest(
+            targetPkg = targetPkg,
+            engine = engine,
+            profile = profile,
+            dataDir = dataDir,
+            baseDir = baseDir,
+            date = Date().toString()
+        )
 
         val sharedSrc = if (engine == BrowserType.GECKO) {
             gecko?.let { "${it.dataDir}/shared_prefs" }
         } else {
             null
         }
-        val backupCmd = buildString {
-            append("set -e\n")
-            append("mkdir -p ${BrowserPaths.q(dest)}\n")
-            append(
-                "cp -a ${BrowserPaths.q(source)}/. ${BrowserPaths.q(dest)}/ 2>/dev/null || " +
-                    "cp -rf ${BrowserPaths.q(source)}/. ${BrowserPaths.q(dest)}/\n"
-            )
-            if (sharedSrc != null) {
-                append("mkdir -p ${BrowserPaths.q("$backup/target_shared_prefs")}\n")
-                append(
-                    "cp -a ${BrowserPaths.q(sharedSrc)}/. " +
-                        "${BrowserPaths.q("$backup/target_shared_prefs")}/ 2>/dev/null || " +
-                        "cp -rf ${BrowserPaths.q(sharedSrc)}/. " +
-                        "${BrowserPaths.q("$backup/target_shared_prefs")}/\n"
-                )
-            }
-            append("cat > ${BrowserPaths.q("$backup/manifest.txt")} <<'EOF'\n")
-            append(manifest)
-            append("EOF\n")
-            append("touch ${BrowserPaths.q("$backup/COMPLETE")}\n")
+        val localStorage = if (engine == BrowserType.CHROMIUM) {
+            chromium?.let { "${it.baseDir}/Local State" }
+        } else {
+            null
         }
+        val backupCmd = targetBackupScript(
+            backup = backup,
+            source = source,
+            dest = dest,
+            sharedSrc = sharedSrc,
+            localStorage = localStorage,
+            manifest = manifest
+        )
         val result = RootHelper.exec(backupCmd)
         if (!result.success) return null
-        val hasFile = RootHelper.exec(
-            "find ${BrowserPaths.q(dest)} -type f 2>/dev/null | head -1"
-        ).stdout.lineSequence().firstOrNull { it.isNotBlank() } != null
-        return if (hasFile) backup else null
+        val verify = RootHelper.exec(
+            "test -f ${BrowserPaths.q("$backup/manifest.txt")} && " +
+                "test -f ${BrowserPaths.q("$backup/COMPLETE")} && " +
+                "test -n \"\$(find ${BrowserPaths.q(dest)} -type f 2>/dev/null | head -1)\" && " +
+                "echo BACKUP_OK"
+        )
+        return if (verify.success && verify.stdout.contains("BACKUP_OK")) backup else null
     }
 
     /**

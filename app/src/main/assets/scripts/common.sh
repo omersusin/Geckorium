@@ -1141,8 +1141,9 @@ perform_rollback() {
     if [ -n "$uid" ]; then
         fix_perms "$restore_to" "$uid" || perm_failed=1
         if [ "$engine" = "GECKO" ] || [ "$backup_kind" = "files" ]; then
-            [ -d "${target_data_dir}/shared_prefs" ] && \
+            if [ -d "${target_data_dir}/shared_prefs" ]; then
                 fix_perms "${target_data_dir}/shared_prefs" "$uid" || perm_failed=1
+            fi
         elif [ -n "$target_base" ] && [ -f "${target_base}/Local State" ]; then
             chown "${uid}:${uid}" "${target_base}/Local State" 2>/dev/null || perm_failed=1
             chmod 600 "${target_base}/Local State" 2>/dev/null || perm_failed=1

@@ -60,7 +60,11 @@ internal object CrossEngineConverter {
             }
 
             try {
-                db.rawQuery("SELECT url,visit_time FROM visits", null).use { c ->
+                db.rawQuery(
+                    "SELECT visits.url,visits.visit_time FROM visits " +
+                        "INNER JOIN urls ON urls.id=visits.url",
+                    null
+                ).use { c ->
                     while (c.moveToNext()) {
                         val place = byId[c.getLong(0)] ?: continue
                         val time = chromeToUnixMicros(c.getLong(1))
@@ -1540,6 +1544,93 @@ internal object CrossEngineConverter {
     private fun geckoUnixMillisToRaw(value: Long, androidPlaces: Boolean): Long =
         if (value <= 0) 0L else if (androidPlaces) value else value * 1000L
 
+    internal fun isValidTabAccessMillis(lastAccessMillis: Long, nowMillis: Long): Boolean =
+        lastAccessMillis in 946_684_800_000L..(nowMillis + 86_400_000L)
+
+    internal fun chromiumTabVisitTime(unixMillis: Long): Long =
+        if (unixMillis <= 0) 0L else unixMillis * 1000L + CHROME_EPOCH_OFFSET
+
+    /**
+     * Count restored-tab URLs that already have a new target history visit at
+     * or after [sinceMillis]. Used by the caller to wait for the target's
+     * asynchronous cold-start writes before stopping it for the re-date pass.
+     */
+    fun countChromiumTabVisitsSince(
+        historyPath: String,
+        urls: List<String>,
+        sinceMillis: Long
+    ): Int {
+        if (urls.isEmpty() || sinceMillis <= 0) return 0
+        val db = try {
+            SQLiteDatabase.openDatabase(
+                historyPath, null,
+                SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS
+            )
+        } catch (_: Exception) {
+            return 0
+        }
+        try {
+            val urlCols = columns(db, "urls")
+            val visitCols = columns(db, "visits")
+            if ("id" !in urlCols || "visit_time" !in visitCols || "url" !in visitCols) {
+                return 0
+            }
+            val sinceRaw = chromiumTabVisitTime(sinceMillis)
+            if (sinceRaw <= 0) return 0
+            return urls.filter { it.isNotBlank() }.distinct().count { url ->
+                val urlId = queryLong(
+                    db, "SELECT id FROM urls WHERE url=?", arrayOf(url)
+                ) ?: return@count false
+                queryLong(
+                    db,
+                    "SELECT 1 FROM visits WHERE url=? AND visit_time>=? LIMIT 1",
+                    arrayOf(urlId.toString(), sinceRaw.toString())
+                ) != null
+            }
+        } catch (_: Exception) {
+            return 0
+        } finally {
+            db.close()
+        }
+    }
+
+    fun countGeckoTabVisitsSince(
+        placesPath: String,
+        urls: List<String>,
+        sinceMillis: Long
+    ): Int {
+        if (urls.isEmpty() || sinceMillis <= 0) return 0
+        val db = try {
+            SQLiteDatabase.openDatabase(placesPath, null, SQLiteDatabase.OPEN_READWRITE)
+        } catch (_: Exception) {
+            return 0
+        }
+        try {
+            val placeCols = columns(db, "moz_places")
+            val visitCols = columns(db, "moz_historyvisits")
+            if ("id" !in placeCols || "place_id" !in visitCols || "visit_date" !in visitCols) {
+                return 0
+            }
+            val androidPlaces = isAndroidPlaces(placeCols, visitCols)
+            val sinceRaw = geckoUnixMicrosToRaw(sinceMillis * 1000L, androidPlaces)
+            if (sinceRaw <= 0) return 0
+            return urls.filter { it.isNotBlank() }.distinct().count { url ->
+                val placeId = queryLong(
+                    db, "SELECT id FROM moz_places WHERE url=?", arrayOf(url)
+                ) ?: return@count false
+                queryLong(
+                    db,
+                    "SELECT 1 FROM moz_historyvisits WHERE place_id=? AND visit_date>=? LIMIT 1",
+                    arrayOf(placeId.toString(), sinceRaw.toString())
+                ) != null
+            }
+        } catch (_: Exception) {
+            return 0
+        } finally {
+            db.close()
+        }
+    }
+
     /**
      * Restored tabs are opened with VIEW intents, which makes the target
      * insert a brand-new history visit at migration time. Replace that visit
@@ -1553,12 +1644,14 @@ internal object CrossEngineConverter {
     fun repairGeckoTabVisits(
         placesPath: String,
         tabs: List<TabVisit>,
-        sinceMillis: Long
+        sinceMillis: Long,
+        onError: ((String) -> Unit)? = null
     ): Int {
         if (tabs.isEmpty() || sinceMillis <= 0) return 0
         val db = try {
             SQLiteDatabase.openDatabase(placesPath, null, SQLiteDatabase.OPEN_READWRITE)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            onError?.invoke("could not open target places database (${e.message})")
             return 0
         }
         try {
@@ -1569,12 +1662,12 @@ internal object CrossEngineConverter {
             val sinceRaw = geckoUnixMicrosToRaw(sinceMillis * 1000L, androidPlaces)
             if (sinceRaw <= 0) return 0
 
-            val maxValid = System.currentTimeMillis() + 86_400_000L
+            val now = System.currentTimeMillis()
             var repaired = 0
             db.beginTransaction()
             try {
                 for (tab in tabs) {
-                    if (tab.lastAccessMillis !in 946_684_800_000L..maxValid) continue
+                    if (!isValidTabAccessMillis(tab.lastAccessMillis, now)) continue
                     val placeId = queryLong(
                         db, "SELECT id FROM moz_places WHERE url=?",
                         arrayOf(tab.url)
@@ -1669,7 +1762,8 @@ internal object CrossEngineConverter {
             }
             try { db.execSQL("PRAGMA wal_checkpoint(TRUNCATE)") } catch (_: Exception) {}
             return repaired
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            onError?.invoke("target places rewrite failed (${e.message})")
             return 0
         } finally {
             db.close()
@@ -1684,7 +1778,8 @@ internal object CrossEngineConverter {
     fun repairChromiumTabVisits(
         historyPath: String,
         tabs: List<TabVisit>,
-        sinceMillis: Long
+        sinceMillis: Long,
+        onError: ((String) -> Unit)? = null
     ): Int {
         if (tabs.isEmpty() || sinceMillis <= 0) return 0
         val db = try {
@@ -1692,25 +1787,26 @@ internal object CrossEngineConverter {
                 historyPath, null,
                 SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.NO_LOCALIZED_COLLATORS
             )
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            onError?.invoke("could not open target History database (${e.message})")
             return 0
         }
         try {
             val urlCols = columns(db, "urls")
             val visitCols = columns(db, "visits")
             if ("visit_time" !in visitCols || "url" !in visitCols) return 0
-            val sinceRaw = sinceMillis * 1000L + CHROME_EPOCH_OFFSET
+            val sinceRaw = chromiumTabVisitTime(sinceMillis)
 
-            val maxValid = System.currentTimeMillis() + 86_400_000L
+            val now = System.currentTimeMillis()
             var repaired = 0
             db.beginTransaction()
             try {
                 for (tab in tabs) {
-                    if (tab.lastAccessMillis !in 946_684_800_000L..maxValid) continue
+                    if (!isValidTabAccessMillis(tab.lastAccessMillis, now)) continue
                     val urlId = queryLong(
                         db, "SELECT id FROM urls WHERE url=?", arrayOf(tab.url)
                     ) ?: continue
-                    val desired = tab.lastAccessMillis * 1000L + CHROME_EPOCH_OFFSET
+                    val desired = chromiumTabVisitTime(tab.lastAccessMillis)
                     if (desired <= 0) continue
 
                     val newRows = mutableListOf<Long>()
@@ -1768,7 +1864,8 @@ internal object CrossEngineConverter {
             }
             try { db.execSQL("PRAGMA wal_checkpoint(TRUNCATE)") } catch (_: Exception) {}
             return repaired
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            onError?.invoke("target History rewrite failed (${e.message})")
             return 0
         } finally {
             db.close()

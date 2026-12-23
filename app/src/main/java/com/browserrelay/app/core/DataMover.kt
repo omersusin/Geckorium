@@ -68,7 +68,8 @@ class DataMover(private val context: Context) {
             if (options.includeHistory) "1" else "0",
             if (options.includeBookmarks) "1" else "0",
             if (options.includeCookies) "1" else "0",
-            if (options.includePasswords) "1" else "0"
+            if (options.includePasswords) "1" else "0",
+            if (options.enableGeckoSideloadedExtensions) "1" else "0"
         )
     }
 
@@ -204,14 +205,19 @@ class DataMover(private val context: Context) {
             val errors = mutableListOf<String>()
             val protocolEvents = mutableListOf<ScriptProtocol.Event>()
 
-            if (options.includeExtensions &&
-                dstType == BrowserType.CHROMIUM &&
-                !BrowserCatalog.chromiumExtensionUiAvailable(targetPkg)
-            ) {
+            // Same-engine extension copy is only claimed where the target can
+            // actually expose extensions. Chrome for Android, Firefox Focus
+            // and Klar keep their extension files untouched.
+            val extensionsSupported = TransferCapabilities.targetSupportsExtensions(dstEngine, targetPkg)
+            val effectiveOptions = if (!extensionsSupported) {
+                options.copy(includeExtensions = false)
+            } else {
+                options
+            }
+            if (options.includeExtensions && !extensionsSupported) {
                 warnings.add(
-                    "Extensions: $targetPkg is Chrome for Android, which does not load desktop " +
-                        "extensions. The files are copied, but no extension will appear in its UI. " +
-                        "Use Bare Browser, Kiwi Browser or another extension-capable Chromium build."
+                    "Extensions: $targetPkg does not expose an extension UI, so extension " +
+                        "files were not copied. Use an extension-capable browser build."
                 )
             }
             var phase = 0
@@ -223,6 +229,11 @@ class DataMover(private val context: Context) {
                 "rm -f ${BrowserPaths.q("$WORK_DIR/cancel_requested")} " +
                     "${BrowserPaths.q("$WORK_DIR/.protocol_error")} 2>/dev/null || true"
             )
+            if (!writeExtensionSelection(effectiveOptions)) {
+                return@withContext MigrationResult.Failure(
+                    "Could not prepare the selected extensions for transfer."
+                )
+            }
 
             val handleLogLine: suspend (String) -> Unit = { line ->
                 logLines.add(line)
@@ -244,7 +255,7 @@ class DataMover(private val context: Context) {
                     targetPkg = targetPkg,
                     migratorPackage = context.packageName,
                     migratorApk = context.applicationInfo.sourceDir,
-                    options = options
+                    options = effectiveOptions
                 ),
                 environment = mapOf(
                     "FAIL_FAST" to if (options.failFast) "1" else "0",
@@ -271,21 +282,25 @@ class DataMover(private val context: Context) {
             ) {
                 emitProgress(onProgress, 6, "Finishing", "Finishing: patching and verifying the target profile...", 96)
                 if (engine == BrowserType.CHROMIUM) {
-                    kotlinPatchChromium(sourcePkg, targetPkg).forEach {
+                    kotlinPatchChromium(sourcePkg, targetPkg, effectiveOptions).forEach {
                         if (!it.success) patchFailures.add(it.message)
                     }
-                    if (options.includeExtensions) {
-                        patchFailures.addAll(verifyChromiumExtensions(sourcePkg, targetPkg))
+                    if (effectiveOptions.includeExtensions) {
+                        patchFailures.addAll(
+                            verifyChromiumExtensions(sourcePkg, targetPkg, effectiveOptions)
+                        )
                     }
                 } else if (engine == BrowserType.GECKO) {
                     val (reports, mergeFailures) = mergeGeckoPending(targetPkg, onProgress)
                     mergeReports.addAll(reports)
                     patchFailures.addAll(mergeFailures)
-                    if (options.includeExtensions) {
-                        kotlinPatchGecko(sourcePkg, targetPkg).forEach {
+                    if (effectiveOptions.includeExtensions) {
+                        kotlinPatchGecko(sourcePkg, targetPkg, effectiveOptions).forEach {
                             if (!it.success) patchFailures.add(it.message)
                         }
-                        patchFailures.addAll(verifyGeckoExtensions(sourcePkg, targetPkg))
+                        patchFailures.addAll(
+                            verifyGeckoExtensions(sourcePkg, targetPkg, effectiveOptions)
+                        )
                     }
                     if (options.copyFirefoxAccount) {
                         repairFirefoxAccount(sourcePkg, targetPkg)?.let { patchFailures.add(it) }
@@ -431,7 +446,11 @@ class DataMover(private val context: Context) {
         } catch (_: Exception) { false }
     }
 
-    private suspend fun kotlinPatchChromium(srcPkg: String, dstPkg: String): List<JsonPatcher.PatchResult> {
+    private suspend fun kotlinPatchChromium(
+        srcPkg: String,
+        dstPkg: String,
+        options: MigrationOptions
+    ): List<JsonPatcher.PatchResult> {
         val results = mutableListOf<JsonPatcher.PatchResult>()
         val dst = BrowserPaths.chromiumProfile(dstPkg)
         if (dst != null) {
@@ -447,8 +466,10 @@ class DataMover(private val context: Context) {
                 if (!result.success) results.add(result)
             }
             if (BrowserPaths.exists(dst.preferences)) {
+                val excluded = excludedChromiumExtensions(srcPkg, options)
                 val result = jsonPatcher.patchPreferences(
-                    dst.preferences, srcPkg, dstPkg, srcBaseName, dstBaseName
+                    dst.preferences, srcPkg, dstPkg, srcBaseName, dstBaseName,
+                    excludedExtensionIds = excluded
                 )
                 if (!result.success) results.add(result)
                 val sanitized = jsonPatcher.sanitizeChromiumAccountState(dst.preferences)
@@ -752,11 +773,16 @@ class DataMover(private val context: Context) {
      * profile the target browser never opens. Compare IDs and package paths so
      * that failure is visible in the result instead of ending green.
      */
-    private suspend fun verifyGeckoExtensions(srcPkg: String, dstPkg: String): List<String> {
+    private suspend fun verifyGeckoExtensions(
+        srcPkg: String,
+        dstPkg: String,
+        options: MigrationOptions
+    ): List<String> {
         val warnings = mutableListOf<String>()
         val src = BrowserPaths.geckoProfile(srcPkg) ?: return warnings
         val dst = BrowserPaths.geckoProfile(dstPkg) ?: return warnings
         val source = ExtensionMigrator.collectGecko(src)
+            .filter { options.isExtensionSelected(it.id) }
         if (source.isEmpty()) return warnings
         val target = ExtensionMigrator.collectGecko(dst)
 
@@ -795,11 +821,16 @@ class DataMover(private val context: Context) {
      * installed extension IDs after the copy so missing extensions surface
      * as Partial instead of a silent Success.
      */
-    private suspend fun verifyChromiumExtensions(srcPkg: String, dstPkg: String): List<String> {
+    private suspend fun verifyChromiumExtensions(
+        srcPkg: String,
+        dstPkg: String,
+        options: MigrationOptions
+    ): List<String> {
         val warnings = mutableListOf<String>()
         val src = BrowserPaths.chromiumProfile(srcPkg) ?: return warnings
         val dst = BrowserPaths.chromiumProfile(dstPkg) ?: return warnings
         val source = ExtensionMigrator.collectChromium(src)
+            .filter { options.isExtensionSelected(it.id) }
         if (source.isEmpty()) return warnings
         val targetIds = ExtensionMigrator.collectChromium(dst).map { it.id }.toSet()
         val missing = source.filter { it.id !in targetIds }
@@ -814,7 +845,11 @@ class DataMover(private val context: Context) {
         return warnings
     }
 
-    private suspend fun kotlinPatchGecko(srcPkg: String, dstPkg: String): List<JsonPatcher.PatchResult> {
+    private suspend fun kotlinPatchGecko(
+        srcPkg: String,
+        dstPkg: String,
+        options: MigrationOptions
+    ): List<JsonPatcher.PatchResult> {
         val results = mutableListOf<JsonPatcher.PatchResult>()
         val dst = BrowserPaths.geckoProfile(dstPkg)
         val src = BrowserPaths.geckoProfile(srcPkg)
@@ -830,13 +865,15 @@ class DataMover(private val context: Context) {
                 .map { "$it/extensions.json" }
                 .filter { BrowserPaths.exists(it) }
                 .distinct()
+            val excluded = excludedGeckoExtensions(srcPkg, options)
             for (dstExtensions in dstManifests) {
                 val result = jsonPatcher.patchGeckoExtensionsJson(
                     dstExtensions,
                     srcPkg,
                     dstPkg,
                     srcName,
-                    dstName
+                    dstName,
+                    excludedSourceIds = excluded
                 )
                 if (!result.success) results.add(result)
             }
@@ -1096,6 +1133,73 @@ class DataMover(private val context: Context) {
                 BrowserPaths.q("$target.trestle-src$it")
             } + " 2>/dev/null || true"
         )
+    }
+
+    private suspend fun writeExtensionSelection(options: MigrationOptions): Boolean {
+        val file = "$WORK_DIR/extension_selection.tsv"
+        val selected = options.selectedExtensionIds
+        val excluded = options.excludedExtensionIds
+        if (selected == null && excluded.isEmpty()) {
+            RootHelper.exec("rm -f ${BrowserPaths.q(file)} 2>/dev/null || true")
+            return true
+        }
+        val mode = if (selected != null) "include" else "exclude"
+        val ids = (selected ?: excluded)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.length <= 256 &&
+                it.all { c -> c.code in 0x20..0x7e } }
+            .distinct()
+        val lines = listOf("MODE=$mode") + ids.map { "ID=$it" }
+        val command = buildString {
+            append("mkdir -p ${BrowserPaths.q(WORK_DIR)}; ")
+            append("rm -f ${BrowserPaths.q(file)}; ")
+            append("umask 077; printf '%s\\n' ")
+            lines.forEach { append(BrowserPaths.q(it)); append(' ') }
+            append("> ${BrowserPaths.q(file)}; chmod 600 ${BrowserPaths.q(file)}")
+        }
+        return RootHelper.exec(command).success
+    }
+
+    private suspend fun excludedChromiumExtensions(
+        srcPkg: String,
+        options: MigrationOptions
+    ): Set<String> {
+        if (options.selectedExtensionIds == null && options.excludedExtensionIds.isEmpty()) {
+            return emptySet()
+        }
+        val profile = try { BrowserPaths.chromiumProfile(srcPkg) } catch (_: Exception) { null }
+            ?: return options.excludedExtensionIds
+        return try {
+            ExtensionMigrator.collectChromium(profile)
+                .filterNot { options.isExtensionSelected(it.id) }
+                .map { it.id }
+                .toSet()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            options.excludedExtensionIds
+        }
+    }
+
+    private suspend fun excludedGeckoExtensions(
+        srcPkg: String,
+        options: MigrationOptions
+    ): Set<String> {
+        if (options.selectedExtensionIds == null && options.excludedExtensionIds.isEmpty()) {
+            return emptySet()
+        }
+        val profile = try { BrowserPaths.geckoProfile(srcPkg) } catch (_: Exception) { null }
+            ?: return options.excludedExtensionIds
+        return try {
+            ExtensionMigrator.collectGecko(profile)
+                .filterNot { options.isExtensionSelected(it.id) }
+                .map { it.id }
+                .toSet()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            options.excludedExtensionIds
+        }
     }
 
     private fun progressPct(p: Int, e: BrowserType) = if (e == BrowserType.GECKO) intArrayOf(12,22,45,70,85,92).getOrElse(p){92} else intArrayOf(8,22,38,52,62,75,85,92).getOrElse(p){95}

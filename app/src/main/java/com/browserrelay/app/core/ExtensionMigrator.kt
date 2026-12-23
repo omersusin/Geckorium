@@ -1,5 +1,6 @@
 package com.browserrelay.app.core
 
+import com.browserrelay.app.core.capability.TransferCapabilities
 import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.root.RootHelper
 import org.json.JSONArray
@@ -72,14 +73,106 @@ internal object ExtensionMigrator {
             get() = name.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "")
     }
 
+    enum class ExtensionAction {
+        /** Same-engine copy verified; registration behaves as in the source. */
+        COPY,
+        /** Copy is possible with a known limitation described by [ExtensionDecision.reason]. */
+        COPY_LIMITED,
+        /** Cross-engine verified store/storage bridge for selected extensions. */
+        BRIDGE,
+        /** Only a store search/catalog link is provided; no data or binary is copied. */
+        STORE_LINKS_ONLY,
+        /** Cannot be transferred on this pair; reason explains why. */
+        UNAVAILABLE
+    }
+
+    data class ExtensionDecision(
+        val extension: Extension,
+        val action: ExtensionAction,
+        val reason: String,
+        val selected: Boolean
+    ) {
+        val eligible: Boolean
+            get() = action != ExtensionAction.UNAVAILABLE
+        val copiesData: Boolean
+            get() = action == ExtensionAction.COPY || action == ExtensionAction.COPY_LIMITED
+        val usesStoreBridge: Boolean
+            get() = action == ExtensionAction.BRIDGE
+    }
+
     data class Report(
         val source: List<Extension>,
         val target: List<Extension>,
         val matched: List<Pair<Extension, Extension>>,
         val json: String,
         val html: String,
-        val warnings: List<String>
+        val warnings: List<String>,
+        val decisions: List<ExtensionDecision> = emptyList()
     )
+
+    /**
+     * Pure eligibility matrix for every source extension. The UI, script
+     * selection file and cross-engine bridge all consume these decisions so a
+     * category capability can never silently claim more than the pair allows.
+     */
+    fun planDecisions(
+        sourceEngine: BrowserType,
+        targetEngine: BrowserType,
+        source: List<Extension>,
+        targetPackage: String? = null,
+        options: MigrationOptions? = null
+    ): List<ExtensionDecision> = source.map { ext ->
+        val (action, reason) = when {
+            sourceEngine == targetEngine && sourceEngine == BrowserType.GECKO -> {
+                when {
+                    targetPackage != null &&
+                        !TransferCapabilities.geckoExtensionUiAvailable(targetPackage) ->
+                        ExtensionAction.UNAVAILABLE to
+                            "Target package does not expose an extension UI."
+                    ext.packagePath.isNullOrBlank() ->
+                        ExtensionAction.UNAVAILABLE to
+                            "Extension package path was not found; nothing can be copied safely."
+                    options?.enableGeckoSideloadedExtensions == true ->
+                        ExtensionAction.COPY to
+                            "Files and data are copied; sideloaded extension scopes were explicitly enabled."
+                    else ->
+                        ExtensionAction.COPY_LIMITED to
+                            "Files and data are copied; extensions.autoDisableScopes stays unchanged, " +
+                            "so approve sideloaded add-ons in about:addons if they are not active."
+                }
+            }
+            sourceEngine == targetEngine && sourceEngine == BrowserType.CHROMIUM -> {
+                when {
+                    targetPackage != null &&
+                        !TransferCapabilities.chromiumExtensionUiAvailable(targetPackage) ->
+                        ExtensionAction.UNAVAILABLE to
+                            "Target package does not load desktop extensions."
+                    else ->
+                        ExtensionAction.COPY_LIMITED to
+                            "Files and data are copied; Secure Preferences HMACs remain bound to " +
+                            "the target and are never forged."
+                }
+            }
+            sourceEngine == BrowserType.GECKO && targetEngine == BrowserType.CHROMIUM -> {
+                when {
+                    targetPackage != null &&
+                        !TransferCapabilities.chromiumExtensionUiAvailable(targetPackage) ->
+                        ExtensionAction.UNAVAILABLE to
+                            "Target package does not load desktop extensions."
+                    else ->
+                        ExtensionAction.BRIDGE to
+                            "Firefox to Chromium bridge: matching store extension, CRX download and " +
+                            "storage.local conversion when a store match exists; otherwise a store link."
+                }
+            }
+            else -> ExtensionAction.STORE_LINKS_ONLY to
+                "Cross-engine extension binaries are not copied; a store search link is provided."
+        }
+        val selected = action != ExtensionAction.UNAVAILABLE &&
+            (options?.includeExtensions != false) &&
+            (options?.isExtensionSelected(ext.id) ?: true)
+        ExtensionDecision(ext, action, reason, selected)
+    }
 
     suspend fun collectChromium(profile: ChromiumProfile): List<Extension> {
         val root = "${profile.profileDir}/Extensions"
@@ -212,8 +305,12 @@ internal object ExtensionMigrator {
         sourceEngine: BrowserType,
         targetEngine: BrowserType,
         source: List<Extension>,
-        target: List<Extension>
+        target: List<Extension>,
+        targetPackage: String? = null,
+        options: MigrationOptions? = null
     ): Report {
+        val decisions = planDecisions(sourceEngine, targetEngine, source, targetPackage, options)
+        val decisionById = decisions.associateBy { it.extension.id }
         val targetById = target.associateBy { it.id.lowercase(Locale.US) }
         val targetByName = target
             .filter { it.normalizedName.isNotBlank() }
@@ -242,6 +339,7 @@ internal object ExtensionMigrator {
             put("source", JSONArray().apply {
                 source.forEach { ext ->
                     val hit = matches[ext]
+                    val decision = decisionById[ext.id]
                     put(ext.toJson(targetEngine).apply {
                         put("installedInTarget", hit != null)
                         put("matchedBy", when {
@@ -250,6 +348,10 @@ internal object ExtensionMigrator {
                             else -> "name"
                         })
                         hit?.let { put("targetId", it.extension.id) }
+                        put("selected", decision?.selected ?: false)
+                        put("eligible", decision?.eligible ?: false)
+                        put("action", decision?.action?.name ?: ExtensionAction.UNAVAILABLE.name)
+                        put("reason", decision?.reason ?: "")
                     })
                 }
             })
@@ -292,14 +394,26 @@ internal object ExtensionMigrator {
                     "Web Store extensions, CRX files, and unpacked extensions."
             )
         }
+        if (decisions.isNotEmpty()) {
+            val unavailable = decisions.count { !it.eligible }
+            val selected = decisions.count { it.selected }
+            if (unavailable > 0) {
+                warnings.add(
+                    "$unavailable extension(s) are not eligible on this pair; read the reason " +
+                        "in the extension report."
+                )
+            }
+            warnings.add("$selected of ${decisions.size} extension(s) are selected for transfer.")
+        }
 
         return Report(
             source = source,
             target = target,
             matched = matched,
             json = reportObject.toString(2),
-            html = buildHtml(sourceEngine, targetEngine, source, target, matches),
-            warnings = warnings
+            html = buildHtml(sourceEngine, targetEngine, source, target, matches, decisions),
+            warnings = warnings,
+            decisions = decisions
         )
     }
 
@@ -321,10 +435,13 @@ internal object ExtensionMigrator {
         targetEngine: BrowserType,
         source: List<Extension>,
         target: List<Extension>,
-        matches: Map<Extension, Match?>
+        matches: Map<Extension, Match?>,
+        decisions: List<ExtensionDecision>
     ): String {
+        val decisionById = decisions.associateBy { it.extension.id }
         val rows = source.joinToString("\n") { ext ->
             val match = matches[ext]
+            val decision = decisionById[ext.id]
             val state = when {
                 match == null -> "—"
                 match.byId -> "already installed (same ID, v${escape(match.extension.version)})"
@@ -341,6 +458,7 @@ internal object ExtensionMigrator {
               <td>${escape(ext.id)}</td>
               <td>${escape(ext.version)}</td>
               <td>$state</td>
+              <td>${escape(decision?.action?.name ?: "UNAVAILABLE")}${if (decision?.selected == true) "" else " (not selected)"}<br>${escape(decision?.reason ?: "")}</td>
               <td>$store</td>
               <td>${ext.dataPaths.joinToString("<br>") { escape(it) }}</td>
             </tr>
@@ -364,7 +482,7 @@ as CRX, and their storage.local values are converted to Chromium's LevelDB. The 
 are skipped by the store bridge and only their settings are imported.</p>
 <p>Source: ${source.size} extension(s), target installed: ${target.size}, already in target: ${matches.values.count { it != null }}.</p>
 <p>Target match means the extension is already installed in the target browser. Chrome Web Store matching, CRX download and storage conversion are run separately for Firefox → Chromium.</p>
-<table><thead><tr><th>Name</th><th>ID</th><th>Version</th><th>Installed in target</th><th>Store</th><th>Source data paths</th></tr></thead>
+<table><thead><tr><th>Name</th><th>ID</th><th>Version</th><th>Installed in target</th><th>Eligibility</th><th>Store</th><th>Source data paths</th></tr></thead>
 <tbody>$rows</tbody></table>
 <p>Generated ${escape(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))}</p>
 </body></html>"""

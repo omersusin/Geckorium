@@ -194,6 +194,20 @@ ensure_chromium_profile() {
     return 1
 }
 
+copy_chromium_extension_entries() {
+    local src_root="$1" dst_root="$2" label="$3" entry id
+    [ -d "$src_root" ] || return 0
+    for entry in "$src_root"/*; do
+        [ -e "$entry" ] || continue
+        id=$(basename "$entry")
+        if ! extension_selected "$id"; then
+            log_info "Extension not selected, skipped: $id"
+            continue
+        fi
+        safe_cp "$entry" "${dst_root}/${id}" "${label}/${id}"
+    done
+}
+
 # ============================================================
 #  MAIN FLOW
 # ============================================================
@@ -412,16 +426,24 @@ main() {
     check_protocol_control
 
     if [ "$MIGRATE_EXTENSIONS" = "1" ]; then
-    safe_cp "${src_profile}/Extensions" "${dst_profile}/Extensions" "Extensions/"
-    safe_cp "${src_profile}/Local Extension Settings" "${dst_profile}/Local Extension Settings" "Local Extension Settings/"
-    safe_cp "${src_profile}/Sync Extension Settings" "${dst_profile}/Sync Extension Settings" "Sync Extension Settings/"
-    safe_cp "${src_profile}/Extension State" "${dst_profile}/Extension State" "Extension State/"
-    safe_cp "${src_profile}/Extension Rules" "${dst_profile}/Extension Rules" "Extension Rules/"
+    copy_chromium_extension_entries "${src_profile}/Extensions" "${dst_profile}/Extensions" "Extensions"
+    copy_chromium_extension_entries "${src_profile}/Local Extension Settings" "${dst_profile}/Local Extension Settings" "Local Extension Settings"
+    copy_chromium_extension_entries "${src_profile}/Sync Extension Settings" "${dst_profile}/Sync Extension Settings" "Sync Extension Settings"
+    copy_chromium_extension_entries "${src_profile}/Extension State" "${dst_profile}/Extension State" "Extension State"
+    copy_chromium_extension_entries "${src_profile}/Extension Rules" "${dst_profile}/Extension Rules" "Extension Rules"
 
     if [ -d "${src_profile}/IndexedDB" ]; then
         for idb in "${src_profile}/IndexedDB/chrome-extension_"*; do
             if [ -d "$idb" ]; then
-                safe_cp "$idb" "${dst_profile}/IndexedDB/$(basename "$idb")" "ext-idb"
+                local idb_name idb_id
+                idb_name=$(basename "$idb")
+                idb_id="${idb_name#chrome-extension_}"
+                idb_id="${idb_id%%_*}"
+                if ! extension_selected "$idb_id"; then
+                    log_info "Extension IndexedDB not selected, skipped: $idb_id"
+                    continue
+                fi
+                safe_cp "$idb" "${dst_profile}/IndexedDB/${idb_name}" "ext-idb"
             fi
         done
     fi

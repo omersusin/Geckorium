@@ -22,5 +22,15 @@ data class MigrationOptions(
     val includeExtensions: Boolean = true,
     val includeOpenTabs: Boolean = true,
     val failFast: Boolean = false,
-    val fullBackupHash: Boolean = false
-)
+    val fullBackupHash: Boolean = false,
+    /** When false, sideloaded Gecko extensions need user approval in about:addons. */
+    val enableGeckoSideloadedExtensions: Boolean = false,
+    /** Null selects every eligible extension; non-null limits to these IDs. */
+    val selectedExtensionIds: Set<String>? = null,
+    /** Extension IDs explicitly removed from the selection. */
+    val excludedExtensionIds: Set<String> = emptySet()
+) {
+    fun isExtensionSelected(extensionId: String): Boolean =
+        (selectedExtensionIds == null || extensionId in selectedExtensionIds) &&
+            extensionId !in excludedExtensionIds
+}

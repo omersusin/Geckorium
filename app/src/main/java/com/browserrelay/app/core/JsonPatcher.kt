@@ -161,12 +161,37 @@ class JsonPatcher(private val context: Context) {
         return added
     }
 
+    private fun removeChromiumExtensionSettings(
+        json: JSONObject,
+        ids: Set<String>
+    ): Int {
+        var removed = 0
+        val settings = json.optJSONObject("extensions")?.optJSONObject("settings")
+        if (settings != null) {
+            for (id in ids) {
+                if (settings.has(id)) {
+                    settings.remove(id)
+                    removed++
+                }
+            }
+        }
+        val macSettings = json.optJSONObject("protection")
+            ?.optJSONObject("macs")
+            ?.optJSONObject("extensions")
+            ?.optJSONObject("settings")
+        if (macSettings != null) {
+            for (id in ids) macSettings.remove(id)
+        }
+        return removed
+    }
+
     suspend fun patchPreferences(
         prefsPath: String,
         srcPkg: String,
         dstPkg: String,
         srcBaseDir: String = "app_chrome",
-        dstBaseDir: String = "app_chrome"
+        dstBaseDir: String = "app_chrome",
+        excludedExtensionIds: Set<String> = emptySet()
     ): PatchResult = withContext(Dispatchers.IO) {
         try {
             val raw = rootReadFile(prefsPath)
@@ -184,6 +209,11 @@ class JsonPatcher(private val context: Context) {
             }
 
             patchDownloadPaths(validated, srcPkg, dstPkg)
+
+            var filtered = 0
+            if (excludedExtensionIds.isNotEmpty()) {
+                filtered = removeChromiumExtensionSettings(validated, excludedExtensionIds)
+            }
 
             // Older Chromium builds keep extensions.settings in Preferences
             // instead of Secure Preferences. Preserve target-only entries
@@ -208,7 +238,10 @@ class JsonPatcher(private val context: Context) {
                 written,
                 when {
                     !written -> "Write failed"
-                    merged > 0 -> "Preferences patched; $merged target extension(s) preserved"
+                    merged > 0 || filtered > 0 ->
+                        "Preferences patched" +
+                            (if (filtered > 0) "; $filtered unselected extension setting(s) removed" else "") +
+                            (if (merged > 0) "; $merged target extension(s) preserved" else "")
                     else -> "Preferences patched"
                 }
             )
@@ -305,7 +338,8 @@ class JsonPatcher(private val context: Context) {
         srcPkg: String,
         dstPkg: String,
         srcProfileName: String,
-        dstProfileName: String
+        dstProfileName: String,
+        excludedSourceIds: Set<String> = emptySet()
     ): PatchResult = withContext(Dispatchers.IO) {
         try {
             val raw = rootReadFile(extensionsJsonPath)
@@ -319,6 +353,24 @@ class JsonPatcher(private val context: Context) {
             } catch (e: Exception) {
                 return@withContext PatchResult(false,
                     "extensions.json invalid: ${e.message}")
+            }
+
+            var removedSourceEntries = 0
+            if (excludedSourceIds.isNotEmpty()) {
+                val addons = manifest.optJSONArray("addons")
+                if (addons != null) {
+                    val kept = JSONArray()
+                    for (i in 0 until addons.length()) {
+                        val addon = addons.optJSONObject(i)
+                        val id = addon?.optString("id").orEmpty()
+                        if (id.isNotBlank() && id in excludedSourceIds) {
+                            removedSourceEntries++
+                        } else {
+                            kept.put(addon ?: addons.get(i))
+                        }
+                    }
+                    manifest.put("addons", kept)
+                }
             }
 
             // The migration script overwrites the target manifest so the
@@ -376,7 +428,10 @@ class JsonPatcher(private val context: Context) {
                 written,
                 when {
                     !written -> "Write failed"
-                    mergedCount > 0 -> "extensions.json patched; $mergedCount target entr(y/ies) preserved"
+                    mergedCount > 0 || removedSourceEntries > 0 ->
+                        "extensions.json patched" +
+                            (if (removedSourceEntries > 0) "; $removedSourceEntries unselected source entr(y/ies) removed" else "") +
+                            (if (mergedCount > 0) "; $mergedCount target entr(y/ies) preserved" else "")
                     else -> "extensions.json patched"
                 }
             )

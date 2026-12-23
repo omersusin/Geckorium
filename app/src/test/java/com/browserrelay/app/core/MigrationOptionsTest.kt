@@ -23,6 +23,28 @@ class MigrationOptionsTest {
         assertTrue(options.includeOpenTabs)
         assertFalse(options.failFast)
         assertFalse(options.fullBackupHash)
+        assertFalse(options.enableGeckoSideloadedExtensions)
+        assertTrue(options.selectedExtensionIds == null)
+        assertTrue(options.excludedExtensionIds.isEmpty())
+        assertTrue(options.isExtensionSelected("any-id"))
+    }
+
+    @Test
+    fun extensionSelectionHonorsIncludeAndExcludeSets() {
+        val includeOnly = MigrationOptions(selectedExtensionIds = setOf("a", "b"))
+        assertTrue(includeOnly.isExtensionSelected("a"))
+        assertFalse(includeOnly.isExtensionSelected("c"))
+
+        val exclude = MigrationOptions(excludedExtensionIds = setOf("b"))
+        assertTrue(exclude.isExtensionSelected("a"))
+        assertFalse(exclude.isExtensionSelected("b"))
+
+        val both = MigrationOptions(
+            selectedExtensionIds = setOf("a", "b"),
+            excludedExtensionIds = setOf("b")
+        )
+        assertTrue(both.isExtensionSelected("a"))
+        assertFalse(both.isExtensionSelected("b"))
     }
 
     @Test
@@ -36,7 +58,10 @@ class MigrationOptionsTest {
             includeExtensions = false,
             includeOpenTabs = true,
             failFast = true,
-            fullBackupHash = true
+            fullBackupHash = true,
+            enableGeckoSideloadedExtensions = true,
+            selectedExtensionIds = setOf("ext-a"),
+            excludedExtensionIds = setOf("ext-b")
         )
         val args = DataMover.scriptArguments(
             sourcePkg = "org.example.source",
@@ -57,7 +82,8 @@ class MigrationOptionsTest {
                 "1", // history
                 "0", // bookmarks
                 "1", // cookies
-                "0" // passwords
+                "0", // passwords
+                "1" // explicit Gecko sideload scopes
             ),
             args
         )

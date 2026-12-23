@@ -83,4 +83,95 @@ class ExtensionMigratorTest {
         assertFalse(row.getBoolean("installedInTarget"))
         assertTrue(report.html.contains("search target store</a>"))
     }
+
+    @Test
+    fun plansExplicitEligibilityForSameEngineAndCrossEngine() {
+        val gecko = listOf(
+            extension("ext@gecko", "Firefox Ext").copy(packagePath = "/data/x/ext@gecko.xpi")
+        )
+        val geckoNoPath = listOf(extension("missing@gecko", "Missing"))
+        val chromium = listOf(
+            extension("abcdefghijklmnopabcdefghijklmnop", "Chrome Ext", engine = BrowserType.CHROMIUM)
+                .copy(packagePath = "/data/x/Extensions/abc")
+        )
+
+        val geckoSame = ExtensionMigrator.planDecisions(
+            BrowserType.GECKO, BrowserType.GECKO, gecko,
+            targetPackage = "org.mozilla.firefox"
+        ).single()
+        assertEquals(ExtensionMigrator.ExtensionAction.COPY_LIMITED, geckoSame.action)
+        assertTrue(geckoSame.eligible)
+        assertTrue(geckoSame.copiesData)
+
+        val geckoSameExplicit = ExtensionMigrator.planDecisions(
+            BrowserType.GECKO, BrowserType.GECKO, gecko,
+            targetPackage = "org.mozilla.firefox",
+            options = MigrationOptions(enableGeckoSideloadedExtensions = true)
+        ).single()
+        assertEquals(ExtensionMigrator.ExtensionAction.COPY, geckoSameExplicit.action)
+
+        val geckoNoPathDecision = ExtensionMigrator.planDecisions(
+            BrowserType.GECKO, BrowserType.GECKO, geckoNoPath,
+            targetPackage = "org.mozilla.firefox"
+        ).single()
+        assertEquals(ExtensionMigrator.ExtensionAction.UNAVAILABLE, geckoNoPathDecision.action)
+        assertFalse(geckoNoPathDecision.eligible)
+
+        val chromiumSame = ExtensionMigrator.planDecisions(
+            BrowserType.CHROMIUM, BrowserType.CHROMIUM, chromium,
+            targetPackage = "org.barebrowser"
+        ).single()
+        assertEquals(ExtensionMigrator.ExtensionAction.COPY_LIMITED, chromiumSame.action)
+        assertTrue(chromiumSame.reason.contains("HMAC"))
+
+        val chromeTarget = ExtensionMigrator.planDecisions(
+            BrowserType.CHROMIUM, BrowserType.CHROMIUM, chromium,
+            targetPackage = "com.android.chrome"
+        ).single()
+        assertEquals(ExtensionMigrator.ExtensionAction.UNAVAILABLE, chromeTarget.action)
+
+        val bridge = ExtensionMigrator.planDecisions(
+            BrowserType.GECKO, BrowserType.CHROMIUM, gecko,
+            targetPackage = "org.barebrowser"
+        ).single()
+        assertEquals(ExtensionMigrator.ExtensionAction.BRIDGE, bridge.action)
+        assertTrue(bridge.usesStoreBridge)
+
+        val bridgeBlocked = ExtensionMigrator.planDecisions(
+            BrowserType.GECKO, BrowserType.CHROMIUM, gecko,
+            targetPackage = "com.android.chrome"
+        ).single()
+        assertEquals(ExtensionMigrator.ExtensionAction.UNAVAILABLE, bridgeBlocked.action)
+
+        val catalogOnly = ExtensionMigrator.planDecisions(
+            BrowserType.CHROMIUM, BrowserType.GECKO, chromium,
+            targetPackage = "org.mozilla.firefox"
+        ).single()
+        assertEquals(ExtensionMigrator.ExtensionAction.STORE_LINKS_ONLY, catalogOnly.action)
+        assertFalse(catalogOnly.copiesData)
+    }
+
+    @Test
+    fun perExtensionSelectionFiltersDecisionsAndReport() {
+        val source = listOf(
+            extension("keep", "Keep Me"),
+            extension("skip", "Skip Me")
+        )
+        val report = ExtensionMigrator.buildReport(
+            BrowserType.GECKO,
+            BrowserType.CHROMIUM,
+            source,
+            emptyList(),
+            targetPackage = "org.barebrowser",
+            options = MigrationOptions(excludedExtensionIds = setOf("skip"))
+        )
+        val decisionById = report.decisions.associateBy { it.extension.id }
+        assertTrue(decisionById.getValue("keep").selected)
+        assertFalse(decisionById.getValue("skip").selected)
+        val json = JSONObject(report.json).getJSONArray("source")
+        assertTrue(json.getJSONObject(0).getBoolean("selected"))
+        assertFalse(json.getJSONObject(1).getBoolean("selected"))
+        assertEquals("BRIDGE", json.getJSONObject(0).getString("action"))
+        assertTrue(json.getJSONObject(0).getString("reason").isNotBlank())
+    }
 }

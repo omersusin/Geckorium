@@ -52,6 +52,7 @@ import com.browserrelay.app.core.capability.TransferCapabilities
 import com.browserrelay.app.core.capability.TransferCategory
 import com.browserrelay.app.core.capability.TransferRouter
 import com.browserrelay.app.core.storage.AppDatabase
+import com.browserrelay.app.core.storage.HistoryExtensionDecision
 import com.browserrelay.app.core.storage.HistoryRecord
 import com.browserrelay.app.core.storage.HistoryRepository
 import com.browserrelay.app.core.storage.HistoryStatus
@@ -530,6 +531,19 @@ class MainActivity : AppCompatActivity() {
                 add(TransferCategory.FIREFOX_ACCOUNT.name)
             }
         }
+        val extensionDecisions = extensionPreview?.report?.decisions
+            ?.map { decision ->
+                val included = options.includeExtensions &&
+                    decision.eligible &&
+                    options.isExtensionSelected(decision.extension.id)
+                HistoryExtensionDecision(
+                    extensionId = decision.extension.id,
+                    name = decision.extension.name,
+                    decision = if (included) "INCLUDE" else "SKIP",
+                    reason = "${decision.action.name}: ${decision.reason}"
+                )
+            }
+            .orEmpty()
         runCatching {
             historyRepository.insert(
                 HistoryRecord(
@@ -543,6 +557,7 @@ class MainActivity : AppCompatActivity() {
                     route = route,
                     mode = mode.name,
                     selectedCategories = selectedCategories,
+                    extensionDecisions = extensionDecisions,
                     status = status,
                     errorCode = errorCode,
                     summary = summary,

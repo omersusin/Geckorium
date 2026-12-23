@@ -44,7 +44,10 @@ internal object BrowserInspector {
                 else -> emptyList()
             } ?: emptyList()
             ExtensionPreview(
-                ExtensionMigrator.buildReport(sourceType, targetType, source, target)
+                ExtensionMigrator.buildReport(
+                    sourceType, targetType, source, target,
+                    targetPackage = targetPkg
+                )
             )
         } catch (e: Exception) {
             ExtensionPreview(null, e.message)

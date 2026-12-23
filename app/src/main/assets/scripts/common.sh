@@ -8,6 +8,7 @@
 WORK_DIR="${WORK_DIR:-/data/local/tmp/browser_relay}"
 LOG_FILE="${LOG_FILE:-${WORK_DIR}/migration.log}"
 JOURNAL_FILE="${JOURNAL_FILE:-${WORK_DIR}/journal.tsv}"
+EXTENSION_SELECTION_FILE="${EXTENSION_SELECTION_FILE:-${WORK_DIR}/extension_selection.tsv}"
 BACKUP_DIR=""
 PRECHANGE_DIR=""
 # Written by the Gecko script, consumed by Kotlin after the script exits.
@@ -163,6 +164,19 @@ log_phase() {
 # ============================================================
 sanitize_event_field() {
     printf '%s' "$1" | tr '\t\r\n' '   ' | LC_ALL=C sed 's/[^ -~]//g' | cut -c1-200
+}
+
+# Per-extension selection file written by the app before a migration.
+# Missing file means "all eligible extensions"; MODE=include/exclude lists IDs.
+extension_selected() {
+    local id="$1" mode
+    [ -f "$EXTENSION_SELECTION_FILE" ] || return 0
+    mode=$(sed -n 's/^MODE=//p' "$EXTENSION_SELECTION_FILE" 2>/dev/null | head -n 1)
+    case "$mode" in
+        include) grep -Fqx "ID=${id}" "$EXTENSION_SELECTION_FILE" 2>/dev/null ;;
+        exclude) ! grep -Fqx "ID=${id}" "$EXTENSION_SELECTION_FILE" 2>/dev/null ;;
+        *) return 0 ;;
+    esac
 }
 
 journal_append() {

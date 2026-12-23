@@ -26,6 +26,7 @@ MIGRATE_HISTORY="${8:-1}"
 MIGRATE_BOOKMARKS="${9:-1}"
 MIGRATE_COOKIES="${10:-1}"
 MIGRATE_PASSWORDS="${11:-1}"
+MIGRATE_GECKO_SIDELOAD="${12:-0}"
 BRIDGE_CLASS="com.browserrelay.app.core.FxaKeystoreBridge"
 
 G_PROFILE=""
@@ -590,6 +591,38 @@ prepare_clint_target() {
     fi
 }
 
+copy_gecko_selected_xpis() {
+    local src_dir="$1" dst_dir="$2" entry name id
+    [ -d "$src_dir" ] || return 0
+    for entry in "$src_dir"/*; do
+        [ -e "$entry" ] || continue
+        name=$(basename "$entry")
+        case "$name" in
+            *.xpi) id="${name%.xpi}" ;;
+            *) id="$name" ;;
+        esac
+        if ! extension_selected "$id"; then
+            log_info "Extension not selected, skipped: $id"
+            continue
+        fi
+        safe_cp "$entry" "${dst_dir}/${name}" "extensions/${name}"
+    done
+}
+
+copy_gecko_selected_data_dirs() {
+    local src_root="$1" dst_root="$2" label="$3" entry id
+    [ -d "$src_root" ] || return 0
+    for entry in "$src_root"/*; do
+        [ -e "$entry" ] || continue
+        id=$(basename "$entry")
+        if ! extension_selected "$id"; then
+            log_info "Extension data not selected, skipped: $id"
+            continue
+        fi
+        safe_cp "$entry" "${dst_root}/${id}" "${label}/${id}"
+    done
+}
+
 # ============================================================
 #  MAIN FLOW
 # ============================================================
@@ -1058,26 +1091,26 @@ main() {
         fi
     done
 
-    safe_cp "${src_ext_root}/extensions" "${dst_profile}/extensions" "extensions/"
+    copy_gecko_selected_xpis "${src_ext_root}/extensions" "${dst_profile}/extensions"
     if [ "$ext_manifest_ok" = "1" ]; then
         safe_cp "${src_ext_root}/extensions.json" "${dst_profile}/extensions.json" "extensions.json"
     else
         log_error "Could not preserve the target extensions.json before replacement; target extensions.json kept unchanged"
     fi
     safe_cp "${src_ext_root}/extension-preferences.json" "${dst_profile}/extension-preferences.json" "extension-preferences.json"
-    safe_cp "${src_ext_root}/browser-extension-data" "${dst_profile}/browser-extension-data" "browser-extension-data/"
+    copy_gecko_selected_data_dirs "${src_ext_root}/browser-extension-data" "${dst_profile}/browser-extension-data" "browser-extension-data"
 
     if [ "$mirror_files" = "1" ]; then
-        safe_cp "${src_files}/extensions" "${dst_files}/extensions" "extensions/ (files mirror)"
+        copy_gecko_selected_xpis "${src_files}/extensions" "${dst_files}/extensions"
         if [ "$ext_manifest_ok" = "1" ]; then
             safe_cp "${src_files}/extensions.json" "${dst_files}/extensions.json" "extensions.json (files mirror)"
         fi
         safe_cp "${src_files}/extension-preferences.json" "${dst_files}/extension-preferences.json" "extension-preferences.json (files mirror)"
-        safe_cp "${src_files}/browser-extension-data" "${dst_files}/browser-extension-data" "browser-extension-data/ (files mirror)"
+        copy_gecko_selected_data_dirs "${src_files}/browser-extension-data" "${dst_files}/browser-extension-data" "browser-extension-data (files mirror)"
         # The manifest may live under files/ while its per-extension data is
         # still in the profile. Copy the profile copy too when it exists.
         safe_cp "${src_profile}/extension-preferences.json" "${dst_profile}/extension-preferences.json" "extension-preferences.json (profile)"
-        safe_cp "${src_profile}/browser-extension-data" "${dst_profile}/browser-extension-data" "browser-extension-data/ (profile)"
+        copy_gecko_selected_data_dirs "${src_profile}/browser-extension-data" "${dst_profile}/browser-extension-data" "browser-extension-data (profile)"
     fi
 
     if [ -f "${src_profile}/storage-sync-v2.sqlite" ]; then
@@ -1130,19 +1163,24 @@ main() {
         done
     fi
 
-    # Sideloaded extensions must be allowed to run in the target profile.
-    # Firefox defaults autoDisableScopes to 15, which disables add-ons that
-    # were placed in the profile by a migration instead of through the UI.
+    # Sideloaded extensions are never enabled silently. Firefox's default
+    # extensions.autoDisableScopes keeps migrated add-ons disabled until the
+    # user approves them in about:addons. Only an explicit app option may
+    # relax that preference, and it is logged as a warning.
     [ -f "$dst_prefs" ] || touch "$dst_prefs" 2>/dev/null
-    if [ -f "$dst_prefs" ]; then
-        gecko_put_pref "$dst_prefs" "extensions.autoDisableScopes" "0"
-        if ! grep -q '"extensions.enabledScopes"' "$dst_prefs" 2>/dev/null; then
-            gecko_put_pref "$dst_prefs" "extensions.enabledScopes" "15"
+    if [ "$MIGRATE_GECKO_SIDELOAD" = "1" ]; then
+        if [ -f "$dst_prefs" ]; then
+            gecko_put_pref "$dst_prefs" "extensions.autoDisableScopes" "0"
+            if ! grep -q '"extensions.enabledScopes"' "$dst_prefs" 2>/dev/null; then
+                gecko_put_pref "$dst_prefs" "extensions.enabledScopes" "15"
+            fi
+            if ! grep -q '"extensions.webextensions.enabledScopes"' "$dst_prefs" 2>/dev/null; then
+                gecko_put_pref "$dst_prefs" "extensions.webextensions.enabledScopes" "15"
+            fi
+            log_warn "Explicit sideload option enabled: extensions.autoDisableScopes=0"
         fi
-        if ! grep -q '"extensions.webextensions.enabledScopes"' "$dst_prefs" 2>/dev/null; then
-            gecko_put_pref "$dst_prefs" "extensions.webextensions.enabledScopes" "15"
-        fi
-        log_ok "Extension scopes enabled"
+    else
+        log_info "Leaving extensions.autoDisableScopes unchanged; approve sideloaded add-ons in about:addons if needed"
     fi
 
     # Firefox keeps a cached add-on startup list beside the manifest. If it

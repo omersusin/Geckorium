@@ -437,6 +437,7 @@ class CrossEngineMigrator(private val context: Context) {
                     sourceGecko = sourceGecko,
                     targetChromium = targetChromium,
                     targetGecko = targetGecko,
+                    options = options,
                     onProgress = onProgress,
                     warnings = warnings,
                     pendingStoreUrls = pendingStoreUrls
@@ -1249,6 +1250,7 @@ class CrossEngineMigrator(private val context: Context) {
         sourceGecko: GeckoProfile?,
         targetChromium: ChromiumProfile?,
         targetGecko: GeckoProfile?,
+        options: MigrationOptions,
         onProgress: suspend (MigrationResult.Progress) -> Unit,
         warnings: MutableList<String>,
         pendingStoreUrls: MutableList<String>
@@ -1274,7 +1276,9 @@ class CrossEngineMigrator(private val context: Context) {
             }
 
             val report = ExtensionMigrator.buildReport(
-                sourceEngine, targetEngine, source, target
+                sourceEngine, targetEngine, source, target,
+                targetPackage = targetPkg,
+                options = options
             )
             if (report.source.isEmpty()) {
                 warnings.add("No source extensions were found to inventory.")
@@ -1282,14 +1286,18 @@ class CrossEngineMigrator(private val context: Context) {
             }
 
             // Firefox -> Chromium is the direction where reinstallation and
-            // storage conversion are technically possible. Do it before the
-            // report is written so the report can include the outcome.
+            // storage conversion are technically possible. Run the bridge only
+            // for extensions the user selected whose eligibility says BRIDGE.
+            val selectedForBridge = report.decisions
+                .filter { it.selected && it.usesStoreBridge }
+                .map { it.extension }
             val bridge = if (sourceEngine == BrowserType.GECKO &&
                 targetEngine == BrowserType.CHROMIUM &&
-                sourceGecko != null && targetChromium != null
+                sourceGecko != null && targetChromium != null &&
+                selectedForBridge.isNotEmpty()
             ) {
                 bridgeGeckoExtensions(
-                    sourceGecko, targetChromium, targetPkg, source, target,
+                    sourceGecko, targetChromium, targetPkg, selectedForBridge, target,
                     onProgress, warnings, pendingStoreUrls
                 )
             } else {

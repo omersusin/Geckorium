@@ -23,5 +23,5 @@
         android:layout_weight="1"
         android:lineSpacingMultiplier="1.15"
         android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-        android:textSize="11sp" />
+        android:textSize="12sp" />
 </LinearLayout>

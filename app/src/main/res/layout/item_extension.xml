@@ -50,10 +50,10 @@
 
                 <TextView
                     android:id="@+id/txtExtName"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
                     android:textSize="14sp" />
 
@@ -64,7 +64,7 @@
                     android:layout_marginTop="2dp"
                     android:fontFamily="monospace"
                     android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-                    android:textSize="10sp" />
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <TextView
@@ -77,7 +77,7 @@
                 android:paddingTop="3dp"
                 android:paddingEnd="8dp"
                 android:paddingBottom="3dp"
-                android:textSize="9sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -88,14 +88,14 @@
             android:layout_marginStart="52dp"
             android:layout_marginTop="8dp"
             android:textAppearance="@style/TextAppearance.BrowserRelay.Mono"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnExtStore"
             style="@style/Widget.BrowserRelay.Button.Text"
             android:layout_width="wrap_content"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
             android:layout_marginStart="40dp"
             android:layout_marginTop="2dp"
             android:minHeight="48dp"

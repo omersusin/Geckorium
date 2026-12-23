@@ -9,8 +9,9 @@
     <!-- Quiet masthead: trestle mark, serif wordmark, secondary actions. -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
+        android:minHeight="60dp"
         android:orientation="horizontal"
         android:paddingStart="20dp"
         android:paddingEnd="8dp">
@@ -145,7 +146,7 @@
                         android:layout_marginTop="1dp"
                         android:text="@string/access_checking_desc"
                         android:textColor="@color/md_on_surface_variant"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
@@ -240,7 +241,7 @@
                                 android:maxLines="1"
                                 android:text="@string/tap_to_choose"
                                 android:textColor="@color/md_on_surface_variant"
-                                android:textSize="10sp" />
+                                android:textSize="11sp" />
                         </LinearLayout>
 
                         <ImageView
@@ -347,7 +348,7 @@
                                 android:maxLines="1"
                                 android:text="@string/tap_to_choose"
                                 android:textColor="@color/md_on_surface_variant"
-                                android:textSize="10sp" />
+                                android:textSize="11sp" />
                         </LinearLayout>
 
                         <ImageView
@@ -409,10 +410,9 @@
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
-                                    android:maxLines="2"
                                     android:text="@string/home_lede"
                                     android:textColor="@color/md_on_surface_variant"
-                                    android:textSize="11sp" />
+                                    android:textSize="12sp" />
                             </LinearLayout>
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
@@ -448,7 +448,7 @@
                     android:layout_marginStart="12dp"
                     android:text="@string/change_on_next"
                     android:textColor="@color/md_on_surface_variant"
-                    android:textSize="10sp" />
+                    android:textSize="11sp" />
             </LinearLayout>
 
             <com.google.android.material.card.MaterialCardView
@@ -511,7 +511,7 @@
                                 android:layout_marginTop="1dp"
                                 android:text="@string/move_bookmarks_desc"
                                 android:textColor="@color/md_on_surface_variant"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <TextView
@@ -522,7 +522,7 @@
                             android:backgroundTint="@color/md_primary_container"
                             android:text="@string/always"
                             android:textColor="@color/md_on_primary_container"
-                            android:textSize="9sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -577,7 +577,7 @@
                                 android:layout_marginTop="1dp"
                                 android:text="@string/move_site_data_desc"
                                 android:textColor="@color/md_on_surface_variant"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <TextView
@@ -588,7 +588,7 @@
                             android:backgroundTint="@color/md_primary_container"
                             android:text="@string/always"
                             android:textColor="@color/md_on_primary_container"
-                            android:textSize="9sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -643,7 +643,7 @@
                                 android:layout_marginTop="1dp"
                                 android:text="@string/move_tabs_desc"
                                 android:textColor="@color/md_on_surface_variant"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <TextView
@@ -654,7 +654,7 @@
                             android:backgroundTint="@color/md_surface_container_high"
                             android:text="@string/optional"
                             android:textColor="@color/md_on_surface_variant"
-                            android:textSize="9sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -709,7 +709,7 @@
                                 android:layout_marginTop="1dp"
                                 android:text="@string/move_extensions_desc"
                                 android:textColor="@color/md_on_surface_variant"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <TextView
@@ -720,7 +720,7 @@
                             android:backgroundTint="@color/md_surface_container_high"
                             android:text="@string/optional"
                             android:textColor="@color/md_on_surface_variant"
-                            android:textSize="9sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
@@ -779,10 +779,9 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="1dp"
-                            android:maxLines="2"
                             android:text="@string/account_checking"
                             android:textColor="@color/md_on_surface_variant"
-                            android:textSize="11sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
 
                     <ImageView
@@ -816,7 +815,8 @@
             android:id="@+id/btnReview"
             style="@style/Widget.BrowserRelay.Button"
             android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_height="wrap_content"
+            android:minHeight="54dp"
             android:text="@string/review_transfer"
             app:icon="@drawable/ic_arrow_forward"
             app:iconGravity="textEnd" />
@@ -841,7 +841,7 @@
                 android:layout_marginStart="5dp"
                 android:text="@string/privacy_footer"
                 android:textColor="@color/md_on_surface_variant"
-                android:textSize="10sp" />
+                android:textSize="11sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

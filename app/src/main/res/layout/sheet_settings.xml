@@ -83,7 +83,7 @@
                     android:layout_marginTop="2dp"
                     android:text="@string/settings_language_system"
                     android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <ImageView
@@ -149,7 +149,7 @@
                     android:layout_marginTop="2dp"
                     android:text="@string/settings_theme_system"
                     android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <ImageView
@@ -216,14 +216,14 @@
                     android:layout_marginTop="2dp"
                     android:text="@string/settings_shizuku_desc"
                     android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSettingsRefresh"
                 style="@style/Widget.BrowserRelay.Button.Text"
                 android:layout_width="wrap_content"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:minWidth="0dp"
                 android:minHeight="48dp"
                 android:text="@string/settings_retry_access"
@@ -282,7 +282,7 @@
                     android:layout_marginTop="2dp"
                     android:text="@string/settings_delete_backups_desc"
                     android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -290,7 +290,7 @@
             android:id="@+id/btnPruneBackups"
             style="@style/Widget.BrowserRelay.Button.Outlined"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="@string/settings_prune_backups"
             app:icon="@drawable/ic_restore"
@@ -300,7 +300,7 @@
             android:id="@+id/btnDeleteBackups"
             style="@style/Widget.BrowserRelay.Button.Outlined"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/settings_delete_backups"
             app:icon="@drawable/ic_delete"
@@ -323,13 +323,13 @@
             android:fontFamily="monospace"
             android:text="@string/settings_version"
             android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCloseSettings"
             style="@style/Widget.BrowserRelay.Button.Text"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:text="@string/close" />
 

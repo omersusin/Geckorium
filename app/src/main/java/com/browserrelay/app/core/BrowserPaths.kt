@@ -33,12 +33,62 @@ data class GeckoProfile(
 
 object BrowserPaths {
 
-    private val CHROMIUM_BASE_DIRS = listOf(
+    internal val CHROMIUM_BASE_DIRS = listOf(
         "app_chrome", "app_chromium", "app_brave", "app_vivaldi",
         "app_edge", "app_sbrowser", "app_kiwi", "app_opera",
         "app_ddg", "app_yandex", "app_mi", "app_uc", "app_quark",
-        "app_barebrowser", "app_chrome_beta", "app_helium"
+        "app_barebrowser", "app_chrome_beta", "app_helium", "app_cromite"
     )
+
+    /**
+     * Root-side profile evidence used only when catalog, label and APK marker
+     * detection cannot classify a browser. Checks real profile structure, not
+     * just package names, and excludes Android WebView's app_webview store.
+     */
+    suspend fun profileSignals(pkg: String): EngineDetector.ProfileSignals {
+        val dirs = CHROMIUM_BASE_DIRS.joinToString(" ")
+        return try {
+            val res = RootHelper.exec(
+                """dd=""
+                for p in ${q("/data/data/$pkg")} ${q("/data/user/0/$pkg")}; do
+                    [ -d "${'$'}p" ] && dd="${'$'}p" && break
+                done
+                [ -z "${'$'}dd" ] && exit 1
+                g=0; c=0
+                if [ -d "${'$'}dd/files/mozilla" ] || [ -f "${'$'}dd/files/places.sqlite" ]; then
+                    g=1
+                fi
+                for d in $dirs; do
+                    if [ -d "${'$'}dd/${'$'}d" ]; then c=1; break; fi
+                done
+                if [ "${'$'}g" -eq 0 ]; then
+                    f=${'$'}(find "${'$'}dd" -maxdepth 4 \( -name app_webview -prune \) -o \( -type f \( -name places.sqlite -o -name prefs.js \) -print \) 2>/dev/null | head -1)
+                    [ -n "${'$'}f" ] && g=1
+                fi
+                if [ "${'$'}c" -eq 0 ]; then
+                    f=${'$'}(find "${'$'}dd" -maxdepth 4 \( -name app_webview -prune \) -o \( -type f \( -name History -o -name Bookmarks \) -print \) 2>/dev/null | head -1)
+                    [ -n "${'$'}f" ] && c=1
+                fi
+                echo "GECKO=${'$'}g CHROMIUM=${'$'}c""""
+            )
+            EngineDetector.ProfileSignals(
+                gecko = res.stdout.contains("GECKO=1"),
+                chromium = res.stdout.contains("CHROMIUM=1")
+            )
+        } catch (_: Exception) {
+            EngineDetector.ProfileSignals()
+        }
+    }
+
+    /** Root-side engine probe for callers that only need a single verdict. */
+    suspend fun probeEngine(pkg: String): BrowserType {
+        val signals = profileSignals(pkg)
+        return when {
+            signals.gecko && !signals.chromium -> BrowserType.GECKO
+            signals.chromium && !signals.gecko -> BrowserType.CHROMIUM
+            else -> BrowserType.UNKNOWN
+        }
+    }
 
     /** Shell-quote a value so it is safe inside a single-quoted string. */
     fun q(value: String): String = "'" + value.replace("'", "'\\''") + "'"

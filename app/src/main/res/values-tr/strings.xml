@@ -24,6 +24,7 @@
     <string name="choose_source">Kaynak tarayıcıyı seç</string>
     <string name="choose_target">Hedef tarayıcıyı seç</string>
     <string name="change">Değiştir</string>
+    <string name="tap_to_change">Değiştirmek için dokun</string>
     <string name="swap">Kaynak ve hedefi değiştir</string>
     <string name="no_browser_selected">Seçilmedi</string>
     <string name="no_installed_browsers">Bu telefonda desteklenen tarayıcı bulunamadı.</string>
@@ -100,7 +101,7 @@
     <string name="result_failure">Taşıma başarısız</string>
     <string name="result_success_desc">Verileriniz hedef tarayıcıda. Profilini yeniden oluşturması için bir kez açın.</string>
     <string name="result_partial_desc">Ana veriler yazıldı ancak bazı öğeler ilgi bekliyor.</string>
-    <string name="result_failure_desc">Hiçbir şey kaybolmadı. Ayrıntıları inceleyip yeniden deneyin.</string>
+    <string name="result_failure_desc">Taşıma tamamlanmadan durdu. Günlüğü inceleyip yedeği geri yükleyin veya yeniden deneyin.</string>
     <string name="result_details">Ayrıntılar</string>
     <string name="result_warnings">Uyarılar</string>
     <string name="result_no_warnings">Uyarı yok.</string>
@@ -129,6 +130,9 @@
     <string name="extensions_search">Mağazada ara</string>
     <string name="extensions_data">Veri yolları</string>
     <string name="extensions_note">Chrome son bir “Chrome tarayıcısına ekle” dokunuşu isteyebilir. Firefox uzantıları sessizce kurulamaz.</string>
+    <string name="extensions_load_more">Daha fazla göster (%1$d kaldı)</string>
+    <string name="extensions_warning_unknown_engine">Tarayıcı motoru bilinmiyor. Motoru seçin veya başka bir tarayıcı seçin.</string>
+    <string name="extensions_warning_source_missing">Kaynak profil bulunamadı. Kaynak tarayıcıyı bir kez açın.</string>
 
     <!-- Common actions -->
     <string name="close">Kapat</string>
@@ -173,6 +177,7 @@
     <string name="restore">Geri yükle</string>
     <string name="restored">Yedek geri yüklendi</string>
     <string name="restore_failed">Geri yükleme başarısız</string>
+    <string name="restoring">Yedek geri yükleniyor…</string>
     <string name="no_backup">Yedek bulunamadı.</string>
     <string name="deleted_backups">%1$d yedek silindi.</string>
     <string name="report_not_found">Rapor bulunamadı.</string>
@@ -184,6 +189,8 @@
     <string name="error_not_installed">İki tarayıcı paketi de yüklü olmalı.</string>
     <string name="error_root">Root erişimi gerekli.</string>
     <string name="error_same">Kaynak ve hedef farklı olmalı.</string>
+    <string name="error_engine_unknown">Tarayıcı motoru belirlenemedi. İki tarayıcıyı da bir kez açıp yeniden deneyin.</string>
+    <string name="error_script_failed">Taşıma betiği bir hatayla durdu. Ayrıntılar için günlüğe bakın.</string>
     <string name="account_unknown">Hesap durumu taşımadan önce denetlenecek.</string>
     <string name="source_missing">Kaynak veriler bulunamadı. Kaynak tarayıcıyı bir kez açın.</string>
     <string name="target_missing">Hedef veriler bulunamadı. Otomatik oluşturulacak.</string>
@@ -224,7 +231,7 @@
     <string name="account_help_body">Nightly, oturum açılmış Firefox Account’u Android Keystore’da, Nightly’nin uygulama kimliğine bağlı bir anahtarla şifreli saklar. Trestle taşıma sırasında kısa süreliğine bu kimlikle küçük bir okuyucu çalıştırır, hesabın şifresini yerinde çözer ve hedef tarayıcıya yazar. Anahtar cihazdan çıkmaz ve hesap belirteci günlüğe yazılmaz.</string>
     <string name="account_help_ok">Anladım</string>
     <string name="help_title">Sessiz, yerel bir aktarım</string>
-    <string name="help_body">Trestle, tarayıcı verilerini doğrudan yüklü uygulamalar arasında kopyalar. Hiçbir şeyi yüklemez. Sekmeleri, uzantıları ve hesap durumunu inceleme ekranındaki seçeneklerle yönetebilirsin. Bir aktarım ters giderse hedef profil yedeği Download/BrowserRelay/backups altında saklanır.</string>
+    <string name="help_body">Trestle, tarayıcı verilerini doğrudan yüklü uygulamalar arasında kopyalar. Hiçbir şeyi yüklemez. Sekmeleri, uzantıları ve hesap durumunu inceleme ekranındaki seçeneklerle yönetebilirsin. Bir aktarım ters giderse hedef profil yedeği bu cihazda özel olarak saklanır; sonuç ekranından veya Ayarlar’dan geri yükleyebilirsin.</string>
     <string name="about_version">Trestle %1$s</string>
 
 
@@ -248,4 +255,11 @@
     <string name="copied_log">Günlük kopyalandı</string>
     <string name="result_retry">Aktarımı tekrar dene</string>
     <string name="restore_wrong_target">Bu yedek farklı bir tarayıcıya ait ve buraya geri yüklenemez.</string>
+    <string name="toggle_on">Açık</string>
+    <string name="toggle_off">Kapalı</string>
+    <string name="access_label_root">Root (su)</string>
+    <string name="access_label_shizuku_root">Shizuku root (UID 0)</string>
+    <string name="access_label_shizuku_permission">Shizuku bulundu; izin verilmedi</string>
+    <string name="access_label_shizuku_adb">Shizuku ADB (UID %1$d) — uygulamaya özel veriler okunamaz</string>
+    <string name="access_label_none">Root veya Shizuku root erişimi yok</string>
 </resources>

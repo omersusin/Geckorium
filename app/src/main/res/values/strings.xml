@@ -24,6 +24,7 @@
     <string name="choose_source">Choose source browser</string>
     <string name="choose_target">Choose target browser</string>
     <string name="change">Change</string>
+    <string name="tap_to_change">Tap to change</string>
     <string name="swap">Swap source and target</string>
     <string name="no_browser_selected">Not selected</string>
     <string name="no_installed_browsers">No supported browser was found on this phone.</string>
@@ -100,7 +101,7 @@
     <string name="result_failure">Migration failed</string>
     <string name="result_success_desc">Your data is in the target browser. Open it once so it can rebuild its profile.</string>
     <string name="result_partial_desc">The main data was written, but some items need attention.</string>
-    <string name="result_failure_desc">Nothing was lost. Review the details and try again.</string>
+    <string name="result_failure_desc">The transfer stopped before finishing. Check the log, then restore the backup or retry.</string>
     <string name="result_details">Details</string>
     <string name="result_warnings">Warnings</string>
     <string name="result_no_warnings">No warnings.</string>
@@ -129,6 +130,9 @@
     <string name="extensions_search">Search store</string>
     <string name="extensions_data">Data paths</string>
     <string name="extensions_note">Chrome may require one final “Add to Chrome” tap. Firefox extensions cannot be installed silently.</string>
+    <string name="extensions_load_more">Show more (%1$d left)</string>
+    <string name="extensions_warning_unknown_engine">Browser engine is unknown. Choose the engine or pick another browser.</string>
+    <string name="extensions_warning_source_missing">Source profile not found. Open the source browser once.</string>
 
     <!-- Common actions -->
     <string name="close">Close</string>
@@ -173,6 +177,7 @@
     <string name="restore">Restore</string>
     <string name="restored">Backup restored</string>
     <string name="restore_failed">Restore failed</string>
+    <string name="restoring">Restoring backup…</string>
     <string name="no_backup">No backup found.</string>
     <string name="deleted_backups">Deleted %1$d backup(s).</string>
     <string name="report_not_found">Report not found.</string>
@@ -184,6 +189,8 @@
     <string name="error_not_installed">Both browser packages must be installed.</string>
     <string name="error_root">Root access is required.</string>
     <string name="error_same">Source and target must be different.</string>
+    <string name="error_engine_unknown">Browser engine could not be determined. Open both browsers once and retry.</string>
+    <string name="error_script_failed">The migration script stopped with an error. See the log for details.</string>
     <string name="account_unknown">Account state will be checked before migration.</string>
     <string name="source_missing">Source data was not found. Open the source browser once.</string>
     <string name="target_missing">Target data was not found. It will be created automatically.</string>
@@ -224,7 +231,7 @@
     <string name="account_help_body">Nightly stores the signed-in Firefox Account in Android Keystore, encrypted with a key bound to Nightly’s app identity. During migration Trestle briefly runs a small reader under that identity, decrypts the account in place, and writes it to the target browser. The key never leaves the device, and Trestle never writes the account token to its log.</string>
     <string name="account_help_ok">Got it</string>
     <string name="help_title">A quiet, local transfer</string>
-    <string name="help_body">Trestle copies browser data directly between installed apps. It never uploads anything. Use the options on the review screen to choose tabs, extensions and account state. If a transfer goes wrong, the target profile backup is kept under Download/BrowserRelay/backups.</string>
+    <string name="help_body">Trestle copies browser data directly between installed apps. It never uploads anything. Use the options on the review screen to choose tabs, extensions and account state. If a transfer goes wrong, the target profile backup stays private on this device and can be restored from the result screen or Settings.</string>
     <string name="about_version">Trestle %1$s</string>
 
 
@@ -248,4 +255,11 @@
     <string name="copied_log">Log copied</string>
     <string name="result_retry">Retry transfer</string>
     <string name="restore_wrong_target">This backup belongs to a different browser and cannot be restored here.</string>
+    <string name="toggle_on">On</string>
+    <string name="toggle_off">Off</string>
+    <string name="access_label_root">Root (su)</string>
+    <string name="access_label_shizuku_root">Shizuku root (UID 0)</string>
+    <string name="access_label_shizuku_permission">Shizuku found; permission not granted</string>
+    <string name="access_label_shizuku_adb">Shizuku ADB (UID %1$d) — app-private data is not readable</string>
+    <string name="access_label_none">No root or Shizuku root access</string>
 </resources>

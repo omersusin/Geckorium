@@ -34,10 +34,12 @@ object BrowserCatalog {
         Known("org.mozilla.focus", "Firefox Focus", BrowserType.GECKO),
         Known("org.mozilla.klar", "Klar", BrowserType.GECKO),
         Known("org.mozilla.fennec_fdroid", "Fennec F-Droid", BrowserType.GECKO),
+        Known("eu.weblibre.gecko", "WebLibre", BrowserType.GECKO),
         Known("org.torproject.torbrowser", "Tor Browser", BrowserType.GECKO),
         Known("org.torproject.torbrowser_alpha", "Tor Browser Alpha", BrowserType.GECKO),
         Known("us.spotco.fennec_dos", "Mull", BrowserType.GECKO),
         Known("io.github.forkmaintainers.iceraven", "Iceraven", BrowserType.GECKO),
+        Known("net.waterfox.android.release", "Waterfox", BrowserType.GECKO),
         Known("org.gnu.icecat", "IceCat", BrowserType.GECKO),
         Known("com.jhaiian.clint.gecko", "Clint Gecko", BrowserType.GECKO),
         Known("io.github.nicothin.nicofox", "NicoFox", BrowserType.GECKO),
@@ -49,8 +51,10 @@ object BrowserCatalog {
         Known("org.barebrowser", "Bare Browser", BrowserType.CHROMIUM),
         Known("com.brave.browser", "Brave", BrowserType.CHROMIUM),
         Known("com.brave.browser_beta", "Brave Beta", BrowserType.CHROMIUM),
+        Known("com.brave.browser_nightly", "Brave Nightly", BrowserType.CHROMIUM),
         Known("com.kiwibrowser.browser", "Kiwi Browser", BrowserType.CHROMIUM),
         Known("com.vivaldi.browser", "Vivaldi", BrowserType.CHROMIUM),
+        Known("com.vivaldi.browser.snapshot", "Vivaldi Snapshot", BrowserType.CHROMIUM),
         Known("com.microsoft.emmx", "Microsoft Edge", BrowserType.CHROMIUM),
         Known("com.opera.browser", "Opera", BrowserType.CHROMIUM),
         Known("com.sec.android.app.sbrowser", "Samsung Internet", BrowserType.CHROMIUM),
@@ -59,7 +63,9 @@ object BrowserCatalog {
         Known("com.mi.globalbrowser", "Mi Browser", BrowserType.CHROMIUM),
         Known("com.uc.browser.en", "UC Browser", BrowserType.CHROMIUM),
         Known("com.quark.browser", "Quark", BrowserType.CHROMIUM),
-        Known("io.github.jqssun.helium", "Helium", BrowserType.CHROMIUM)
+        Known("io.github.jqssun.helium", "Helium", BrowserType.CHROMIUM),
+        Known("org.cromite.cromite", "Cromite", BrowserType.CHROMIUM),
+        Known("org.bromite.bromite", "Bromite", BrowserType.CHROMIUM)
     )
 
     private val knownByPackage = KNOWN.associateBy { it.pkg }
@@ -90,7 +96,7 @@ object BrowserCatalog {
             result[pkg] = InstalledBrowser(
                 packageName = pkg,
                 label = label,
-                type = detectType(pkg, label),
+                type = EngineDetector.detect(context, pkg, label),
                 icon = runCatching { pm.getApplicationIcon(info) }.getOrNull(),
                 isKnown = false
             )
@@ -110,7 +116,7 @@ object BrowserCatalog {
         return InstalledBrowser(
             packageName = pkg,
             label = label,
-            type = known?.type ?: detectType(pkg, label),
+            type = known?.type ?: EngineDetector.detect(context, pkg, label),
             icon = runCatching { pm.getApplicationIcon(info) }.getOrNull(),
             isKnown = known != null
         )
@@ -118,8 +124,18 @@ object BrowserCatalog {
 
     fun labelFor(pkg: String): String = knownByPackage[pkg]?.label ?: pkg
 
-    fun typeFor(pkg: String): BrowserType =
-        knownByPackage[pkg]?.type ?: detectType(pkg, labelFor(pkg))
+    /** Read-only catalog snapshot for consistency tests. */
+    internal fun knownTypes(): Map<String, BrowserType> =
+        knownByPackage.mapValues { it.value.type }
+
+    /**
+     * Resolve an engine from the catalog first, then from the package name and
+     * (when available) the app's own display label. Passing the real label is
+     * important for forks such as Waterfox whose package name is not always
+     * enough on its own.
+     */
+    fun typeFor(pkg: String, label: String? = null): BrowserType =
+        knownByPackage[pkg]?.type ?: detectType(pkg, label ?: labelFor(pkg))
 
     fun isInstalled(context: Context, pkg: String): Boolean =
         applicationInfo(context.packageManager, pkg) != null
@@ -163,22 +179,42 @@ object BrowserCatalog {
         return packages
     }
 
-    private fun detectType(pkg: String, label: String): BrowserType {
+    // Gecko/Fenix forks use many package prefixes and display names. Match
+    // whole words when a token is short so a label such as "Knowledge" is
+    // never mistaken for Edge or Mull.
+    private val GECKO_TOKENS = listOf(
+        "mozilla", "firefox", "fenix", "fennec", "gecko", "waterfox",
+        "iceraven", "icecat", "torbrowser", "tor browser", "torproject",
+        "nicofox", "mull", "klar", "iceweasel", "librewolf"
+    )
+
+    private val CHROMIUM_TOKENS = listOf(
+        "chrome", "chromium", "cromite", "bromite", "brave", "vivaldi",
+        "edge", "emmx", "opera", "samsung", "sbrowser", "duckduckgo",
+        "yandex", "quark", "uc browser", "uc.browser", "helium",
+        "barebrowser", "kiwi", "ecosia", "ghostery", "aloha", "mises",
+        "startpage"
+    )
+
+    internal fun detectType(pkg: String, label: String): BrowserType {
         val value = "$pkg $label".lowercase(Locale.ROOT)
-        val gecko = listOf(
-            "firefox", "mozilla", "gecko", "fennec", "mull", "iceraven",
-            "tor browser", "icecat", "klar", "focus", "nicofox"
-        )
-        val chromium = listOf(
-            "chrom", "helium", "titanium", "brave", "chrome", "edge",
-            "opera", "vivaldi", "samsung", "duckduckgo", "yandex", "quark",
-            "uc browser"
-        )
         return when {
-            gecko.any { value.contains(it) } -> BrowserType.GECKO
-            chromium.any { value.contains(it) } -> BrowserType.CHROMIUM
+            GECKO_TOKENS.any { containsToken(value, it) } -> BrowserType.GECKO
+            CHROMIUM_TOKENS.any { containsToken(value, it) } -> BrowserType.CHROMIUM
             else -> BrowserType.UNKNOWN
         }
+    }
+
+    private fun containsToken(value: String, token: String): Boolean {
+        var index = value.indexOf(token)
+        while (index >= 0) {
+            val end = index + token.length
+            val beforeOk = index == 0 || !value[index - 1].isLetterOrDigit()
+            val afterOk = end == value.length || !value[end].isLetterOrDigit()
+            if (beforeOk && afterOk) return true
+            index = value.indexOf(token, index + 1)
+        }
+        return false
     }
 
     private fun applicationInfo(pm: PackageManager, pkg: String): android.content.pm.ApplicationInfo? =

@@ -129,7 +129,7 @@
                             android:fontFamily="monospace"
                             android:text="@string/result_duration"
                             android:textColor="@color/md_on_surface_variant"
-                            android:textSize="10sp" />
+                            android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -197,7 +197,7 @@
             android:id="@+id/btnOpenTarget"
             style="@style/Widget.BrowserRelay.Button"
             android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/result_open_target"
             app:icon="@drawable/ic_open_in_new"
@@ -207,7 +207,7 @@
             android:id="@+id/btnViewExtensions"
             style="@style/Widget.BrowserRelay.Button.Tonal"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="@string/result_extensions"
             app:icon="@drawable/ic_extension"
@@ -217,7 +217,7 @@
             android:id="@+id/btnResultLog"
             style="@style/Widget.BrowserRelay.Button.Outlined"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="@string/result_log"
             app:icon="@drawable/ic_description"
@@ -227,7 +227,7 @@
             android:id="@+id/btnCopyLog"
             style="@style/Widget.BrowserRelay.Button.Text"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="@string/copy_log"
             app:icon="@drawable/ic_description"
@@ -237,7 +237,7 @@
             android:id="@+id/btnRestore"
             style="@style/Widget.BrowserRelay.Button.Outlined"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="@string/result_restore"
             app:icon="@drawable/ic_restore"
@@ -247,7 +247,7 @@
             android:id="@+id/btnShareReport"
             style="@style/Widget.BrowserRelay.Button.Text"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:text="@string/result_share"
             android:visibility="gone"
@@ -258,7 +258,7 @@
             android:id="@+id/btnRetry"
             style="@style/Widget.BrowserRelay.Button.Outlined"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="@string/result_retry"
             android:visibility="gone"
@@ -269,7 +269,7 @@
             android:id="@+id/btnNewMigration"
             style="@style/Widget.BrowserRelay.Button.Text"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:text="@string/result_new" />
 

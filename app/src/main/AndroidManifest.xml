@@ -14,10 +14,12 @@
         <package android:name="org.mozilla.focus" />
         <package android:name="org.mozilla.klar" />
         <package android:name="org.mozilla.fennec_fdroid" />
+        <package android:name="eu.weblibre.gecko" />
         <package android:name="org.torproject.torbrowser" />
         <package android:name="org.torproject.torbrowser_alpha" />
         <package android:name="us.spotco.fennec_dos" />
         <package android:name="io.github.forkmaintainers.iceraven" />
+        <package android:name="net.waterfox.android.release" />
         <package android:name="org.gnu.icecat" />
         <package android:name="com.jhaiian.clint.gecko" />
         <package android:name="io.github.nicothin.nicofox" />
@@ -29,8 +31,10 @@
         <package android:name="org.barebrowser" />
         <package android:name="com.brave.browser" />
         <package android:name="com.brave.browser_beta" />
+        <package android:name="com.brave.browser_nightly" />
         <package android:name="com.kiwibrowser.browser" />
         <package android:name="com.vivaldi.browser" />
+        <package android:name="com.vivaldi.browser.snapshot" />
         <package android:name="com.microsoft.emmx" />
         <package android:name="com.opera.browser" />
         <package android:name="com.sec.android.app.sbrowser" />
@@ -40,6 +44,8 @@
         <package android:name="com.uc.browser.en" />
         <package android:name="com.quark.browser" />
         <package android:name="io.github.jqssun.helium" />
+        <package android:name="org.cromite.cromite" />
+        <package android:name="org.bromite.bromite" />
 
         <!-- Let the picker find browser forks that were not in the catalog.
              A package that handles web links is visible without the broad
@@ -75,6 +81,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Persist the per-app language choice on Android 8-12. -->
+        <service
+            android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+            android:enabled="false"
+            android:exported="false">
+            <meta-data
+                android:name="autoStoreLocales"
+                android:value="true" />
+        </service>
 
         <!-- Required by Shizuku. The provider is protected by a signature
              permission and only exposes the Shizuku binder to this app. -->

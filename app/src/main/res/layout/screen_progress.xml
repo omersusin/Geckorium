@@ -101,11 +101,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:gravity="center"
-            android:maxLines="2"
-            android:ellipsize="end"
             android:text="@string/do_not_close"
             android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
@@ -149,7 +147,7 @@
                         android:id="@+id/btnToggleLog"
                         style="@style/Widget.BrowserRelay.Button.Text"
                         android:layout_width="wrap_content"
-                        android:layout_height="48dp"
+                        android:layout_height="wrap_content"
                         android:minHeight="48dp"
                         android:text="@string/log_show" />
                 </LinearLayout>

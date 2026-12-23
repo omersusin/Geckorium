@@ -47,8 +47,8 @@
             app:boxCornerRadiusBottomStart="14dp"
             app:boxCornerRadiusTopEnd="14dp"
             app:boxCornerRadiusTopStart="14dp"
-            app:endIconMode="custom"
-            app:endIconDrawable="@drawable/ic_search">
+            app:startIconDrawable="@drawable/ic_search"
+            app:startIconTint="@color/md_on_surface_variant">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etBrowserSearch"
@@ -59,12 +59,27 @@
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <LinearLayout
+        <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/layoutBrowserList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:orientation="vertical" />
+            android:nestedScrollingEnabled="false"
+            android:overScrollMode="never" />
+
+        <TextView
+            android:id="@+id/txtBrowserListEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
+            android:text="@string/no_browsers_match"
+            android:textColor="@color/md_on_surface_variant"
+            android:textSize="13sp"
+            android:visibility="gone" />
 
         <View
             android:layout_width="match_parent"
@@ -103,8 +118,9 @@
             android:id="@+id/btnAddCustom"
             style="@style/Widget.BrowserRelay.Button.Outlined"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
+            android:minHeight="52dp"
             android:text="@string/add_package"
             app:icon="@drawable/ic_add"
             app:iconGravity="textStart" />
@@ -113,8 +129,9 @@
             android:id="@+id/btnCancelPicker"
             style="@style/Widget.BrowserRelay.Button.Text"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:minHeight="48dp"
             android:text="@string/cancel" />
 
     </LinearLayout>

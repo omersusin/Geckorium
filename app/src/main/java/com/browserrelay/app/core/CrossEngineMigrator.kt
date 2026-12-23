@@ -4,6 +4,7 @@ import android.content.Context
 import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.model.MigrationResult
 import com.browserrelay.app.root.RootHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -238,6 +239,8 @@ class CrossEngineMigrator(private val context: Context) {
                         onProgress = onProgress,
                         warnings = warnings
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     warnings.add("Open tabs could not be transferred: ${e.message}")
                     null
@@ -285,6 +288,8 @@ class CrossEngineMigrator(private val context: Context) {
                 warnings.distinct(),
                 LOG_FILE
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             appendLog("ERROR: ${e.message}")
             android.util.Log.e("BrowserRelay", "Cross-engine error: ${e.message}", e)
@@ -339,6 +344,8 @@ class CrossEngineMigrator(private val context: Context) {
                     emptyList(), "Unsupported source engine for open tabs."
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             TabMigrator.ReadResult(emptyList(), "Could not read open tabs: ${e.message}")
         }
@@ -477,6 +484,8 @@ class CrossEngineMigrator(private val context: Context) {
                     CrossEngineConverter.repairGeckoTabVisits(local, visits, since)
                 else -> 0
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             warnings.add("Open-tab dates: repair failed (${e.message}).")
             0
@@ -604,6 +613,8 @@ class CrossEngineMigrator(private val context: Context) {
                 warnings.add("Could not write the extension report to $WORK_DIR.")
                 null
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             warnings.add("Extension inventory failed: ${e.message}")
             null
@@ -683,6 +694,8 @@ class CrossEngineMigrator(private val context: Context) {
                         sourceGecko, targetChromium, targetPkg, ext, target, publicDir, warnings
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 BridgeOutcome(
                     ext.name, "", ext.name, "", 0, null,
@@ -768,6 +781,8 @@ class CrossEngineMigrator(private val context: Context) {
         // store install succeeds, Chrome ignores the extra file.
         val crx = try {
             ExtensionBridge.downloadCrx(store.id, store.name, cacheRoot, publicDir)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
@@ -805,6 +820,8 @@ class CrossEngineMigrator(private val context: Context) {
     ): Pair<Int, String?> {
         val storage = try {
             FirefoxStorageReader.read(sourceGecko, ext.id, cacheRoot)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             warnings.add("${ext.name}: Firefox storage read failed: ${e.message}")
             null
@@ -876,15 +893,20 @@ class CrossEngineMigrator(private val context: Context) {
             )
             else -> return null
         }
+        // The archive contains raw extension storage (cookies, tokens and
+        // per-extension settings). Keep it only in the app-private work dir;
+        // never copy it to shared storage where other apps could read it.
         val command = "cd ${BrowserPaths.q(base)} 2>/dev/null && " +
             "command -v tar >/dev/null 2>&1 && " +
             "tar -czf ${BrowserPaths.q(archive)} ${items.joinToString(" ")} " +
             "2>/dev/null; " +
             "if [ -s ${BrowserPaths.q(archive)} ]; then " +
-            "cp -f ${BrowserPaths.q(archive)} ${BrowserPaths.q(PUBLIC_REPORT_DIR)}/ " +
-            "2>/dev/null || true; fi"
-        RootHelper.exec(command)
-        return if (BrowserPaths.exists(archive)) archive else null
+            "chmod 600 ${BrowserPaths.q(archive)} 2>/dev/null || true; " +
+            "echo __ARCHIVE_OK__; fi"
+        val result = RootHelper.exec(command)
+        return if (result.stdout.contains("__ARCHIVE_OK__") &&
+            BrowserPaths.exists(archive)
+        ) archive else null
     }
 
     private suspend fun writeWorkText(content: String, target: String): String? {
@@ -914,6 +936,8 @@ class CrossEngineMigrator(private val context: Context) {
                 "test -f ${BrowserPaths.q(target)} && echo TRESTLE_REPORT_OK"
             )
             if (verify.success && verify.stdout.contains("TRESTLE_REPORT_OK")) target else null
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         } finally {
@@ -949,6 +973,8 @@ class CrossEngineMigrator(private val context: Context) {
 
         val data = try {
             CrossEngineConverter.readChromium(history, bookmarksRaw)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             return ConversionResult(false, "Could not read Chrome data: ${e.message}")
         }
@@ -995,6 +1021,8 @@ class CrossEngineMigrator(private val context: Context) {
 
         val data = try {
             CrossEngineConverter.readGecko(sourcePlaces)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             return ConversionResult(false, "Could not read Firefox data: ${e.message}")
         }
@@ -1077,6 +1105,8 @@ class CrossEngineMigrator(private val context: Context) {
             }
             val read = try {
                 CrossEngineConverter.readChromiumCookies(sourceCopy)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 warnings.add("Chrome cookie read failed: ${e.message}")
                 return
@@ -1114,6 +1144,8 @@ class CrossEngineMigrator(private val context: Context) {
                         "; those sites may ask you to sign in again."
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             warnings.add("Cookie transfer failed: ${e.message}")
         }
@@ -1149,6 +1181,8 @@ class CrossEngineMigrator(private val context: Context) {
             }
             val read = try {
                 CrossEngineConverter.readGeckoCookies(sourceCopy)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 warnings.add("Firefox cookie read failed: ${e.message}")
                 return
@@ -1176,6 +1210,8 @@ class CrossEngineMigrator(private val context: Context) {
                         "account is not copied; Chrome can use the device account separately."
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             warnings.add("Cookie transfer failed: ${e.message}")
         }
@@ -1233,7 +1269,7 @@ class CrossEngineMigrator(private val context: Context) {
                     "cp -a ${BrowserPaths.q(sharedSrc)}/. " +
                         "${BrowserPaths.q("$backup/target_shared_prefs")}/ 2>/dev/null || " +
                         "cp -rf ${BrowserPaths.q(sharedSrc)}/. " +
-                        "${BrowserPaths.q("$backup/target_shared_prefs")}/ 2>/dev/null || true\n"
+                        "${BrowserPaths.q("$backup/target_shared_prefs")}/\n"
                 )
             }
             append("cat > ${BrowserPaths.q("$backup/manifest.txt")} <<'EOF'\n")
@@ -1291,84 +1327,127 @@ class CrossEngineMigrator(private val context: Context) {
     private suspend fun writeToTarget(local: String, target: String, pkg: String): Boolean {
         val uid = BrowserPaths.uid(pkg)
         val staged = "$target.trestle-new"
+        val old = "$target.trestle-old"
         val sidecars = listOf("-wal", "-shm", "-journal")
+        val suffixes = listOf("") + sidecars
+        val q: (String) -> String = { BrowserPaths.q(it) }
 
-        val prep = StringBuilder(
-            "rm -f ${BrowserPaths.q(staged)} " +
-                sidecars.joinToString(" ") { BrowserPaths.q("$staged$it") } + "; " +
-                "if cp -f ${BrowserPaths.q(local)} ${BrowserPaths.q(staged)} 2>/dev/null; then " +
-                "chmod 600 ${BrowserPaths.q(staged)} 2>/dev/null || true; "
-        )
-        if (!uid.isNullOrBlank()) {
-            prep.append(
-                "chown $uid:$uid ${BrowserPaths.q(staged)} 2>/dev/null || true; "
+        // The target file and its old sidecars are moved aside first. The
+        // new database and its matching sidecars are installed as one unit;
+        // any failure restores every original file before returning false.
+        // Old sidecars are only discarded after the swap fully succeeded.
+        val restoreOld = buildString {
+            for (s in suffixes) {
+                append("rm -f ${q(target + s)} 2>/dev/null; ")
+            }
+            for (s in suffixes) {
+                append(
+                    "if [ -e ${q(old + s)} ]; then mv -f ${q(old + s)} " +
+                        "${q(target + s)} 2>/dev/null || true; fi; "
+                )
+            }
+        }
+
+        val prep = buildString {
+            append("rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} 2>/dev/null; ")
+            append("if cp -f ${q(local)} ${q(staged)} 2>/dev/null; then ")
+            append("chmod 600 ${q(staged)} 2>/dev/null || true; ")
+            if (!uid.isNullOrBlank()) {
+                append("chown $uid:$uid ${q(staged)} 2>/dev/null || true; ")
+            }
+            for (s in sidecars) {
+                append("if [ -f ${q(local + s)} ]; then ")
+                append("if cp -f ${q(local + s)} ${q(staged + s)} 2>/dev/null; then ")
+                append("chmod 600 ${q(staged + s)} 2>/dev/null || true; ")
+                if (!uid.isNullOrBlank()) {
+                    append("chown $uid:$uid ${q(staged + s)} 2>/dev/null || true; ")
+                }
+                append("else rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} ")
+                append("${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; ")
+                append("echo __STAGE_FAILED__; exit 0; fi; fi; ")
+            }
+            append(
+                "command -v restorecon >/dev/null 2>&1 && " +
+                    "restorecon -F ${q(staged)} 2>/dev/null || true; " +
+                    "echo __STAGED__; else echo __STAGE_FAILED__; fi"
             )
         }
-        prep.append(
-            "command -v restorecon >/dev/null 2>&1 && " +
-                "restorecon -F ${BrowserPaths.q(staged)} 2>/dev/null || true; " +
-                "echo __STAGED__; else echo __STAGE_FAILED__; fi"
-        )
-        if (!RootHelper.exec(prep.toString()).stdout.contains("__STAGED__")) return false
-
-        // Gecko writes cookies in WAL mode. SQLite may not have checkpointed
-        // the cache copy when we close it, so carry the sidecars along.
-        for (suffix in sidecars) {
+        if (!RootHelper.exec(prep).stdout.contains("__STAGED__")) {
             RootHelper.exec(
-                "if [ -f ${BrowserPaths.q(local + suffix)} ]; then " +
-                    "cp -f ${BrowserPaths.q(local + suffix)} ${BrowserPaths.q(staged + suffix)} && " +
-                    "chmod 600 ${BrowserPaths.q(staged + suffix)} 2>/dev/null || true; fi"
+                "rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} " +
+                    "${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null || true"
             )
+            return false
         }
 
-        // Swap the main file first, then discard the old sidecars and move the
-        // matching new ones. A failed copy never reaches this point.
-        val swap = RootHelper.exec(
-            "if mv -f ${BrowserPaths.q(staged)} ${BrowserPaths.q(target)} 2>/dev/null; then " +
-                "rm -f " + sidecars.joinToString(" ") { BrowserPaths.q("$target$it") } + " && " +
-                "ok=1; " +
-                sidecars.joinToString("; ") { suffix ->
-                    "if [ -f ${BrowserPaths.q(staged + suffix)} ]; then " +
-                        "mv -f ${BrowserPaths.q(staged + suffix)} " +
-                        "${BrowserPaths.q(target + suffix)} || ok=0; fi"
-                } + "; " +
-                "if [ \"\$ok\" = 1 ]; then echo __SWAPPED__; else echo __SIDECAR_FAILED__; fi; " +
-                "else echo __SWAP_FAILED__; fi"
-        )
-        if (!swap.stdout.contains("__SWAPPED__")) {
-            RootHelper.exec("rm -f ${BrowserPaths.q(staged)} 2>/dev/null || true")
+        val swap = buildString {
+            append("rm -f ${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; ")
+            append("failed=0; ")
+            for (s in suffixes) {
+                append(
+                    "if [ -e ${q(target + s)} ]; then mv -f ${q(target + s)} " +
+                        "${q(old + s)} 2>/dev/null || failed=1; fi; "
+                )
+            }
+            append("if [ \"\$failed\" = 1 ]; then ")
+            for (s in suffixes) {
+                append(
+                    "if [ -e ${q(old + s)} ]; then mv -f ${q(old + s)} " +
+                        "${q(target + s)} 2>/dev/null || true; fi; "
+                )
+            }
+            append("echo __BACKUP_FAILED__; exit 0; fi; ")
+            append("if ! mv -f ${q(staged)} ${q(target)} 2>/dev/null; then ")
+            append(restoreOld)
+            append("echo __SWAP_FAILED__; exit 0; fi; ")
+            for (s in sidecars) {
+                append("if [ -e ${q(staged + s)} ]; then ")
+                append("if ! mv -f ${q(staged + s)} ${q(target + s)} 2>/dev/null; then ")
+                append(restoreOld)
+                append("echo __SWAP_FAILED__; exit 0; fi; fi; ")
+            }
+            append(
+                "rm -f ${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; " +
+                    "echo __SWAPPED__"
+            )
+        }
+        if (!RootHelper.exec(swap).stdout.contains("__SWAPPED__")) {
+            RootHelper.exec(
+                "rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} " +
+                    "${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null || true"
+            )
             return false
         }
 
         val post = mutableListOf<String>()
         if (!uid.isNullOrBlank()) {
-            post.add(
-                "chown $uid:$uid ${BrowserPaths.q(target)} 2>/dev/null || true"
-            )
+            post.add("chown $uid:$uid ${q(target)} 2>/dev/null || true")
         }
-        post.add("chmod 600 ${BrowserPaths.q(target)} 2>/dev/null || true")
+        post.add("chmod 600 ${q(target)} 2>/dev/null || true")
         post.add(
             "command -v restorecon >/dev/null 2>&1 && " +
-                "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
+                "restorecon -F ${q(target)} 2>/dev/null || true"
         )
         for (suffix in sidecars) {
             if (!uid.isNullOrBlank()) {
                 post.add(
-                    "if [ -f ${BrowserPaths.q(target + suffix)} ]; then " +
-                        "chown $uid:$uid ${BrowserPaths.q(target + suffix)} 2>/dev/null || true; fi"
+                    "if [ -f ${q(target + suffix)} ]; then " +
+                        "chown $uid:$uid ${q(target + suffix)} 2>/dev/null || true; fi"
                 )
             }
             post.add(
-                "if [ -f ${BrowserPaths.q(target + suffix)} ]; then " +
+                "if [ -f ${q(target + suffix)} ]; then " +
                     "command -v restorecon >/dev/null 2>&1 && " +
-                    "restorecon -F ${BrowserPaths.q(target + suffix)} 2>/dev/null || true; fi"
+                    "restorecon -F ${q(target + suffix)} 2>/dev/null || true; fi"
             )
         }
         RootHelper.execMultiple(post)
 
         val size = try {
-            RootHelper.exec("stat -c %s ${BrowserPaths.q(target)} 2>/dev/null")
+            RootHelper.exec("stat -c %s ${q(target)} 2>/dev/null")
                 .stdout.trim().toLongOrNull()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }
@@ -1381,6 +1460,8 @@ class CrossEngineMigrator(private val context: Context) {
         return try {
             tmp.writeText(content, Charsets.UTF_8)
             writeToTarget(tmp.absolutePath, target, pkg)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             false
         } finally {
@@ -1443,6 +1524,8 @@ class CrossEngineMigrator(private val context: Context) {
                     "2>/dev/null || true"
             )
             tmp.delete()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
         }
     }
@@ -1451,6 +1534,8 @@ class CrossEngineMigrator(private val context: Context) {
         try {
             cacheRoot.listFiles()?.forEach { it.delete() }
             cacheRoot.delete()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
         }
     }

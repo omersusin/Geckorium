@@ -35,7 +35,7 @@ find_chromium_base() {
     for d in \
         app_chrome app_chromium app_brave app_vivaldi app_edge \
         app_sbrowser app_kiwi app_opera app_ddg app_yandex app_mi app_quark \
-        app_barebrowser app_chrome_beta \
+        app_barebrowser app_chrome_beta app_helium app_cromite \
     ; do
         if [ -d "${dd}/${d}" ]; then
             G_BASE="${dd}/${d}"
@@ -134,6 +134,8 @@ guess_chromium_base() {
         *opera*) echo "app_opera" ;;
         *duckduckgo*) echo "app_ddg" ;;
         *barebrowser*) echo "app_barebrowser" ;;
+        *helium*) echo "app_helium" ;;
+        *cromite*) echo "app_cromite" ;;
         *) echo "app_chrome" ;;
     esac
 }
@@ -239,14 +241,21 @@ main() {
     log_ok "Target profile: $dst_profile"
 
     # Backup
-    mkdir -p "${BACKUP_DIR}/target_original_profile" 2>/dev/null
+    mkdir -p "${BACKUP_DIR}/target_original_profile" "${BACKUP_DIR}/target_local_state" 2>/dev/null
     if ! cp -rf "$dst_profile/." "${BACKUP_DIR}/target_original_profile/" 2>/dev/null; then
         log_error "Target backup failed; migration aborted before changing the target"
         exit 1
     fi
-    mkdir -p "${BACKUP_DIR}/target_local_state" 2>/dev/null
-    cp -f "${dst_base}/Local State" "${BACKUP_DIR}/target_local_state/Local State" 2>/dev/null || true
-    save_manifest "$DST" "CHROMIUM" "$dst_profile" "$dst_dd" "$dst_base" "profile"
+    if [ -f "${dst_base}/Local State" ]; then
+        if ! cp -f "${dst_base}/Local State" "${BACKUP_DIR}/target_local_state/Local State" 2>/dev/null; then
+            log_error "Target Local State backup failed; migration aborted before changing the target"
+            exit 1
+        fi
+    fi
+    if ! save_manifest "$DST" "CHROMIUM" "$dst_profile" "$dst_dd" "$dst_base" "profile"; then
+        log_error "Target manifest could not be written; migration aborted before changing the target"
+        exit 1
+    fi
 
     stop_pkg "$DST"
     sleep 1
@@ -259,11 +268,17 @@ main() {
     # the whole JSON document). Secure Preferences is never copied from the
     # source: its HMACs are bound to the source package/OS crypt key and a
     # transplanted file makes Chromium drop protected settings.
+    local pref_backup_ok=1
     if [ -f "${dst_profile}/Preferences" ]; then
-        cp -f "${dst_profile}/Preferences" "${dst_profile}/Preferences.trestle-target" 2>/dev/null || true
+        if ! cp -f "${dst_profile}/Preferences" "${dst_profile}/Preferences.trestle-target" 2>/dev/null; then
+            pref_backup_ok=0
+        fi
     fi
-
-    safe_cp "${src_profile}/Preferences" "${dst_profile}/Preferences" "Preferences"
+    if [ "$pref_backup_ok" = "1" ]; then
+        safe_cp "${src_profile}/Preferences" "${dst_profile}/Preferences" "Preferences"
+    else
+        log_error "Could not preserve target Preferences before replacement; target Preferences kept unchanged"
+    fi
 
     if [ -f "${src_profile}/Secure Preferences" ]; then
         log_warn "Secure Preferences not copied: its HMACs are bound to the source package. Target settings stay valid."
@@ -329,15 +344,19 @@ main() {
     # delete the target's open tabs.
     if [ -d "${src_profile}/Sessions" ] && \
        [ -n "$(find "${src_profile}/Sessions" -type f 2>/dev/null | head -1)" ]; then
-        replace_path_transactionally "${src_profile}/Sessions" \
-            "${dst_profile}/Sessions" "Sessions/" || true
+        if ! replace_path_transactionally "${src_profile}/Sessions" \
+            "${dst_profile}/Sessions" "Sessions/"; then
+            log_error "Sessions/ was not replaced; target sessions preserved"
+        fi
     else
         log_info "Source Sessions/ is empty or missing; target sessions preserved"
     fi
     for sf in "Current Session" "Current Tabs" "Last Session" "Last Tabs"; do
         if [ -f "${src_profile}/${sf}" ] && [ -s "${src_profile}/${sf}" ]; then
-            replace_path_transactionally "${src_profile}/${sf}" \
-                "${dst_profile}/${sf}" "$sf" || true
+            if ! replace_path_transactionally "${src_profile}/${sf}" \
+                "${dst_profile}/${sf}" "$sf"; then
+                log_error "$sf was not replaced; target session file preserved"
+            fi
         fi
     done
     else
@@ -383,18 +402,34 @@ main() {
     # Secure Preferences is deliberately not rewritten here. Its extension
     # entries are covered by HMACs; changing the JSON invalidates them and
     # Chromium then removes the very extensions we are migrating.
+    local json_patch_failed=0
     for jf in "${dst_base}/Local State" "${dst_profile}/Preferences"; do
-        if [ -f "$jf" ] && grep -q "$SRC" "$jf" 2>/dev/null; then
-            cp -f "$jf" "${jf}.bak" 2>/dev/null
-            sed -i "s|/data/data/${SRC}/|/data/data/${DST}/|g" "$jf" 2>/dev/null
-            sed -i "s|/data/user/0/${SRC}/|/data/user/0/${DST}/|g" "$jf" 2>/dev/null
-            sed -i "s|${SRC}|${DST}|g" "$jf" 2>/dev/null
-            if [ "$src_bn" != "$dst_bn" ]; then
-                sed -i "s|${src_bn}|${dst_bn}|g" "$jf" 2>/dev/null
+        if [ -f "$jf" ] && grep -Fq "$SRC" "$jf" 2>/dev/null; then
+            cp -f "$jf" "${jf}.bak" 2>/dev/null || true
+            local staged_jf="${jf}.trestle-new"
+            rm -f "$staged_jf" 2>/dev/null
+            if ! cp -f "$jf" "$staged_jf" 2>/dev/null; then
+                json_patch_failed=1
+                log_error "Could not stage $(basename "$jf") for path patching"
+                continue
             fi
-            log_ok "Patched: $(basename "$jf")"
+            local jf_ok=1
+            sed_replace_literal "$staged_jf" "/data/data/${SRC}/" "/data/data/${DST}/" || jf_ok=0
+            sed_replace_literal "$staged_jf" "/data/user/0/${SRC}/" "/data/user/0/${DST}/" || jf_ok=0
+            sed_replace_literal "$staged_jf" "${SRC}" "${DST}" || jf_ok=0
+            if [ "$src_bn" != "$dst_bn" ]; then
+                sed_replace_literal "$staged_jf" "${src_bn}" "${dst_bn}" || jf_ok=0
+            fi
+            if [ "$jf_ok" = "1" ] && mv -f "$staged_jf" "$jf" 2>/dev/null; then
+                log_ok "Patched: $(basename "$jf")"
+            else
+                rm -f "$staged_jf" 2>/dev/null
+                json_patch_failed=1
+                log_error "Could not patch paths in $(basename "$jf"); original preserved"
+            fi
         fi
     done
+    [ "$json_patch_failed" -eq 0 ] || log_error "One or more Chromium JSON files kept their original paths"
 
     if [ -f "${dst_profile}/Secure Preferences" ]; then
         # Validate only. Blanking the HMACs or deleting "protection" makes

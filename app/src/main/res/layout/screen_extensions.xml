@@ -18,8 +18,9 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="58dp"
+            android:layout_height="wrap_content"
             android:gravity="center_vertical"
+            android:minHeight="58dp"
             android:orientation="horizontal"
             android:paddingStart="0dp"
             android:paddingEnd="0dp">
@@ -55,10 +56,16 @@
             android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
             android:textSize="13sp" />
 
-        <LinearLayout
+        <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:clipToPadding="false"
+            android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:orientation="horizontal">
 
             <TextView
@@ -73,7 +80,7 @@
                 android:paddingBottom="5dp"
                 android:text="@string/extensions_source_count"
                 android:textColor="@color/md_on_primary_container"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -89,9 +96,10 @@
                 android:paddingBottom="5dp"
                 android:text="@string/extensions_matched"
                 android:textColor="@color/md_on_secondary_container"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
+        </HorizontalScrollView>
 
         <TextView
             android:id="@+id/txtExtensionsEmpty"
@@ -114,6 +122,16 @@
             android:layout_marginTop="14dp"
             android:orientation="vertical" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnExtMore"
+            style="@style/Widget.BrowserRelay.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="48dp"
+            android:text="@string/extensions_load_more"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -121,7 +139,7 @@
             android:lineSpacingMultiplier="1.2"
             android:text="@string/extensions_note"
             android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

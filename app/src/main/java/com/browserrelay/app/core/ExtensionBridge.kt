@@ -1,6 +1,7 @@
 package com.browserrelay.app.core
 
 import com.browserrelay.app.root.RootHelper
+import kotlinx.coroutines.CancellationException
 import org.iq80.leveldb.CompressionType
 import org.iq80.leveldb.impl.Iq80DBFactory
 import org.iq80.leveldb.Options
@@ -237,21 +238,30 @@ internal object ExtensionBridge {
         val localDir = File(cacheDir, "ext_${targetId}_${System.currentTimeMillis()}")
         try {
             localDir.deleteRecursively()
-            localDir.mkdirs()
+            if (!localDir.mkdirs()) {
+                return ImportResult(
+                    targetId, targetName, 0, source,
+                    warning = "Could not prepare the extension cache; target preserved."
+                )
+            }
 
             val uid = android.os.Process.myUid()
             val hasExisting = BrowserPaths.exists(targetDir)
             if (hasExisting) {
-                RootHelper.execMultiple(listOf(
-                    "cp -a ${BrowserPaths.q(targetDir)}/. " +
-                        "${BrowserPaths.q(localDir.absolutePath)}/ 2>/dev/null || " +
-                        "cp -rf ${BrowserPaths.q(targetDir)}/. " +
-                        "${BrowserPaths.q(localDir.absolutePath)}/ 2>/dev/null",
-                    "chown -R $uid:$uid ${BrowserPaths.q(localDir.absolutePath)} " +
-                        "2>/dev/null || true",
-                    "chmod -R u+rwX ${BrowserPaths.q(localDir.absolutePath)} " +
-                        "2>/dev/null || true"
-                ))
+                val copied = RootHelper.exec(
+                    "if [ -d ${BrowserPaths.q(targetDir)} ] && { " +
+                        "cp -a ${BrowserPaths.q(targetDir)}/. ${BrowserPaths.q(localDir.absolutePath)}/ 2>/dev/null || " +
+                        "cp -rf ${BrowserPaths.q(targetDir)}/. ${BrowserPaths.q(localDir.absolutePath)}/ 2>/dev/null; }; then " +
+                        "chown -R $uid:$uid ${BrowserPaths.q(localDir.absolutePath)} 2>/dev/null || true; " +
+                        "chmod -R u+rwX ${BrowserPaths.q(localDir.absolutePath)} 2>/dev/null || true; " +
+                        "echo __COPIED__; else echo __COPY_FAILED__; fi"
+                )
+                if (!copied.stdout.contains("__COPIED__")) {
+                    return ImportResult(
+                        targetId, targetName, 0, source,
+                        warning = "Could not read the existing extension database; target preserved."
+                    )
+                }
             }
 
             val options = Options()
@@ -261,69 +271,112 @@ internal object ExtensionBridge {
 
             var db = try {
                 Iq80DBFactory.factory.open(localDir, options)
-            } catch (_: Exception) {
-                // A profile written by a different LevelDB build may not open.
-                // Recreate a clean database rather than corrupting the target.
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (hasExisting) {
+                    // Never replace an existing extension database with a new
+                    // empty one when the existing LevelDB cannot be opened.
+                    return ImportResult(
+                        targetId, targetName, 0, source,
+                        warning = "Existing extension database could not be opened; target preserved (${e.message})."
+                    )
+                }
+                // A fresh target database that cannot be opened is recreated
+                // cleanly; there is no existing user data to lose.
                 localDir.deleteRecursively()
-                localDir.mkdirs()
-                Iq80DBFactory.factory.open(
-                    localDir,
-                    Options().createIfMissing(true).compressionType(CompressionType.SNAPPY)
-                )
+                if (!localDir.mkdirs()) {
+                    return ImportResult(
+                        targetId, targetName, 0, source,
+                        warning = "Could not prepare a new extension database; target preserved."
+                    )
+                }
+                try {
+                    Iq80DBFactory.factory.open(
+                        localDir,
+                        Options().createIfMissing(true).compressionType(CompressionType.SNAPPY)
+                    )
+                } catch (e2: Exception) {
+                    return ImportResult(
+                        targetId, targetName, 0, source,
+                        warning = "Could not create an extension database; target preserved (${e2.message})."
+                    )
+                }
             }
 
             var imported = 0
             var warning: String? = null
             try {
                 val batch = db.createWriteBatch()
-                for ((key, value) in values) {
-                    if (key.isBlank()) continue
-                    batch.put(
-                        key.toByteArray(StandardCharsets.UTF_8),
-                        jsonString(value).toByteArray(StandardCharsets.UTF_8)
-                    )
-                    imported++
+                try {
+                    for ((key, value) in values) {
+                        if (key.isBlank()) continue
+                        batch.put(
+                            key.toByteArray(StandardCharsets.UTF_8),
+                            jsonString(value).toByteArray(StandardCharsets.UTF_8)
+                        )
+                        imported++
+                    }
+                    db.write(batch)
+                } finally {
+                    try { batch.close() } catch (_: Exception) {}
                 }
-                db.write(batch)
-                batch.close()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                imported = 0
                 warning = "Could not merge the existing extension database: ${e.message}"
             } finally {
                 try { db.close() } catch (_: Exception) {}
             }
 
             if (imported == 0) {
-                localDir.deleteRecursively()
-                return null
+                return ImportResult(
+                    targetId, targetName, 0, source,
+                    warning = warning ?: "Extension data conversion produced no values."
+                )
             }
 
             val targetUid = BrowserPaths.uid(targetPkg)
-            val commands = mutableListOf(
-                "mkdir -p ${BrowserPaths.q("$targetProfileDir/Local Extension Settings")}",
-                "rm -rf ${BrowserPaths.q(targetDir)}",
-                "mkdir -p ${BrowserPaths.q(targetDir)}",
-                "cp -a ${BrowserPaths.q(localDir.absolutePath)}/. " +
-                    "${BrowserPaths.q(targetDir)}/ 2>/dev/null || " +
-                    "cp -rf ${BrowserPaths.q(localDir.absolutePath)}/. " +
-                    "${BrowserPaths.q(targetDir)}/ 2>/dev/null"
-            )
-            if (!targetUid.isNullOrBlank()) {
-                commands.add(
-                    "chown -R $targetUid:$targetUid ${BrowserPaths.q(targetDir)} " +
-                        "2>/dev/null || true"
-                )
+            val stage = "$targetDir.trestle-new"
+            val old = "$targetDir.trestle-old"
+            val script = buildString {
+                append("rm -rf ${BrowserPaths.q(stage)} ${BrowserPaths.q(old)} 2>/dev/null; ")
+                append("mkdir -p ${BrowserPaths.q("$targetProfileDir/Local Extension Settings")} || { echo __STAGE_FAILED__; exit 0; }; ")
+                append("mkdir -p ${BrowserPaths.q(stage)} || { echo __STAGE_FAILED__; exit 0; }; ")
+                append("if ! { cp -a ${BrowserPaths.q(localDir.absolutePath)}/. ${BrowserPaths.q(stage)}/ 2>/dev/null || " +
+                    "cp -rf ${BrowserPaths.q(localDir.absolutePath)}/. ${BrowserPaths.q(stage)}/ 2>/dev/null; }; then " +
+                    "rm -rf ${BrowserPaths.q(stage)}; echo __STAGE_FAILED__; exit 0; fi; ")
+                append("if [ ! -f ${BrowserPaths.q("$stage/CURRENT")} ]; then " +
+                    "rm -rf ${BrowserPaths.q(stage)}; echo __STAGE_INVALID__; exit 0; fi; ")
+                append("if [ -e ${BrowserPaths.q(targetDir)} ]; then " +
+                    "mv ${BrowserPaths.q(targetDir)} ${BrowserPaths.q(old)} 2>/dev/null || { " +
+                    "rm -rf ${BrowserPaths.q(stage)}; echo __TARGET_BUSY__; exit 0; }; fi; ")
+                append("if ! mv ${BrowserPaths.q(stage)} ${BrowserPaths.q(targetDir)} 2>/dev/null; then " +
+                    "rm -rf ${BrowserPaths.q(targetDir)}; " +
+                    "if [ -e ${BrowserPaths.q(old)} ]; then " +
+                    "mv ${BrowserPaths.q(old)} ${BrowserPaths.q(targetDir)} 2>/dev/null; fi; " +
+                    "rm -rf ${BrowserPaths.q(stage)}; echo __SWAP_FAILED__; exit 0; fi; ")
+                append("rm -rf ${BrowserPaths.q(old)} 2>/dev/null; ")
+                if (!targetUid.isNullOrBlank()) {
+                    append("chown -R $targetUid:$targetUid ${BrowserPaths.q(targetDir)} 2>/dev/null || true; ")
+                }
+                append("chmod -R u+rwX ${BrowserPaths.q(targetDir)} 2>/dev/null || true; ")
+                append("command -v restorecon >/dev/null 2>&1 && " +
+                    "restorecon -RF ${BrowserPaths.q(targetDir)} 2>/dev/null || true; ")
+                append("echo __INSTALLED__")
             }
-            commands.add("chmod -R u+rwX ${BrowserPaths.q(targetDir)} 2>/dev/null || true")
-            commands.add(
-                "command -v restorecon >/dev/null 2>&1 && " +
-                    "restorecon -RF ${BrowserPaths.q(targetDir)} 2>/dev/null || true"
-            )
-            RootHelper.execMultiple(commands)
-
-            if (!BrowserPaths.exists("$targetDir/CURRENT")) {
+            val install = RootHelper.exec(script)
+            if (!install.stdout.contains("__INSTALLED__")) {
+                val reason = when {
+                    install.stdout.contains("__STAGE_INVALID__") ->
+                        "Chromium did not create a readable LevelDB; target preserved."
+                    else ->
+                        "Could not install the extension database; target preserved."
+                }
                 return ImportResult(
                     targetId, targetName, 0, source,
-                    warning = "Chromium did not create a readable LevelDB; values were not saved."
+                    warning = reason
                 )
             }
             return ImportResult(
@@ -333,6 +386,8 @@ internal object ExtensionBridge {
                 source = source,
                 warning = warning
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             return ImportResult(
                 targetId, targetName, 0, source,

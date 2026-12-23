@@ -3,7 +3,6 @@ package com.browserrelay.app
 import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.os.PowerManager
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -13,15 +12,14 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
-import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
+import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.PopupMenu
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -32,7 +30,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.browserrelay.app.core.BrowserCatalog
 import com.browserrelay.app.core.BrowserPaths
 import com.browserrelay.app.core.BrowserInspector
@@ -62,6 +65,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -83,10 +87,24 @@ class MainActivity : AppCompatActivity() {
         const val KEY_HISTORY = "recent_history"
         const val KEY_THEME = "theme_mode"
         const val BACKUP_KEEP = 5
+        const val EXTENSION_PAGE_SIZE = 30
+        const val EXTENSIONS_MAX = 200
+
+        const val STATE_SCREEN = "state_screen"
+        const val STATE_EXT_FROM_RESULT = "state_ext_from_result"
+        const val STATE_SWITCH_TABS = "state_switch_tabs"
+        const val STATE_SWITCH_EXTENSIONS = "state_switch_extensions"
+        const val STATE_SWITCH_ACCOUNT = "state_switch_account"
+        const val STATE_ACCOUNT_CHOICE_SET = "state_account_choice_set"
+        const val STATE_HAPTIC_FINISHED = "state_haptic_finished"
     }
 
     private lateinit var b: ActivityMainBinding
     private lateinit var mover: DataMover
+    private lateinit var migrationViewModel: MigrationViewModel
+    private var pendingSavedState: Bundle? = null
+    private var observersStarted = false
+    private var selectionRestored = false
 
     private var installedBrowsers: List<InstalledBrowser> = emptyList()
     private var sourceBrowser: InstalledBrowser? = null
@@ -98,22 +116,31 @@ class MainActivity : AppCompatActivity() {
 
     private var preflightJob: Job? = null
     private var extensionJob: Job? = null
-    private var migrationJob: Job? = null
     private var accessJob: Job? = null
+    private var restorePrepJob: Job? = null
     private var tickerJob: Job? = null
     private var lastStepText: String = ""
-    private var migrationWakeLock: PowerManager.WakeLock? = null
 
     private var currentScreen = SCREEN_HOME
     private var extensionsFromResult = false
     private var isMigrating = false
+    private var isRestoring = false
     private var hasPrivilegedAccess = false
     private var accessLabelText = ""
 
     private var migratedSource: InstalledBrowser? = null
     private var migratedTarget: InstalledBrowser? = null
     private var migrationStartedAt = 0L
-    private var lastResult: MigrationResult? = null
+    private var lastFinishedShownAt = 0L
+    private var lastVmLogCount = 0
+    private var lastRestoreLogCount = 0
+    private var renderedPercent = -1
+    private var renderedPhase = ""
+    private var renderedDetail = ""
+    private var swapTurns = 0
+    private var extensionVisibleCount = EXTENSION_PAGE_SIZE
+    private var userAccountChoice: Boolean? = null
+    private var lastResultHapticAt = 0L
 
     private val logBuilder = SpannableStringBuilder()
     private var logFlushScheduled = false
@@ -164,24 +191,82 @@ class MainActivity : AppCompatActivity() {
 
         mover = DataMover(this)
         ShizukuShell.initialize(this)
+        migrationViewModel = ViewModelProvider(this)[MigrationViewModel::class.java]
+        pendingSavedState = savedInstanceState
+        isMigrating = migrationViewModel.isMigrating
+        isRestoring =
+            migrationViewModel.restore.value is MigrationViewModel.RestoreState.Running
 
         setupListeners()
         setupBackNavigation()
-        restoreSelection()
         updateUi()
         refreshAccessState()
+        setupObservers()
+        restoreSelection()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_SCREEN, currentScreen)
+        outState.putBoolean(STATE_EXT_FROM_RESULT, extensionsFromResult)
+        outState.putBoolean(STATE_SWITCH_TABS, b.screenReview.switchTabs.isChecked)
+        outState.putBoolean(STATE_SWITCH_EXTENSIONS, b.screenReview.switchExtensions.isChecked)
+        outState.putBoolean(STATE_SWITCH_ACCOUNT, b.screenReview.switchAccount.isChecked)
+        outState.putBoolean(STATE_ACCOUNT_CHOICE_SET, userAccountChoice != null)
+        outState.putLong(STATE_HAPTIC_FINISHED, lastResultHapticAt)
     }
 
     override fun onDestroy() {
         preflightJob?.cancel()
         extensionJob?.cancel()
-        migrationJob?.cancel()
         accessJob?.cancel()
+        restorePrepJob?.cancel()
         tickerJob?.cancel()
         if (::b.isInitialized) b.screenProgress.txtLog.removeCallbacks(logFlushRunnable)
-        releaseMigrationWakeLock()
         ShizukuShell.release()
         super.onDestroy()
+    }
+
+    private fun setupObservers() {
+        if (observersStarted) return
+        observersStarted = true
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    migrationViewModel.migration.collect { state ->
+                        if (!selectionRestored) return@collect
+                        when (state) {
+                            is MigrationViewModel.MigrationState.Running -> renderRunning(state)
+                            is MigrationViewModel.MigrationState.Finished -> renderFinished(state)
+                            MigrationViewModel.MigrationState.Idle -> Unit
+                        }
+                    }
+                }
+                launch {
+                    migrationViewModel.restore.collect { state ->
+                        if (!selectionRestored) return@collect
+                        when (state) {
+                            is MigrationViewModel.RestoreState.Running -> renderRestoreRunning(state)
+                            is MigrationViewModel.RestoreState.Finished -> renderRestoreFinished(state)
+                            MigrationViewModel.RestoreState.Idle -> renderRestoreIdle()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun syncFromViewModel() {
+        when (val state = migrationViewModel.migration.value) {
+            is MigrationViewModel.MigrationState.Running -> renderRunning(state)
+            is MigrationViewModel.MigrationState.Finished -> renderFinished(state)
+            MigrationViewModel.MigrationState.Idle -> Unit
+        }
+        when (val state = migrationViewModel.restore.value) {
+            is MigrationViewModel.RestoreState.Running -> renderRestoreRunning(state)
+            is MigrationViewModel.RestoreState.Finished -> renderRestoreFinished(state)
+            MigrationViewModel.RestoreState.Idle -> renderRestoreIdle()
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -192,10 +277,10 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
-                    isMigrating -> toast(getString(R.string.do_not_close))
+                    isMigrating || isRestoring -> toast(getString(R.string.do_not_close))
                     currentScreen == SCREEN_EXTENSIONS -> showExtensionsBack()
                     currentScreen == SCREEN_REVIEW -> showScreen(SCREEN_HOME, forward = false)
-                    currentScreen == SCREEN_RESULT -> showScreen(SCREEN_HOME, forward = false)
+                    currentScreen == SCREEN_RESULT -> showHome()
                     currentScreen == SCREEN_PROGRESS -> toast(getString(R.string.do_not_close))
                     else -> {
                         isEnabled = false
@@ -279,7 +364,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHome() {
-        lastResult = null
+        if (isMigrating || isRestoring) {
+            toast(getString(R.string.do_not_close))
+            return
+        }
+        extensionPreview = null
+        migratedSource = null
+        migratedTarget = null
+        migrationViewModel.clearFinished()
+        lastFinishedShownAt = 0L
+        b.screenResult.txtResultDesc.text = ""
+        renderWarnings(emptyList())
         showScreen(SCREEN_HOME, forward = false)
         refreshAccessState()
     }
@@ -405,58 +500,140 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------------
 
     private fun setupListeners() {
-        b.screenHome.btnHomeSettings.setOnClickListener { showHomeMenu() }
-        b.screenHome.cardAccount.setOnClickListener { showAccountHelp() }
-        b.screenHome.btnReview.setOnLongClickListener {
-            showHistory()
-            true
+        b.screenHome.btnHomeSettings.setOnClickListener {
+            haptic(it)
+            showHomeMenu()
         }
-        b.screenHome.cardSource.setOnClickListener { showBrowserPicker(isSource = true) }
-        b.screenHome.cardTarget.setOnClickListener { showBrowserPicker(isSource = false) }
-        b.screenHome.btnSwap.setOnClickListener { swapBrowsers() }
-        b.screenHome.btnReview.setOnClickListener { openReview() }
-        b.screenHome.btnAccess.setOnClickListener { requestAccess() }
+        b.screenHome.cardAccount.setOnClickListener {
+            haptic(it)
+            showAccountHelp()
+        }
+        b.screenHome.cardSource.setOnClickListener {
+            haptic(it)
+            showBrowserPicker(isSource = true)
+        }
+        b.screenHome.cardTarget.setOnClickListener {
+            haptic(it)
+            showBrowserPicker(isSource = false)
+        }
+        b.screenHome.btnSwap.setOnClickListener {
+            haptic(it, HapticFeedbackConstants.CLOCK_TICK)
+            swapBrowsers()
+        }
+        b.screenHome.btnReview.setOnClickListener {
+            if (it.isEnabled) confirmHaptic(it)
+            openReview()
+        }
+        b.screenHome.btnAccess.setOnClickListener {
+            haptic(it)
+            requestAccess()
+        }
+        b.screenHome.btnHistory.setOnClickListener {
+            haptic(it)
+            showHistory()
+        }
 
-        b.screenReview.btnReviewBack.setOnClickListener { showScreen(SCREEN_HOME, forward = false) }
-        b.screenReview.btnReviewCancel.setOnClickListener { showScreen(SCREEN_HOME, forward = false) }
-        b.screenReview.btnStart.setOnClickListener { startMigration() }
-        b.screenReview.btnAccountHelp.setOnClickListener { showAccountHelp() }
+        b.screenReview.btnReviewBack.setOnClickListener {
+            haptic(it)
+            showScreen(SCREEN_HOME, forward = false)
+        }
+        b.screenReview.btnReviewCancel.setOnClickListener {
+            haptic(it)
+            showScreen(SCREEN_HOME, forward = false)
+        }
+        b.screenReview.btnStart.setOnClickListener {
+            if (it.isEnabled) confirmHaptic(it)
+            startMigration()
+        }
+        b.screenReview.btnAccountHelp.setOnClickListener {
+            haptic(it)
+            showAccountHelp()
+        }
         b.screenReview.rowOpenTabs.setOnClickListener {
             b.screenReview.switchTabs.isChecked = !b.screenReview.switchTabs.isChecked
+            haptic(it, HapticFeedbackConstants.CLOCK_TICK)
+        }
+        b.screenReview.switchTabs.setOnClickListener {
+            haptic(it, HapticFeedbackConstants.CLOCK_TICK)
         }
         b.screenReview.rowExtensions.setOnClickListener {
             if (b.screenReview.switchExtensions.isEnabled) {
                 b.screenReview.switchExtensions.isChecked =
                     !b.screenReview.switchExtensions.isChecked
+                haptic(it, HapticFeedbackConstants.CLOCK_TICK)
             }
+        }
+        b.screenReview.switchExtensions.setOnClickListener {
+            haptic(it, HapticFeedbackConstants.CLOCK_TICK)
         }
         b.screenReview.rowReviewAccount.setOnClickListener {
             if (b.screenReview.switchAccount.isEnabled) {
                 b.screenReview.switchAccount.isChecked =
                     !b.screenReview.switchAccount.isChecked
+                userAccountChoice = b.screenReview.switchAccount.isChecked
+                haptic(it, HapticFeedbackConstants.CLOCK_TICK)
             }
         }
+        b.screenReview.switchAccount.setOnClickListener {
+            userAccountChoice = b.screenReview.switchAccount.isChecked
+            haptic(it, HapticFeedbackConstants.CLOCK_TICK)
+        }
 
-        b.screenProgress.btnToggleLog.setOnClickListener { toggleLog() }
+        b.screenProgress.btnToggleLog.setOnClickListener {
+            haptic(it)
+            toggleLog()
+        }
 
-        b.screenResult.btnViewExtensions.setOnClickListener { openExtensions() }
-        b.screenResult.btnOpenTarget.setOnClickListener { openTargetBrowser() }
-        b.screenResult.btnResultLog.setOnClickListener { showLogDialog() }
-        b.screenResult.btnCopyLog.setOnClickListener { copyLogToClipboard() }
-        b.screenHome.btnHistory.setOnClickListener { showHistory() }
-        b.screenResult.btnRestore.setOnClickListener { showRestoreDialog() }
-        b.screenResult.btnNewMigration.setOnClickListener { showHome() }
+        b.screenResult.btnViewExtensions.setOnClickListener {
+            if (it.isEnabled) haptic(it)
+            openExtensions()
+        }
+        b.screenResult.btnOpenTarget.setOnClickListener {
+            if (it.isEnabled) haptic(it)
+            openTargetBrowser()
+        }
+        b.screenResult.btnResultLog.setOnClickListener {
+            haptic(it)
+            showLogDialog()
+        }
+        b.screenResult.btnCopyLog.setOnClickListener {
+            haptic(it)
+            copyLogToClipboard()
+        }
+        b.screenResult.btnRestore.setOnClickListener {
+            if (it.isEnabled) haptic(it)
+            showRestoreDialog()
+        }
+        b.screenResult.btnNewMigration.setOnClickListener {
+            if (it.isEnabled) haptic(it)
+            showHome()
+        }
         b.screenResult.btnRetry.setOnClickListener {
+            if (it.isEnabled) haptic(it)
             migratedSource?.let { sourceBrowser = it }
             migratedTarget?.let { targetBrowser = it }
             saveSelection()
             clearPreflight()
+            userAccountChoice = null
+            migrationViewModel.clearFinished()
+            lastFinishedShownAt = 0L
             updateUi()
             openReview()
         }
-        b.screenResult.btnShareReport.setOnClickListener { shareReport() }
-
-        b.screenExtensions.btnExtensionsBack.setOnClickListener { showExtensionsBack() }
+        b.screenResult.btnShareReport.setOnClickListener {
+            haptic(it)
+            shareReport()
+        }
+        b.screenExtensions.btnExtensionsBack.setOnClickListener {
+            haptic(it)
+            showExtensionsBack()
+        }
+        b.screenExtensions.btnExtMore.setOnClickListener {
+            haptic(it)
+            extensionVisibleCount =
+                minOf(extensionVisibleCount + EXTENSION_PAGE_SIZE, EXTENSIONS_MAX)
+            renderExtensions()
+        }
     }
 
     private fun restoreSelection() {
@@ -464,9 +641,46 @@ class MainActivity : AppCompatActivity() {
             val browsers = withContext(Dispatchers.IO) {
                 BrowserCatalog.installed(this@MainActivity)
             }
+            if (isFinishing || isDestroyed) return@launch
             installedBrowsers = browsers
             applyRestoredSelection()
+            val saved = pendingSavedState
+            pendingSavedState = null
+            if (saved != null) {
+                extensionsFromResult = saved.getBoolean(STATE_EXT_FROM_RESULT, false)
+                b.screenReview.switchTabs.isChecked = saved.getBoolean(STATE_SWITCH_TABS, true)
+                b.screenReview.switchExtensions.isChecked =
+                    saved.getBoolean(STATE_SWITCH_EXTENSIONS, true)
+                if (saved.getBoolean(STATE_ACCOUNT_CHOICE_SET, false)) {
+                    userAccountChoice = saved.getBoolean(STATE_SWITCH_ACCOUNT, true)
+                }
+                lastResultHapticAt = saved.getLong(STATE_HAPTIC_FINISHED, 0L)
+            }
+            selectionRestored = true
             updateUi()
+            syncFromViewModel()
+            restoreSavedScreen(saved)
+        }
+    }
+
+    private fun restoreSavedScreen(saved: Bundle?) {
+        val savedScreen = saved?.getInt(STATE_SCREEN, SCREEN_HOME) ?: SCREEN_HOME
+        val migration = migrationViewModel.migration.value
+        when {
+            migration is MigrationViewModel.MigrationState.Running -> Unit
+            migration is MigrationViewModel.MigrationState.Finished -> {
+                if (savedScreen == SCREEN_EXTENSIONS && extensionsFromResult) {
+                    openExtensions()
+                }
+            }
+            savedScreen == SCREEN_REVIEW && sourceBrowser != null && targetBrowser != null -> {
+                showScreen(SCREEN_REVIEW, forward = false)
+                loadPreflight()
+            }
+            savedScreen == SCREEN_EXTENSIONS -> {
+                showScreen(SCREEN_EXTENSIONS, forward = false)
+                loadExtensionsOnly()
+            }
         }
     }
 
@@ -494,36 +708,41 @@ class MainActivity : AppCompatActivity() {
             .apply()
     }
 
-    private fun selectBrowser(isSource: Boolean, browser: InstalledBrowser) {
+    private fun selectBrowser(isSource: Boolean, browser: InstalledBrowser): Boolean {
         val other = if (isSource) targetBrowser else sourceBrowser
         if (other?.packageName == browser.packageName) {
             toast(getString(R.string.same_browser))
-            return
+            return false
         }
         if (isSource) sourceBrowser = browser else targetBrowser = browser
+        userAccountChoice = null
         saveSelection()
         clearPreflight()
         updateUi()
+        return true
     }
 
     private fun swapBrowsers() {
+        if (isMigrating || isRestoring) return
         val source = sourceBrowser
         sourceBrowser = targetBrowser
         targetBrowser = source
+        userAccountChoice = null
         saveSelection()
         clearPreflight()
         updateUi()
+        val swap = b.screenHome.btnSwap
+        swap.animate().cancel()
         if (animationsEnabled()) {
-            val swap = b.screenHome.btnSwap
-            swap.animate().cancel()
+            swapTurns = (swapTurns + 1) % 2
             swap.animate()
-                .rotationBy(180f)
+                .rotation(swapTurns * 180f)
                 .setDuration(280L)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
         } else {
-            b.screenHome.btnSwap.animate().cancel()
-            b.screenHome.btnSwap.rotation = 0f
+            swapTurns = 0
+            swap.rotation = 0f
         }
     }
 
@@ -582,7 +801,7 @@ class MainActivity : AppCompatActivity() {
         val geckoPair = sourceBrowser?.type == BrowserType.GECKO &&
             targetBrowser?.type == BrowserType.GECKO
         val preflightReady = !geckoPair || sourceAccount != null
-        val enabled = validPair && preflightReady && !isMigrating
+        val enabled = validPair && preflightReady && !isMigrating && !isRestoring
         b.screenReview.btnStart.isEnabled = enabled
         b.screenReview.btnStart.alpha = if (enabled) 1f else 0.55f
     }
@@ -642,7 +861,7 @@ class MainActivity : AppCompatActivity() {
             image.setImageResource(R.drawable.ic_browser)
             image.imageTintList = ColorStateList.valueOf(cPrimary)
             frame.backgroundTintList = null
-            card.contentDescription = label.text.toString() + ". " + meta.text.toString()
+            card.contentDescription = cardDescription(isSource, label.text, meta.text)
         } else {
             val icon = browser.icon
             if (icon != null) {
@@ -659,8 +878,13 @@ class MainActivity : AppCompatActivity() {
                 browser.packageName
             )
             frame.backgroundTintList = null
-            card.contentDescription = label.text.toString() + ". " + meta.text.toString()
+            card.contentDescription = cardDescription(isSource, label.text, meta.text)
         }
+    }
+
+    private fun cardDescription(isSource: Boolean, label: CharSequence, meta: CharSequence): String {
+        val role = getString(if (isSource) R.string.source else R.string.target)
+        return "$role: $label. $meta. ${getString(R.string.tap_to_change)}"
     }
 
     private fun updateRoute() {
@@ -736,103 +960,144 @@ class MainActivity : AppCompatActivity() {
         )
 
         val selected = if (isSource) sourceBrowser else targetBrowser
+        val adapter = BrowserPickerAdapter(isSource, selected?.packageName) { browser ->
+            if (selectBrowser(isSource, browser)) dialog.dismiss()
+        }
+        binding.layoutBrowserList.layoutManager = LinearLayoutManager(this)
+        binding.layoutBrowserList.adapter = adapter
+        binding.layoutBrowserList.itemAnimator = null
 
-        fun renderBrowsers(query: String) {
-            binding.layoutBrowserList.removeAllViews()
+        fun applyFilter(query: String) {
             val q = query.trim().lowercase(Locale.ROOT)
-            val filtered = installedBrowsers.filter { browser ->
-                q.isEmpty() ||
+            val filtered = if (q.isEmpty()) {
+                installedBrowsers
+            } else {
+                installedBrowsers.filter { browser ->
                     browser.label.lowercase(Locale.ROOT).contains(q) ||
-                    browser.packageName.lowercase(Locale.ROOT).contains(q) ||
-                    engineLabel(browser.type).lowercase(Locale.ROOT).contains(q)
+                        browser.packageName.lowercase(Locale.ROOT).contains(q) ||
+                        engineLabel(browser.type).lowercase(Locale.ROOT).contains(q)
+                }
             }
-            if (filtered.isEmpty()) {
-                binding.layoutBrowserList.addView(TextView(this).apply {
-                    text = getString(
-                        if (installedBrowsers.isEmpty()) R.string.no_installed_browsers
-                        else R.string.no_browsers_match
-                    )
-                    setTextColor(cOnSurfaceVariant)
-                    textSize = 13f
-                    setPadding(8, 16, 8, 16)
-                })
-                return
-            }
-            filtered.forEach { browser ->
-                val item = ItemBrowserBinding.inflate(
-                    layoutInflater,
-                    binding.layoutBrowserList,
-                    false
+            adapter.submit(filtered)
+            val empty = filtered.isEmpty()
+            binding.txtBrowserListEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+            binding.layoutBrowserList.visibility = if (empty) View.GONE else View.VISIBLE
+            if (empty) {
+                binding.txtBrowserListEmpty.text = getString(
+                    if (installedBrowsers.isEmpty()) {
+                        R.string.no_installed_browsers
+                    } else {
+                        R.string.no_browsers_match
+                    }
                 )
-                item.txtBrowserName.text = browser.label
-                item.txtBrowserPackage.text = browser.packageName
-                item.txtBrowserEngine.text = engineLabel(browser.type)
-                val chipColor = when (browser.type) {
-                    BrowserType.GECKO -> cTertiaryContainer
-                    BrowserType.CHROMIUM -> cPrimaryContainer
-                    BrowserType.UNKNOWN -> cSurfaceHigh
-                }
-                val chipTextColor = when (browser.type) {
-                    BrowserType.GECKO -> cOnTertiaryContainer
-                    BrowserType.CHROMIUM -> cOnPrimaryContainer
-                    BrowserType.UNKNOWN -> cOnSurfaceVariant
-                }
-                item.txtBrowserEngine.backgroundTintList = ColorStateList.valueOf(chipColor)
-                item.txtBrowserEngine.setTextColor(chipTextColor)
-                val icon = browser.icon
-                if (icon != null) {
-                    item.imgBrowserIcon.setImageDrawable(icon)
-                    item.imgBrowserIcon.imageTintList = null
-                } else {
-                    item.imgBrowserIcon.setImageResource(R.drawable.ic_browser)
-                    item.imgBrowserIcon.imageTintList = ColorStateList.valueOf(cPrimary)
-                }
-                val isSelected = browser.packageName == selected?.packageName
-                item.imgBrowserCheck.visibility = if (isSelected) View.VISIBLE else View.GONE
-                item.root.isSelected = isSelected
-                item.root.contentDescription =
-                    browser.label + ", " + browser.packageName + ", " +
-                        engineLabel(browser.type) +
-                        (if (isSelected) ", " + getString(R.string.browser_selected) else "")
-                item.root.setOnClickListener {
-                    selectBrowser(isSource, browser)
-                    dialog.dismiss()
-                }
-                binding.layoutBrowserList.addView(item.root)
             }
         }
+        applyFilter("")
 
-        renderBrowsers("")
+        var searchJob: Job? = null
         binding.etBrowserSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
-                renderBrowsers(s?.toString().orEmpty())
+                searchJob?.cancel()
+                val query = s?.toString().orEmpty()
+                searchJob = lifecycleScope.launch {
+                    delay(160)
+                    if (dialog.isShowing) applyFilter(query)
+                }
             }
         })
+        dialog.setOnDismissListener { searchJob?.cancel() }
 
         binding.btnAddCustom.setOnClickListener {
+            haptic(it)
             val pkg = binding.etCustomPackage.text?.toString()?.trim().orEmpty()
             if (!PackageValidator.isValid(pkg)) {
                 binding.etCustomPackage.error = getString(R.string.package_not_installed)
                 return@setOnClickListener
             }
-            if (!BrowserCatalog.isInstalled(this, pkg)) {
-                binding.etCustomPackage.error = getString(R.string.package_not_installed)
-                return@setOnClickListener
+            lifecycleScope.launch {
+                val browser = withContext(Dispatchers.IO) {
+                    if (!BrowserCatalog.isInstalled(this@MainActivity, pkg)) {
+                        null
+                    } else {
+                        BrowserCatalog.findByPackage(this@MainActivity, pkg)
+                    }
+                }
+                if (!dialog.isShowing) return@launch
+                if (browser == null) {
+                    binding.etCustomPackage.error =
+                        getString(R.string.package_not_installed)
+                } else if (selectBrowser(isSource, browser)) {
+                    dialog.dismiss()
+                }
             }
-            val browser = BrowserCatalog.findByPackage(this, pkg)
-            if (browser == null) {
-                binding.etCustomPackage.error = getString(R.string.package_not_installed)
-                return@setOnClickListener
-            }
-            selectBrowser(isSource, browser)
+        }
+        binding.btnCancelPicker.setOnClickListener {
+            haptic(it)
             dialog.dismiss()
         }
-        binding.btnCancelPicker.setOnClickListener { dialog.dismiss() }
 
         dialog.show()
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+    }
+
+    private inner class BrowserPickerAdapter(
+        private val isSource: Boolean,
+        private val selectedPkg: String?,
+        private val onPick: (InstalledBrowser) -> Unit
+    ) : RecyclerView.Adapter<BrowserPickerAdapter.VH>() {
+        private var items: List<InstalledBrowser> = emptyList()
+
+        fun submit(list: List<InstalledBrowser>) {
+            items = list
+            notifyDataSetChanged()
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
+            VH(ItemBrowserBinding.inflate(layoutInflater, parent, false))
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val browser = items[position]
+            val item = holder.item
+            item.txtBrowserName.text = browser.label
+            item.txtBrowserPackage.text = browser.packageName
+            item.txtBrowserEngine.text = engineLabel(browser.type)
+            val chipColor = when (browser.type) {
+                BrowserType.GECKO -> cTertiaryContainer
+                BrowserType.CHROMIUM -> cPrimaryContainer
+                BrowserType.UNKNOWN -> cSurfaceHigh
+            }
+            val chipTextColor = when (browser.type) {
+                BrowserType.GECKO -> cOnTertiaryContainer
+                BrowserType.CHROMIUM -> cOnPrimaryContainer
+                BrowserType.UNKNOWN -> cOnSurfaceVariant
+            }
+            item.txtBrowserEngine.backgroundTintList = ColorStateList.valueOf(chipColor)
+            item.txtBrowserEngine.setTextColor(chipTextColor)
+            val icon = browser.icon
+            if (icon != null) {
+                item.imgBrowserIcon.setImageDrawable(icon)
+                item.imgBrowserIcon.imageTintList = null
+            } else {
+                item.imgBrowserIcon.setImageResource(R.drawable.ic_browser)
+                item.imgBrowserIcon.imageTintList = ColorStateList.valueOf(cPrimary)
+            }
+            val isSelected = browser.packageName == selectedPkg
+            item.imgBrowserCheck.visibility = if (isSelected) View.VISIBLE else View.GONE
+            item.root.isSelected = isSelected
+            item.root.contentDescription = browser.label + ", " + browser.packageName + ", " +
+                engineLabel(browser.type) + ", " +
+                getString(if (isSelected) R.string.browser_selected else R.string.tap_to_choose)
+            item.root.setOnClickListener {
+                haptic(it)
+                onPick(browser)
+            }
+        }
+
+        inner class VH(val item: ItemBrowserBinding) : RecyclerView.ViewHolder(item.root)
     }
 
     // ---------------------------------------------------------------------
@@ -842,23 +1107,33 @@ class MainActivity : AppCompatActivity() {
     private fun refreshAccessState(force: Boolean = false) {
         accessJob?.cancel()
         accessJob = lifecycleScope.launch {
-            if (force) RootHelper.invalidateRootCache()
-            val root = RootHelper.checkRoot()
-            val label = RootHelper.accessLabel()
-            hasPrivilegedAccess = root
-            accessLabelText = label
-            updateAccessUi(root, label)
+            if (isFinishing || isDestroyed) return@launch
+            refreshAccessNow(force)
         }
     }
 
     private suspend fun refreshAccessNow(force: Boolean = false): Pair<Boolean, String> {
         if (force) RootHelper.invalidateRootCache()
-        val root = RootHelper.checkRoot()
-        val label = RootHelper.accessLabel()
+        val mode = withContext(Dispatchers.IO) { RootHelper.accessMode() }
+        val root = mode == RootHelper.AccessMode.SU_ROOT ||
+            mode == RootHelper.AccessMode.SHIZUKU_ROOT
+        val label = accessLabelFor(mode)
         hasPrivilegedAccess = root
         accessLabelText = label
         updateAccessUi(root, label)
         return root to label
+    }
+
+    private fun accessLabelFor(mode: RootHelper.AccessMode): String = when (mode) {
+        RootHelper.AccessMode.SU_ROOT -> getString(R.string.access_label_root)
+        RootHelper.AccessMode.SHIZUKU_ROOT -> getString(R.string.access_label_shizuku_root)
+        RootHelper.AccessMode.SHIZUKU_NO_PERMISSION ->
+            getString(R.string.access_label_shizuku_permission)
+        RootHelper.AccessMode.SHIZUKU_ADB -> getString(
+            R.string.access_label_shizuku_adb,
+            ShizukuShell.uid() ?: 2000
+        )
+        RootHelper.AccessMode.NONE -> getString(R.string.access_label_none)
     }
 
     private fun updateAccessUi(root: Boolean, label: String) {
@@ -951,39 +1226,46 @@ class MainActivity : AppCompatActivity() {
 
         preflightJob = lifecycleScope.launch {
             try {
-                if (geckoPair) {
-                    val sourceState = try {
-                        FirefoxAccountInspector.inspect(source.packageName)
-                    } catch (_: Exception) {
-                        FirefoxAccountState()
+                val inspection = withContext(Dispatchers.IO) {
+                    val sourceState = if (geckoPair) {
+                        try {
+                            FirefoxAccountInspector.inspect(source.packageName)
+                        } catch (_: Exception) {
+                            FirefoxAccountState()
+                        }
+                    } else {
+                        null
                     }
-                    val targetState = try {
-                        FirefoxAccountInspector.inspect(target.packageName)
-                    } catch (_: Exception) {
-                        FirefoxAccountState()
+                    val targetState = if (geckoPair) {
+                        try {
+                            FirefoxAccountInspector.inspect(target.packageName)
+                        } catch (_: Exception) {
+                            FirefoxAccountState()
+                        }
+                    } else {
+                        null
                     }
-                    if (isActive && currentPairIs(source, target)) {
-                        sourceAccount = sourceState
-                        targetAccount = targetState
-                        updateAccountUi()
+                    val preview = try {
+                        BrowserInspector.extensions(
+                            source.packageName,
+                            source.type,
+                            target.packageName,
+                            target.type
+                        )
+                    } catch (e: Exception) {
+                        BrowserInspector.ExtensionPreview(null, e.message)
                     }
-                }
-
-                val preview = try {
-                    BrowserInspector.extensions(
-                        source.packageName,
-                        source.type,
-                        target.packageName,
-                        target.type
-                    )
-                } catch (e: Exception) {
-                    BrowserInspector.ExtensionPreview(null, e.message)
+                    Triple(sourceState, targetState, preview)
                 }
                 if (isActive && currentPairIs(source, target)) {
-                    extensionPreview = preview
+                    if (geckoPair) {
+                        sourceAccount = inspection.first
+                        targetAccount = inspection.second
+                        updateAccountUi()
+                    }
+                    extensionPreview = inspection.third
                     updateExtensionCount()
                     if (currentScreen == SCREEN_EXTENSIONS) renderExtensions()
-                    if (currentScreen == SCREEN_RESULT) updateResultExtensionButtons()
                 }
             } finally {
                 if (isActive && currentPairIs(source, target)) {
@@ -1038,7 +1320,11 @@ class MainActivity : AppCompatActivity() {
         b.screenReview.rowReviewAccount.visibility = View.VISIBLE
         b.screenReview.txtReviewAccountDesc.text = description + targetNote
         b.screenReview.switchAccount.isEnabled = canCopy
-        b.screenReview.switchAccount.isChecked = canCopy
+        b.screenReview.switchAccount.isChecked = if (canCopy) {
+            userAccountChoice ?: true
+        } else {
+            false
+        }
         b.screenReview.txtReviewAccountNote.visibility = View.VISIBLE
         b.screenReview.txtReviewAccountNote.text = getString(
             when {
@@ -1058,10 +1344,31 @@ class MainActivity : AppCompatActivity() {
         b.screenReview.txtExtensionsCount.text = when {
             report != null -> getString(R.string.extensions_source_count, report.source.size) +
                 " · " + getString(R.string.extensions_matched, report.matched.size)
-            preview?.warning != null -> preview.warning
+            preview?.warning != null -> extensionWarningText(preview.warning)
             else -> getString(R.string.move_extensions_desc)
         }
         updateResultExtensionButtons()
+    }
+
+    private fun extensionWarningText(warning: String?): String = when {
+        warning.isNullOrBlank() -> ""
+        warning.contains("Unknown browser engine", ignoreCase = true) ->
+            getString(R.string.extensions_warning_unknown_engine)
+        warning.contains("Source profile", ignoreCase = true) ->
+            getString(R.string.extensions_warning_source_missing)
+        else -> warning
+    }
+
+    private fun localizedResultError(error: String): String {
+        val text = error.trim()
+        return when {
+            text.contains("Root access is required", ignoreCase = true) ->
+                getString(R.string.error_root)
+            text.contains("Could not determine the browser engine", ignoreCase = true) ->
+                getString(R.string.error_engine_unknown)
+            text.startsWith("Failed (exit=") -> getString(R.string.error_script_failed)
+            else -> text.take(300)
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -1069,7 +1376,8 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------------
 
     private fun startMigration() {
-        if (isMigrating) return
+        if (isMigrating || isRestoring || migrationViewModel.isMigrating) return
+        if (migrationViewModel.restore.value is MigrationViewModel.RestoreState.Running) return
         val source = sourceBrowser
         val target = targetBrowser
         if (source == null || target == null) {
@@ -1091,6 +1399,13 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.error_not_installed))
             return
         }
+        if (source.type == BrowserType.GECKO && target.type == BrowserType.GECKO &&
+            sourceAccount == null
+        ) {
+            toast(getString(R.string.account_unknown))
+            loadPreflight()
+            return
+        }
 
         preflightJob?.cancel()
         extensionJob?.cancel()
@@ -1109,40 +1424,16 @@ class MainActivity : AppCompatActivity() {
         migratedTarget = target
         migrationStartedAt = System.currentTimeMillis()
         isMigrating = true
-        acquireMigrationWakeLock()
-        updateStartButton()
+        lastFinishedShownAt = 0L
+        renderedPercent = -1
+        renderedPhase = ""
+        renderedDetail = ""
+        lastVmLogCount = 0
         resetProgress()
+        updateStartButton()
         showScreen(SCREEN_PROGRESS)
-
-        tickerJob?.cancel()
-        tickerJob = lifecycleScope.launch {
-            while (isActive && isMigrating) {
-                delay(1_000)
-                if (isMigrating && currentScreen == SCREEN_PROGRESS &&
-                    lastStepText.isNotBlank()
-                ) {
-                    b.screenProgress.txtProgressStep.text = lastStepText + " · " +
-                        formatDuration(System.currentTimeMillis() - migrationStartedAt)
-                }
-            }
-        }
-        migrationJob = lifecycleScope.launch {
-            val result = try {
-                mover.migrate(source.packageName, target.packageName, options) { progress ->
-                    updateProgress(progress)
-                }
-            } catch (e: CancellationException) {
-                releaseMigrationWakeLock()
-                throw e
-            } catch (e: Exception) {
-                MigrationResult.Failure(
-                    "Unexpected error: ${e.message}",
-                    e.stackTraceToString().take(1200)
-                )
-            }
-            isMigrating = false
-            finishMigration(result)
-        }
+        migrationViewModel.start(source.packageName, target.packageName, options)
+        if (migrationViewModel.isMigrating) resumeTicker()
     }
 
     private fun resetProgress() {
@@ -1161,30 +1452,94 @@ class MainActivity : AppCompatActivity() {
         b.screenProgress.txtProgressDetail.text = getString(R.string.progress_subtitle)
     }
 
-    private fun updateProgress(progress: MigrationResult.Progress) {
-        val percent = progress.progressPercent.coerceIn(0, 100)
-        b.screenProgress.progressBar.setProgressCompat(percent, true)
-        b.screenProgress.txtProgressPercent.text = getString(R.string.progress_percent, percent)
-        b.screenProgress.txtProgressPhase.text = progress.phaseName.ifBlank {
-            getString(R.string.progress_writing)
+    private fun renderRunning(state: MigrationViewModel.MigrationState.Running) {
+        isMigrating = true
+        migratedSource = installedBrowsers.firstOrNull { it.packageName == state.sourcePkg }
+            ?: migratedSource
+        migratedTarget = installedBrowsers.firstOrNull { it.packageName == state.targetPkg }
+            ?: migratedTarget
+        migrationStartedAt = state.startedAt
+        updateStartButton()
+        if (currentScreen != SCREEN_PROGRESS) {
+            renderedPercent = -1
+            renderedPhase = ""
+            renderedDetail = ""
+            lastVmLogCount = 0
+            resetProgress()
+            showScreen(SCREEN_PROGRESS)
+        }
+        renderProgressState(state)
+        resumeTicker()
+    }
+
+    private fun renderProgressState(state: MigrationViewModel.MigrationState.Running) {
+        val percent = state.percent.coerceIn(0, 100)
+        if (percent != renderedPercent) {
+            renderedPercent = percent
+            b.screenProgress.progressBar.setProgressCompat(percent, true)
+            b.screenProgress.txtProgressPercent.text =
+                getString(R.string.progress_percent, percent)
+        }
+        val phase = state.phaseName.ifBlank { getString(R.string.progress_writing) }
+        if (phase != renderedPhase) {
+            renderedPhase = phase
+            b.screenProgress.txtProgressPhase.text = phase
         }
         val stepText = getString(
             R.string.progress_step,
-            progress.phase.coerceIn(0, 7) + 1,
+            state.phase.coerceIn(0, 7) + 1,
             8
         )
         lastStepText = stepText
         b.screenProgress.txtProgressStep.visibility =
-            if (progress.phaseName.isBlank()) View.GONE else View.VISIBLE
+            if (state.phaseName.isBlank()) View.GONE else View.VISIBLE
         b.screenProgress.txtProgressStep.text = if (migrationStartedAt > 0) {
-            stepText + " · " + formatDuration(System.currentTimeMillis() - migrationStartedAt)
+            stepText + " · " + formatDuration(
+                (System.currentTimeMillis() - migrationStartedAt).coerceAtLeast(0)
+            )
         } else {
             stepText
         }
-        val detail = progress.detail.trim()
-        if (detail.isNotBlank()) {
-            b.screenProgress.txtProgressDetail.text = detail.take(220)
-            appendLogLine(detail)
+        val detail = state.detail.trim().take(220)
+        if (detail != renderedDetail) {
+            renderedDetail = detail
+            if (detail.isNotBlank()) {
+                b.screenProgress.txtProgressDetail.text = detail
+            }
+        }
+        appendNewLogLines(state.log)
+    }
+
+    private fun resumeTicker() {
+        if (tickerJob?.isActive == true) return
+        tickerJob = lifecycleScope.launch {
+            while (isActive && isMigrating) {
+                delay(1_000)
+                if (isMigrating && currentScreen == SCREEN_PROGRESS &&
+                    lastStepText.isNotBlank() && !isFinishing && !isDestroyed
+                ) {
+                    b.screenProgress.txtProgressStep.text = lastStepText + " · " +
+                        formatDuration(
+                            (System.currentTimeMillis() - migrationStartedAt).coerceAtLeast(0)
+                        )
+                }
+            }
+        }
+    }
+
+    private fun appendNewLogLines(lines: List<String>) {
+        if (lastVmLogCount > lines.size) lastVmLogCount = 0
+        if (lastVmLogCount < lines.size) {
+            lines.subList(lastVmLogCount, lines.size).forEach { appendLogLine(it) }
+            lastVmLogCount = lines.size
+        }
+    }
+
+    private fun appendRestoreLines(lines: List<String>) {
+        if (lastRestoreLogCount > lines.size) lastRestoreLogCount = 0
+        if (lastRestoreLogCount < lines.size) {
+            lines.subList(lastRestoreLogCount, lines.size).forEach { appendLogLine(it) }
+            lastRestoreLogCount = lines.size
         }
     }
 
@@ -1225,15 +1580,84 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun finishMigration(result: MigrationResult) {
+    private fun renderFinished(state: MigrationViewModel.MigrationState.Finished) {
+        isMigrating = false
         tickerJob?.cancel()
-        releaseMigrationWakeLock()
-        if (isFinishing || isDestroyed) return
-        lastResult = result
-        saveHistory(result)
-        val elapsed = System.currentTimeMillis() - migrationStartedAt
-        showResult(result, elapsed)
+        migratedSource = installedBrowsers.firstOrNull { it.packageName == state.sourcePkg }
+            ?: migratedSource
+        migratedTarget = installedBrowsers.firstOrNull { it.packageName == state.targetPkg }
+            ?: migratedTarget
+        migrationStartedAt = state.startedAt
+        updateStartButton()
+        appendNewLogLines(state.log)
+        if (lastFinishedShownAt == state.finishedAt) return
+        lastFinishedShownAt = state.finishedAt
+        if (migrationViewModel.claimHistorySave()) saveHistory(state.result)
+        showResult(state.result, (state.finishedAt - state.startedAt).coerceAtLeast(0L))
+        if (lastResultHapticAt != state.finishedAt) {
+            lastResultHapticAt = state.finishedAt
+            val view = b.screenResult.resultShape
+            when (state.result) {
+                is MigrationResult.Failure -> rejectHaptic(view)
+                is MigrationResult.Partial -> haptic(view, HapticFeedbackConstants.CLOCK_TICK)
+                else -> confirmHaptic(view)
+            }
+        }
         if (extensionPreview == null) loadExtensionsOnly()
+    }
+
+    private fun renderRestoreRunning(state: MigrationViewModel.RestoreState.Running) {
+        isRestoring = true
+        appendRestoreLines(state.log)
+        applyRestoreUi()
+        updateStartButton()
+    }
+
+    private fun renderRestoreFinished(state: MigrationViewModel.RestoreState.Finished) {
+        isRestoring = false
+        appendRestoreLines(state.log)
+        applyRestoreUi()
+        updateStartButton()
+        if (migrationViewModel.claimRestoreResult()) {
+            val view = b.screenResult.btnRestore
+            if (state.ok) {
+                confirmHaptic(view)
+                toast(getString(R.string.restored))
+            } else {
+                rejectHaptic(view)
+                toast(getString(R.string.restore_failed))
+            }
+        }
+        migrationViewModel.consumeRestore()
+    }
+
+    private fun renderRestoreIdle() {
+        val wasRestoring = isRestoring
+        isRestoring = false
+        lastRestoreLogCount = 0
+        if (wasRestoring) {
+            applyRestoreUi()
+            updateStartButton()
+        }
+    }
+
+    private fun applyRestoreUi() {
+        if (!::b.isInitialized) return
+        b.screenResult.btnRestore.isEnabled = !isRestoring && !isMigrating
+        b.screenResult.btnRestore.text = getString(
+            if (isRestoring) R.string.restoring else R.string.result_restore
+        )
+        b.screenResult.btnNewMigration.isEnabled = !isRestoring
+        b.screenResult.btnRetry.isEnabled = !isRestoring
+        b.screenResult.btnOpenTarget.isEnabled =
+            !isRestoring && (migratedTarget ?: targetBrowser) != null
+        if (isRestoring) {
+            b.screenResult.btnViewExtensions.isEnabled = false
+            b.screenResult.btnShareReport.isEnabled = false
+        } else {
+            updateResultExtensionButtons()
+            b.screenResult.btnShareReport.isEnabled = extensionPreview?.report != null
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -1251,7 +1675,6 @@ class MainActivity : AppCompatActivity() {
             else -> getString(R.string.result_success)
         }
         b.screenResult.txtResultTitle.text = title
-        b.screenResult.txtResultTitle.announceForAccessibility(title)
 
         val description = when (val r = result) {
             is MigrationResult.Success -> buildString {
@@ -1274,7 +1697,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             is MigrationResult.Failure -> getString(R.string.result_failure_desc) +
-                "\n\n" + r.error
+                "\n\n" + localizedResultError(r.error)
             is MigrationResult.Progress -> getString(R.string.result_success_desc)
         }
         b.screenResult.txtResultDesc.text = description
@@ -1291,20 +1714,22 @@ class MainActivity : AppCompatActivity() {
         applyResultShape(result)
         renderWarnings(warningsFor(result))
 
-        b.screenResult.btnViewExtensions.isEnabled = true
-        b.screenResult.btnRestore.isEnabled = true
         b.screenResult.btnOpenTarget.text = if (target != null) {
             getString(R.string.result_open_target_with, target.label)
         } else {
             getString(R.string.result_open_target)
         }
-        b.screenResult.btnOpenTarget.isEnabled = target != null
         b.screenResult.btnRetry.visibility =
             if ((result is MigrationResult.Failure || result is MigrationResult.Partial) &&
                 source != null && target != null
             ) View.VISIBLE else View.GONE
-        updateResultExtensionButtons()
+        applyRestoreUi()
         showScreen(SCREEN_RESULT)
+        b.screenResult.txtResultTitle.post {
+            if (!isFinishing && !isDestroyed) {
+                b.screenResult.txtResultTitle.announceForAccessibility(title)
+            }
+        }
         updateResultBackupInfo()
     }
 
@@ -1376,14 +1801,7 @@ class MainActivity : AppCompatActivity() {
             addAll(r.failedItems)
             addAll(r.warnings)
         }
-        is MigrationResult.Failure -> buildList {
-            add(r.error)
-            r.technicalDetail.lineSequence()
-                .map { it.trim() }
-                .filter { it.isNotBlank() }
-                .take(5)
-                .forEach { add(it) }
-        }
+        is MigrationResult.Failure -> emptyList()
         is MigrationResult.Progress -> emptyList()
     }
 
@@ -1436,6 +1854,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun openExtensions() {
         extensionsFromResult = currentScreen == SCREEN_RESULT
+        extensionVisibleCount = EXTENSION_PAGE_SIZE
         renderExtensions()
         showScreen(SCREEN_EXTENSIONS)
         if (extensionPreview == null) loadExtensionsOnly()
@@ -1445,18 +1864,21 @@ class MainActivity : AppCompatActivity() {
         val source = sourceBrowser ?: return
         val target = targetBrowser ?: return
         extensionJob?.cancel()
+        extensionVisibleCount = EXTENSION_PAGE_SIZE
         extensionJob = lifecycleScope.launch {
-            val preview = try {
-                BrowserInspector.extensions(
-                    source.packageName,
-                    source.type,
-                    target.packageName,
-                    target.type
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                BrowserInspector.ExtensionPreview(null, e.message)
+            val preview = withContext(Dispatchers.IO) {
+                try {
+                    BrowserInspector.extensions(
+                        source.packageName,
+                        source.type,
+                        target.packageName,
+                        target.type
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    BrowserInspector.ExtensionPreview(null, e.message)
+                }
             }
             if (isActive && currentPairIs(source, target)) {
                 extensionPreview = preview
@@ -1481,15 +1903,18 @@ class MainActivity : AppCompatActivity() {
 
         if (report == null || report.source.isEmpty()) {
             b.screenExtensions.txtExtensionsEmpty.visibility = View.VISIBLE
-            b.screenExtensions.txtExtensionsEmpty.text =
-                preview?.warning ?: getString(R.string.extensions_empty)
+            b.screenExtensions.txtExtensionsEmpty.text = preview?.warning?.let {
+                extensionWarningText(it)
+            } ?: getString(R.string.extensions_empty)
+            b.screenExtensions.btnExtMore.visibility = View.GONE
             return
         }
         b.screenExtensions.txtExtensionsEmpty.visibility = View.GONE
 
         val targetType = targetBrowser?.type ?: report.source.first().engine
         val matchById = report.matched.associate { it.first.id to it.second }
-        val visibleExtensions = report.source.take(200)
+        val capped = report.source.take(EXTENSIONS_MAX)
+        val visibleExtensions = capped.take(extensionVisibleCount.coerceAtLeast(EXTENSION_PAGE_SIZE))
         visibleExtensions.forEach { extension ->
             val item = ItemExtensionBinding.inflate(
                 layoutInflater,
@@ -1524,22 +1949,17 @@ class MainActivity : AppCompatActivity() {
                     .joinToString("\n") { it.take(120) }
             }
 
-            val openStore = {
+            item.btnExtStore.setOnClickListener {
                 openUrl(ExtensionMigrator.storeLink(extension.name, targetType))
             }
-            item.btnExtStore.setOnClickListener { openStore() }
             container.addView(item.root)
         }
-        if (report.source.size > visibleExtensions.size) {
-            container.addView(TextView(this).apply {
-                text = getString(
-                    R.string.extensions_source_count,
-                    report.source.size - visibleExtensions.size
-                )
-                setTextColor(cOnSurfaceVariant)
-                textSize = 12f
-                setPadding(8, 12, 8, 12)
-            })
+        val remaining = capped.size - visibleExtensions.size
+        b.screenExtensions.btnExtMore.visibility =
+            if (remaining > 0) View.VISIBLE else View.GONE
+        if (remaining > 0) {
+            b.screenExtensions.btnExtMore.text =
+                getString(R.string.extensions_load_more, remaining)
         }
     }
 
@@ -1757,14 +2177,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showRestoreDialog() {
-        lifecycleScope.launch {
+        if (isMigrating || isRestoring || migrationViewModel.isMigrating) return
+        if (migrationViewModel.restore.value is MigrationViewModel.RestoreState.Running) return
+        if (restorePrepJob?.isActive == true) return
+        restorePrepJob = lifecycleScope.launch {
             val backups = mover.listBackups()
+            if (isFinishing || isDestroyed) return@launch
             val latest = backups.firstOrNull()
             if (latest == null) {
                 toast(getString(R.string.no_backup))
                 return@launch
             }
             val manifestTarget = backupTargetPackage(latest.first)
+            if (isFinishing || isDestroyed) return@launch
             val expected = migratedTarget?.packageName ?: targetBrowser?.packageName
             if (expected != null && !manifestTarget.isNullOrBlank() &&
                 manifestTarget != expected
@@ -1793,17 +2218,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun restoreBackup(path: String) {
-        lifecycleScope.launch {
-            b.screenResult.btnRestore.isEnabled = false
-            val ok = mover.rollback(path) { line ->
-                appendLogLine(line)
-            }
-            b.screenResult.btnRestore.isEnabled = true
-            toast(
-                getString(
-                    if (ok) R.string.restored else R.string.restore_failed
-                )
-            )
+        if (isMigrating || isRestoring || migrationViewModel.isMigrating) return
+        if (migrationViewModel.restore.value is MigrationViewModel.RestoreState.Running) return
+        migrationViewModel.startRestore(path)
+        if (migrationViewModel.restore.value is MigrationViewModel.RestoreState.Running) {
+            isRestoring = true
+            applyRestoreUi()
         }
     }
 
@@ -1824,29 +2244,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun acquireMigrationWakeLock() {
-        try {
-            val pm = getSystemService(POWER_SERVICE) as? PowerManager ?: return
-            migrationWakeLock = pm.newWakeLock(
-                PowerManager.PARTIAL_WAKE_LOCK, "BrowserRelay:migration"
-            ).apply {
-                setReferenceCounted(false)
-                acquire(30 * 60 * 1000L)
-            }
-        } catch (_: Exception) {
-            migrationWakeLock = null
-        }
-    }
-
-    private fun releaseMigrationWakeLock() {
-        try {
-            if (migrationWakeLock?.isHeld == true) migrationWakeLock?.release()
-        } catch (_: Exception) {
-        } finally {
-            migrationWakeLock = null
-        }
-    }
-
     private fun copyLogToClipboard() {
         val text = logBuilder.toString().takeLast(24_000)
         if (text.isBlank()) {
@@ -1856,6 +2253,38 @@ class MainActivity : AppCompatActivity() {
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
         clipboard?.setPrimaryClip(ClipData.newPlainText("Trestle log", text))
         toast(getString(R.string.copied_log))
+    }
+
+    private fun hapticsEnabled(): Boolean = runCatching {
+        Settings.System.getInt(
+            contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1
+        ) != 0
+    }.getOrDefault(true)
+
+    private fun haptic(
+        view: View,
+        constant: Int = HapticFeedbackConstants.VIRTUAL_KEY
+    ) {
+        if (!view.isHapticFeedbackEnabled || !hapticsEnabled()) return
+        runCatching { view.performHapticFeedback(constant) }
+    }
+
+    private fun confirmHaptic(view: View) {
+        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.CONFIRM
+        } else {
+            HapticFeedbackConstants.VIRTUAL_KEY
+        }
+        haptic(view, constant)
+    }
+
+    private fun rejectHaptic(view: View) {
+        val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.REJECT
+        } else {
+            HapticFeedbackConstants.LONG_PRESS
+        }
+        haptic(view, constant)
     }
 
     private fun toast(message: String) {

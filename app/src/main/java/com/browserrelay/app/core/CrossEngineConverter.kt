@@ -114,13 +114,20 @@ internal object CrossEngineConverter {
             }
         }
 
-        val labels = listOf(
-            "bookmark_bar" to "Bookmarks Bar",
-            "other" to "Other Bookmarks",
-            "synced" to "Mobile Bookmarks"
-        )
-        for ((key, label) in labels) {
+        val keys = roots.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
             val node = roots.optJSONObject(key) ?: continue
+            val label = when (key) {
+                "bookmark_bar" -> "Bookmarks Bar"
+                "other" -> "Other Bookmarks"
+                "synced" -> "Mobile Bookmarks"
+                else -> node.optString("name", "").trim().ifEmpty { key }
+            }
+            if (node.optString("type") == "url") {
+                walk(node, emptyList())
+                continue
+            }
             val children = node.optJSONArray("children") ?: continue
             for (i in 0 until children.length()) {
                 children.optJSONObject(i)?.let { walk(it, listOf(label)) }
@@ -1112,11 +1119,6 @@ internal object CrossEngineConverter {
                         continue
                     }
                     try {
-                        db.delete(
-                            "moz_cookies",
-                            "host=? AND name=? AND path=?",
-                            arrayOf(cookie.host, cookie.name, cookie.path)
-                        )
                         val values = ContentValues()
                         values.put("host", cookie.host)
                         values.put("name", cookie.name)
@@ -1143,7 +1145,13 @@ internal object CrossEngineConverter {
                         if ("rawSameSite" in cols) values.put("rawSameSite", cookie.sameSite)
                         if ("isPartitioned" in cols) values.put("isPartitioned", 0)
                         fillRequired(db, "moz_cookies", values)
-                        db.insertOrThrow("moz_cookies", null, values)
+                        val updated = db.update(
+                            "moz_cookies",
+                            values,
+                            "host=? AND name=? AND path=?",
+                            arrayOf(cookie.host, cookie.name, cookie.path)
+                        )
+                        if (updated == 0) db.insertOrThrow("moz_cookies", null, values)
                         imported++
                     } catch (_: Exception) {
                         skipped++
@@ -1200,11 +1208,6 @@ internal object CrossEngineConverter {
                         continue
                     }
                     try {
-                        db.delete(
-                            "cookies",
-                            "host_key=? AND name=? AND path=?",
-                            arrayOf(cookie.host, cookie.name, cookie.path)
-                        )
                         val values = ContentValues()
                         values.put("host_key", cookie.host)
                         values.put("name", cookie.name)
@@ -1243,7 +1246,13 @@ internal object CrossEngineConverter {
                         if ("top_frame_site_key" in cols) values.put("top_frame_site_key", "")
                         if ("has_cross_site_ancestor" in cols) values.put("has_cross_site_ancestor", 0)
                         fillRequired(db, "cookies", values)
-                        db.insertOrThrow("cookies", null, values)
+                        val updated = db.update(
+                            "cookies",
+                            values,
+                            "host_key=? AND name=? AND path=?",
+                            arrayOf(cookie.host, cookie.name, cookie.path)
+                        )
+                        if (updated == 0) db.insertOrThrow("cookies", null, values)
                         imported++
                     } catch (_: Exception) {
                         skipped++

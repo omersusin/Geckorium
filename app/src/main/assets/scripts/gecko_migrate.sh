@@ -221,6 +221,11 @@ gecko_decrypt_firefox_account() {
     local out="${WORK_DIR}/.fxa_plain_$$.xml"
     local err="${WORK_DIR}/.fxa_bridge_$$.err"
     rm -f "$out" "$err" 2>/dev/null
+    local q_apk q_uid q_alias q_out
+    q_apk=$(shell_single_quote "$apk") || return 1
+    q_uid=$(shell_single_quote "$source_uid") || return 1
+    q_alias=$(shell_single_quote "$alias") || return 1
+    q_out=$(shell_single_quote "$out") || return 1
     local old_umask
     old_umask=$(umask)
     umask 077
@@ -252,7 +257,7 @@ gecko_decrypt_firefox_account() {
         chmod 600 "$out" 2>/dev/null || true
         printf '\n--- bridge fallback: su %s ---\n' "$source_uid" >> "$err"
         "$su_bin" "$source_uid" -c \
-            "CLASSPATH='$apk' ANDROID_DATA=/data ANDROID_ROOT=/system $app_process /system/bin $BRIDGE_CLASS --uid $source_uid --no-drop --alias $alias --out $out" \
+            "CLASSPATH=$q_apk ANDROID_DATA=/data ANDROID_ROOT=/system $app_process /system/bin $BRIDGE_CLASS --uid $q_uid --no-drop --alias $q_alias --out $q_out" \
             < "$encrypted" >> "$err" 2>&1
         rc=$?
     fi
@@ -264,7 +269,7 @@ gecko_decrypt_firefox_account() {
         : > "$out"
         printf '\n--- bridge fallback: su -Z untrusted_app %s ---\n' "$source_uid" >> "$err"
         "$su_bin" -Z "u:r:untrusted_app:s0" "$source_uid" -c \
-            "CLASSPATH='$apk' ANDROID_DATA=/data ANDROID_ROOT=/system $app_process /system/bin $BRIDGE_CLASS --uid $source_uid --no-drop --alias $alias --out $out" \
+            "CLASSPATH=$q_apk ANDROID_DATA=/data ANDROID_ROOT=/system $app_process /system/bin $BRIDGE_CLASS --uid $q_uid --no-drop --alias $q_alias --out $q_out" \
             < "$encrypted" >> "$err" 2>&1
         rc=$?
     fi
@@ -700,14 +705,21 @@ main() {
 
     # Backup
     log_info "Backing up target..."
-    mkdir -p "${BACKUP_DIR}/target_files" 2>/dev/null
+    mkdir -p "${BACKUP_DIR}/target_files" "${BACKUP_DIR}/target_shared_prefs" 2>/dev/null
     if ! cp -rf "$dst_files/." "${BACKUP_DIR}/target_files/" 2>/dev/null; then
         log_error "Target backup failed; migration aborted before changing the target"
         exit 1
     fi
-    mkdir -p "${BACKUP_DIR}/target_shared_prefs" 2>/dev/null
-    cp -rf "${dst_dd}/shared_prefs/." "${BACKUP_DIR}/target_shared_prefs/" 2>/dev/null || true
-    save_manifest "$DST" "GECKO" "$dst_profile" "$dst_dd" "" "files"
+    if [ -d "${dst_dd}/shared_prefs" ]; then
+        if ! cp -rf "${dst_dd}/shared_prefs/." "${BACKUP_DIR}/target_shared_prefs/" 2>/dev/null; then
+            log_error "Target shared_prefs backup failed; migration aborted before changing the target"
+            exit 1
+        fi
+    fi
+    if ! save_manifest "$DST" "GECKO" "$dst_profile" "$dst_dd" "" "files"; then
+        log_error "Target manifest could not be written; migration aborted before changing the target"
+        exit 1
+    fi
     log_ok "Backup: $BACKUP_DIR"
 
     stop_pkg "$DST"
@@ -736,8 +748,12 @@ main() {
         src_key4=$(gecko_src_path "key4.db" 2>/dev/null || true)
         dst_logins=$(gecko_dst_path "logins.json")
         dst_key4=$(gecko_dst_path "key4.db")
+        local logins_rc=0
         gecko_copy_logins_if_safe \
-            "$src_logins" "${src_key4:-}" "$dst_logins" "$dst_key4" || true
+            "$src_logins" "${src_key4:-}" "$dst_logins" "$dst_key4" || logins_rc=$?
+        if [ "$logins_rc" -ge 2 ]; then
+            log_error "Passwords were not copied; target passwords were preserved"
+        fi
     fi
 
     # --- Open tabs (optional) ---
@@ -780,17 +796,28 @@ main() {
                     dst_sver=$(gecko_session_version "$dst_session" 2>/dev/null || true)
                 log_warn "Open-tab session schema v${src_sver} differs from target v${dst_sver:-unknown}; target tabs preserved"
             else
-                mkdir -p "$session_backup" 2>/dev/null
-                [ -f "$dst_session" ] && \
-                    cp -f "$dst_session" "${session_backup}/mozilla_components_session_storage_gecko.json" 2>/dev/null || true
-                [ -f "${dst_session}.bak" ] && \
-                    cp -f "${dst_session}.bak" "${session_backup}/mozilla_components_session_storage_gecko.json.bak" 2>/dev/null || true
+                local session_ready=1
+                if [ -f "$dst_session" ]; then
+                    if ! cp -f "$dst_session" "${session_backup}/mozilla_components_session_storage_gecko.json" 2>/dev/null; then
+                        session_ready=0
+                    fi
+                fi
+                if [ -f "${dst_session}.bak" ]; then
+                    if ! cp -f "${dst_session}.bak" "${session_backup}/mozilla_components_session_storage_gecko.json.bak" 2>/dev/null; then
+                        session_ready=0
+                    fi
+                fi
 
                 local staged="${dst_session}.trestle-new"
                 rm -f "$staged" 2>/dev/null
-                if cp -f "$src_session" "$staged" 2>/dev/null; then
-                    sed -i "s|${src_dd}|${dst_dd}|g; s|${src_profile}|${dst_profile}|g" \
-                        "$staged" 2>/dev/null || true
+                if [ "$session_ready" = "1" ] && cp -f "$src_session" "$staged" 2>/dev/null; then
+                    if sed_replace_literal "$staged" "$src_profile" "$dst_profile" && \
+                       sed_replace_literal "$staged" "$src_dd" "$dst_dd"; then
+                        :
+                    else
+                        rm -f "$staged" 2>/dev/null
+                        log_warn "Open-tab session paths could not be patched; target tabs preserved"
+                    fi
                 fi
                 if [ -f "$staged" ] && grep -q '"sessionStateTuples"' "$staged" 2>/dev/null; then
                     if mv -f "$staged" "$dst_session" 2>/dev/null; then
@@ -799,7 +826,9 @@ main() {
                     fi
                 fi
                 rm -f "$staged" 2>/dev/null
-                if [ "$installed" -ne 1 ]; then
+                if [ "$session_ready" != "1" ]; then
+                    log_warn "Open-tab session backup failed; target tabs preserved"
+                elif [ "$installed" -ne 1 ]; then
                     log_warn "Open-tab session could not be staged; target tabs preserved"
                 fi
             fi
@@ -814,11 +843,15 @@ main() {
     local dst_store="${dst_profile}/sessionstore.jsonlz4"
     if [ "$installed" -eq 0 ] && [ -f "$src_store" ] && [ -s "$src_store" ]; then
         mkdir -p "$session_backup" 2>/dev/null
-        [ -f "$dst_store" ] && \
-            cp -f "$dst_store" "${session_backup}/sessionstore.jsonlz4" 2>/dev/null || true
+        local store_backup_ok=1
+        if [ -f "$dst_store" ]; then
+            if ! cp -f "$dst_store" "${session_backup}/sessionstore.jsonlz4" 2>/dev/null; then
+                store_backup_ok=0
+            fi
+        fi
         local staged_store="${dst_store}.trestle-new"
         rm -f "$staged_store" 2>/dev/null
-        if cp -f "$src_store" "$staged_store" 2>/dev/null && \
+        if [ "$store_backup_ok" = "1" ] && cp -f "$src_store" "$staged_store" 2>/dev/null && \
            [ "$(stat -c %s "$staged_store" 2>/dev/null || echo 0)" -gt 0 ]; then
             if mv -f "$staged_store" "$dst_store" 2>/dev/null; then
                 installed=1
@@ -827,7 +860,13 @@ main() {
             fi
         fi
         rm -f "$staged_store" 2>/dev/null
-        [ "$installed" -eq 1 ] || log_warn "sessionstore.jsonlz4 could not be staged; target tabs preserved"
+        if [ "$store_backup_ok" != "1" ]; then
+            log_warn "sessionstore backup failed; target tabs preserved"
+        elif [ "$installed" -eq 1 ]; then
+            :
+        else
+            log_warn "sessionstore.jsonlz4 could not be staged; target tabs preserved"
+        fi
     fi
     else
         log_info "Open-tab migration disabled; target tabs preserved"
@@ -939,20 +978,29 @@ main() {
     # Keep the pre-migration target manifest. Kotlin merges target-only
     # entries (including Firefox's built-in components) back after the copy
     # instead of letting the source manifest erase them.
+    local ext_manifest_ok=1
     for ej in "${dst_profile}/extensions.json" "${dst_files}/extensions.json"; do
         if [ -f "$ej" ]; then
-            cp -f "$ej" "${ej}.trestle-target" 2>/dev/null || true
+            if ! cp -f "$ej" "${ej}.trestle-target" 2>/dev/null; then
+                ext_manifest_ok=0
+            fi
         fi
     done
 
     safe_cp "${src_ext_root}/extensions" "${dst_profile}/extensions" "extensions/"
-    safe_cp "${src_ext_root}/extensions.json" "${dst_profile}/extensions.json" "extensions.json"
+    if [ "$ext_manifest_ok" = "1" ]; then
+        safe_cp "${src_ext_root}/extensions.json" "${dst_profile}/extensions.json" "extensions.json"
+    else
+        log_error "Could not preserve the target extensions.json before replacement; target extensions.json kept unchanged"
+    fi
     safe_cp "${src_ext_root}/extension-preferences.json" "${dst_profile}/extension-preferences.json" "extension-preferences.json"
     safe_cp "${src_ext_root}/browser-extension-data" "${dst_profile}/browser-extension-data" "browser-extension-data/"
 
     if [ "$mirror_files" = "1" ]; then
         safe_cp "${src_files}/extensions" "${dst_files}/extensions" "extensions/ (files mirror)"
-        safe_cp "${src_files}/extensions.json" "${dst_files}/extensions.json" "extensions.json (files mirror)"
+        if [ "$ext_manifest_ok" = "1" ]; then
+            safe_cp "${src_files}/extensions.json" "${dst_files}/extensions.json" "extensions.json (files mirror)"
+        fi
         safe_cp "${src_files}/extension-preferences.json" "${dst_files}/extension-preferences.json" "extension-preferences.json (files mirror)"
         safe_cp "${src_files}/browser-extension-data" "${dst_files}/browser-extension-data" "browser-extension-data/ (files mirror)"
         # The manifest may live under files/ while its per-extension data is
@@ -976,15 +1024,20 @@ main() {
     if [ "$mirror_files" = "1" ]; then
         ext_jsons="$ext_jsons ${dst_files}/extensions.json"
     fi
+    local ext_patch_failed=0
     for ej in $ext_jsons; do
         [ -f "$ej" ] || continue
         log_info "Patching extensions.json paths: $ej"
-        sed -i "s|/files/mozilla/${src_name}|/files/mozilla/${dst_name}|g" "$ej" 2>/dev/null
-        sed -i "s|${src_dd}/files/mozilla/${src_name}|${dst_dd}/files/mozilla/${dst_name}|g" "$ej" 2>/dev/null
-        sed -i "s|${src_dd}/|${dst_dd}/|g" "$ej" 2>/dev/null
-        sed -i "s|${SRC}|${DST}|g" "$ej" 2>/dev/null
+        sed_replace_literal "$ej" "/files/mozilla/${src_name}" "/files/mozilla/${dst_name}" || ext_patch_failed=1
+        sed_replace_literal "$ej" "${src_dd}/files/mozilla/${src_name}" "${dst_dd}/files/mozilla/${dst_name}" || ext_patch_failed=1
+        sed_replace_literal "$ej" "${src_dd}/" "${dst_dd}/" || ext_patch_failed=1
+        sed_replace_literal "$ej" "${SRC}" "${DST}" || ext_patch_failed=1
     done
-    log_ok "extensions.json patched"
+    if [ "$ext_patch_failed" -eq 0 ]; then
+        log_ok "extensions.json patched"
+    else
+        log_error "Some extensions.json paths could not be patched"
+    fi
 
     # UUID synchronization. Read prefs.js from the same root as the package
     # source, but always write the UUID map into the target profile prefs.
@@ -1211,10 +1264,13 @@ main() {
                 # Remove any leftover secure store from the target. SharedPref-
                 # AccountStorage migrates from SecureAbove22Preferences on
                 # startup and would otherwise overwrite the state we just
-                # copied with the target's old account.
-                rm -f "${dst_sp}/fxaStateAC.xml" "${dst_sp}/fxaStatePrefAC.xml" \
+                # copied with the target's old account. The pre-migration
+                # shared_prefs backup keeps the original files.
+                if ! rm -f "${dst_sp}/fxaStateAC.xml" "${dst_sp}/fxaStatePrefAC.xml" \
                       "${dst_sp}/fxaStateAC_kp_post_m.xml" "${dst_sp}/fxaStateAC_kp_pre_m.xml" \
-                      "${dst_sp}/fxaAppState.xml.bak" "${dst_sp}/fenix_preferences.xml.bak" 2>/dev/null
+                      "${dst_sp}/fxaAppState.xml.bak" "${dst_sp}/fenix_preferences.xml.bak" 2>/dev/null; then
+                    log_warn "Firefox Account state was written, but a stale Keystore marker could not be removed from the target"
+                fi
                 if [ -n "$src_decrypted" ]; then
                     log_ok "Firefox Account state unlocked from Nightly Keystore and written"
                 else
@@ -1278,15 +1334,21 @@ PREFEOF
     # ==== PHASE 6: Package Name Patching ====
     log_info "PHASE 6: PACKAGE NAME PATCHING"
     if [ -d "$dst_sp" ] && [ "$SRC" != "$DST" ]; then
+        local phase6_failed=0
         for f in "$dst_sp"/*.xml; do
             [ ! -f "$f" ] && continue
             case "$(basename "$f")" in
                 fxaAppState.xml|fxaStateAC.xml|fxaStatePrefAC.xml) continue ;;
             esac
-            if grep -q "$SRC" "$f" 2>/dev/null; then
-                sed -i "s|${SRC}|${DST}|g" "$f" 2>/dev/null
+            if grep -Fq "$SRC" "$f" 2>/dev/null; then
+                sed_replace_literal "$f" "$SRC" "$DST" || phase6_failed=1
             fi
         done
+        if [ "$phase6_failed" -eq 0 ]; then
+            log_ok "Package references patched in shared prefs"
+        else
+            log_error "Some shared-prefs package references could not be patched"
+        fi
     fi
 
     # ==== PHASE 7: Cleanup ====

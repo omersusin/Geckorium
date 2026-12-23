@@ -72,7 +72,27 @@ object RootHelper {
         withTimeoutOrNull(15_000) { ShizukuShell.connectAndWait() } == true
     }
 
-    /** Human-readable access mode for the status line. */
+    enum class AccessMode {
+        SU_ROOT,
+        SHIZUKU_ROOT,
+        SHIZUKU_NO_PERMISSION,
+        SHIZUKU_ADB,
+        NONE
+    }
+
+    /** Structured access mode so the UI can localize its status line. */
+    suspend fun accessMode(): AccessMode = withContext(Dispatchers.IO) {
+        when {
+            checkSu() -> AccessMode.SU_ROOT
+            ShizukuShell.isRootBackend() -> AccessMode.SHIZUKU_ROOT
+            ShizukuShell.installed() && !ShizukuShell.hasPermission() ->
+                AccessMode.SHIZUKU_NO_PERMISSION
+            ShizukuShell.installed() -> AccessMode.SHIZUKU_ADB
+            else -> AccessMode.NONE
+        }
+    }
+
+    /** Human-readable access mode for diagnostics. */
     suspend fun accessLabel(): String = withContext(Dispatchers.IO) {
         when {
             checkSu() -> "Root (su)"

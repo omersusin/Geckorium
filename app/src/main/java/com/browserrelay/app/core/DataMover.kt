@@ -6,6 +6,7 @@ import com.browserrelay.app.model.BrowserInfo
 import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.model.MigrationResult
 import com.browserrelay.app.root.RootHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -32,60 +33,28 @@ class DataMover(private val context: Context) {
         private val DATABASE_SIDECARS_WITH_MAIN = listOf("", "-wal", "-shm", "-journal")
         private val BACKUP_PATH_RE =
             Regex("""^/data/local/tmp/browser_relay/backup_\d{8}_\d{6}$""")
-
-        private val KNOWN_GECKO = setOf(
-            "org.mozilla.firefox", "org.mozilla.firefox_beta",
-            "org.mozilla.fenix", "org.mozilla.fenix.nightly",
-            "org.mozilla.focus", "org.mozilla.klar",
-            "org.mozilla.fennec_fdroid",
-            "org.torproject.torbrowser", "org.torproject.torbrowser_alpha",
-            "us.spotco.fennec_dos",
-            "io.github.nicothin.nicofox",
-            "io.github.nicothin.nicofox.debug",
-            "io.github.forkmaintainers.iceraven",
-            "org.gnu.icecat",
-            "com.jhaiian.clint.gecko"
-        )
-
-        private val KNOWN_CHROMIUM = setOf(
-            "com.android.chrome", "com.chrome.beta", "com.chrome.dev",
-            "com.brave.browser", "com.brave.browser_beta",
-            "com.kiwibrowser.browser",
-            "com.vivaldi.browser",
-            "com.microsoft.emmx",
-            "com.opera.browser",
-            "com.sec.android.app.sbrowser",
-            "com.duckduckgo.mobile.android",
-            "org.barebrowser"
-        )
     }
 
     private val jsonPatcher = JsonPatcher(context)
     private val crossEngineMigrator = CrossEngineMigrator(context)
 
     private suspend fun detectEngine(pkg: String): BrowserType {
-        if (pkg in KNOWN_GECKO) return BrowserType.GECKO
-        if (pkg in KNOWN_CHROMIUM) return BrowserType.CHROMIUM
-        val catalogType = BrowserCatalog.typeFor(pkg)
-        if (catalogType != BrowserType.UNKNOWN) return catalogType
+        // Catalog, label hints and APK markers first. This catches known forks
+        // such as Waterfox/Iceraven without root.
+        val browser = BrowserCatalog.findByPackage(context, pkg)
+        if (browser != null && browser.type != BrowserType.UNKNOWN) return browser.type
 
-        try {
-            val res = RootHelper.exec(
-                """dd=""
-                for p in ${BrowserPaths.q("/data/data/$pkg")} ${BrowserPaths.q("/data/user/0/$pkg")}; do
-                    [ -d "${'$'}p" ] && dd="${'$'}p" && break
-                done
-                [ -z "${'$'}dd" ] && exit 1
-                if [ -d "${'$'}dd/files/mozilla" ]; then echo GECKO; exit 0; fi
-                for d in app_chrome app_chromium app_brave app_vivaldi app_edge app_kiwi app_quark; do
-                    [ -d "${'$'}dd/${'$'}d" ] && echo CHROMIUM && exit 0
-                done"""
-            )
-            if ("GECKO" in res.stdout) return BrowserType.GECKO
-            if ("CHROMIUM" in res.stdout) return BrowserType.CHROMIUM
-        } catch (_: Exception) { }
-
-        return BrowserType.UNKNOWN
+        // Fallback for renamed or not-yet-listed forks: add root-side profile
+        // evidence to the weighted score, and only trust a single unambiguous
+        // profile marker when no APK/label evidence was available.
+        val signals = BrowserPaths.profileSignals(pkg)
+        val detected = EngineDetector.detect(context, pkg, browser?.label, signals)
+        if (detected != BrowserType.UNKNOWN) return detected
+        return when {
+            signals.gecko && !signals.chromium -> BrowserType.GECKO
+            signals.chromium && !signals.gecko -> BrowserType.CHROMIUM
+            else -> BrowserType.UNKNOWN
+        }
     }
 
     suspend fun migrate(
@@ -235,6 +204,8 @@ class DataMover(private val context: Context) {
             )
             buildResult(exitCode, finalErrors, finalWarnings, finalPatchFailures, logLines, mergeReports)
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             exportDiagnostics(
                 sourcePkg, targetPkg, -1,
@@ -376,6 +347,8 @@ class DataMover(private val context: Context) {
     ): List<JsonPatcher.PatchResult> {
         val profile = try {
             BrowserPaths.chromiumProfile(dstPkg)
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         } ?: return listOf(
@@ -409,6 +382,8 @@ class DataMover(private val context: Context) {
                 }
                 val changed = try {
                     rewritePackageReferences(local.absolutePath, srcPkg, dstPkg)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     results.add(
                         JsonPatcher.PatchResult(false, "$name: path rewrite failed: ${e.message}")
@@ -540,47 +515,72 @@ class DataMover(private val context: Context) {
         if (!BrowserPaths.exists(srcFile)) return null
 
         val dstFile = "$dstPrefs/fxaAppState.xml"
+        val stagedFile = "$dstFile.trestle-new"
         val targetUid = BrowserPaths.uid(dstPkg)
         val prefsFile = "$dstPrefs/fenix_preferences.xml"
         val pkgPrefsFile = "$dstPrefs/${dstPkg}_preferences.xml"
-        val commands = mutableListOf(
-            "mkdir -p ${BrowserPaths.q(dstPrefs)} 2>/dev/null || true",
-            "cp -f ${BrowserPaths.q(srcFile)} ${BrowserPaths.q(dstFile)} 2>/dev/null",
+        val q: (String) -> String = { BrowserPaths.q(it) }
+
+        // Stage the plaintext account state beside the target and only swap
+        // it in after a successful, non-empty copy. Secure-store markers are
+        // removed only after the new state is actually installed; any failure
+        // leaves the target's original account files untouched.
+        val script = buildString {
+            append("mkdir -p ${q(dstPrefs)} 2>/dev/null || { echo __PREP_FAILED__; exit 0; }; ")
+            append("rm -f ${q(stagedFile)} 2>/dev/null; ")
+            append("if ! cp -f ${q(srcFile)} ${q(stagedFile)} 2>/dev/null || ")
+            append("[ ! -s ${q(stagedFile)} ] || ")
+            append("! grep -q 'fxaState' ${q(stagedFile)} 2>/dev/null; then ")
+            append("rm -f ${q(stagedFile)} 2>/dev/null; echo __COPY_FAILED__; exit 0; fi; ")
+            append("if ! mv -f ${q(stagedFile)} ${q(dstFile)} 2>/dev/null; then ")
+            append("rm -f ${q(stagedFile)} 2>/dev/null; echo __INSTALL_FAILED__; exit 0; fi; ")
+            if (!targetUid.isNullOrBlank()) {
+                append(
+                    "chown $targetUid:$targetUid ${q(dstFile)} ${q(prefsFile)} " +
+                        "${q(pkgPrefsFile)} 2>/dev/null || true; "
+                )
+            }
+            append(
+                "chmod 660 ${q(dstFile)} ${q(prefsFile)} ${q(pkgPrefsFile)} " +
+                    "2>/dev/null || true; "
+            )
+            // cp/sed create files as root; restore the SELinux label too, or
+            // Firefox's own process cannot read the transplanted account.
+            append(
+                "command -v restorecon >/dev/null 2>&1 && " +
+                    "restorecon -F ${q(dstFile)} ${q(prefsFile)} ${q(pkgPrefsFile)} " +
+                    "2>/dev/null || true; "
+            )
             // A target secure store wins over the plaintext one in the
             // inspector and can hide the transplanted account.
-            "rm -f ${BrowserPaths.q("$dstPrefs/fxaStateAC.xml")} " +
-                "${BrowserPaths.q("$dstPrefs/fxaStatePrefAC.xml")} " +
-                "${BrowserPaths.q("$dstPrefs/fxaStateAC_kp_post_m.xml")} " +
-                "${BrowserPaths.q("$dstPrefs/fxaStateAC_kp_pre_m.xml")} " +
-                "2>/dev/null || true",
-            "for f in ${BrowserPaths.q(prefsFile)} ${BrowserPaths.q(pkgPrefsFile)}; do " +
-                "[ -f \"${'$'}f\" ] || continue; " +
-                "if grep -q 'name=\"pref_key_fxa_signed_in\"' \"${'$'}f\" 2>/dev/null; then " +
-                "sed -i 's/name=\"pref_key_fxa_signed_in\" value=\"[^\"]*\"/" +
-                "name=\"pref_key_fxa_signed_in\" value=\"true\"/' \"${'$'}f\" " +
-                "2>/dev/null || true; " +
-                "else sed -i 's#</map>#    <boolean name=\"pref_key_fxa_signed_in\" value=\"true\" />\\n</map>#' " +
-                "\"${'$'}f\" 2>/dev/null || true; fi; done"
-        )
-        if (!targetUid.isNullOrBlank()) {
-            commands.add(
-                "chown ${targetUid}:${targetUid} ${BrowserPaths.q(dstFile)} " +
-                    "${BrowserPaths.q(prefsFile)} ${BrowserPaths.q(pkgPrefsFile)} " +
-                    "2>/dev/null || true"
+            append(
+                "if ! rm -f ${q("$dstPrefs/fxaStateAC.xml")} " +
+                    "${q("$dstPrefs/fxaStatePrefAC.xml")} " +
+                    "${q("$dstPrefs/fxaStateAC_kp_post_m.xml")} " +
+                    "${q("$dstPrefs/fxaStateAC_kp_pre_m.xml")} " +
+                    "2>/dev/null; then echo __ACCOUNT_OK__; echo __STALE_FAILED__; exit 0; fi; "
             )
+            append("for f in ${q(prefsFile)} ${q(pkgPrefsFile)}; do ")
+            append("[ -f \"\$f\" ] || continue; ")
+            append(
+                "if grep -q 'name=\"pref_key_fxa_signed_in\"' \"\$f\" 2>/dev/null; then " +
+                    "sed -i 's/name=\"pref_key_fxa_signed_in\" value=\"[^\"]*\"/" +
+                    "name=\"pref_key_fxa_signed_in\" value=\"true\"/' \"\$f\" " +
+                    "2>/dev/null || true; " +
+                    "else sed -i 's#</map>#    <boolean name=\"pref_key_fxa_signed_in\" " +
+                    "value=\"true\" />\\n</map>#' \"\$f\" 2>/dev/null || true; fi; done; "
+            )
+            append("echo __ACCOUNT_OK__")
         }
-        commands.add(
-            "chmod 660 ${BrowserPaths.q(dstFile)} ${BrowserPaths.q(prefsFile)} " +
-                "${BrowserPaths.q(pkgPrefsFile)} 2>/dev/null || true"
-        )
-        // cp/sed create files as root; restore the SELinux label too, or
-        // Firefox's own process cannot read the transplanted account.
-        commands.add(
-            "command -v restorecon >/dev/null 2>&1 && " +
-                "restorecon -F ${BrowserPaths.q(dstFile)} ${BrowserPaths.q(prefsFile)} " +
-                "${BrowserPaths.q(pkgPrefsFile)} 2>/dev/null || true"
-        )
-        RootHelper.execMultiple(commands)
+        val result = RootHelper.exec(script)
+        if (!result.stdout.contains("__ACCOUNT_OK__")) {
+            return "Firefox Account: the source account state could not be copied safely; " +
+                "the target account was left unchanged."
+        }
+        if (result.stdout.contains("__STALE_FAILED__")) {
+            return "Firefox Account: the account state was copied, but stale target keystore " +
+                "markers could not be removed and may override it on next launch."
+        }
 
         val after = FirefoxAccountInspector.inspect(dstPkg)
         return if (after.found && !after.secureOnly) {
@@ -729,47 +729,6 @@ class DataMover(private val context: Context) {
         return results
     }
 
-    private suspend fun findChromiumBase(pkg: String): String {
-        val r = RootHelper.exec(
-            """dd=""
-            for p in ${BrowserPaths.q("/data/data/$pkg")} ${BrowserPaths.q("/data/user/0/$pkg")}; do
-                [ -d "${'$'}p" ] && dd="${'$'}p" && break
-            done
-            [ -z "${'$'}dd" ] && exit 1
-            for d in app_chrome app_chromium app_brave app_vivaldi; do
-                [ -d "${'$'}dd/${'$'}d" ] && echo "${'$'}d" && exit 0
-            done"""
-        )
-        return r.stdout.trim()
-    }
-
-    private suspend fun findGeckoProfile(pkg: String): String {
-        val r = RootHelper.exec(
-            """dd=""
-            for p in ${BrowserPaths.q("/data/data/$pkg")} ${BrowserPaths.q("/data/user/0/$pkg")}; do
-                [ -d "${'$'}p" ] && dd="${'$'}p" && break
-            done
-            [ -z "${'$'}dd" ] && exit 1
-            md="${'$'}dd/files/mozilla"
-            if [ -d "${'$'}md" ]; then
-                for d in "${'$'}md"/*/; do
-                    [ -d "${'$'}d" ] && echo "${'$'}{d%/}" && exit 0
-                done
-            fi
-            f=${'$'}(find "${'$'}dd" -name "places.sqlite" -type f 2>/dev/null | head -1)
-            if [ -n "${'$'}f" ]; then
-                dirname "${'$'}f"
-                exit 0
-            fi
-            f=${'$'}(find "${'$'}dd" -name "prefs.js" -type f 2>/dev/null | head -1)
-            if [ -n "${'$'}f" ]; then
-                dirname "${'$'}f"
-                exit 0
-            fi"""
-        )
-        return r.stdout.trim()
-    }
-
     /**
      * `gecko_migrate.sh` never replaces an existing places/cookies/formhistory
      * database. It stages the source copy beside the target and writes a
@@ -784,6 +743,8 @@ class DataMover(private val context: Context) {
         val failures = mutableListOf<String>()
         val manifest = try {
             RootHelper.exec("cat ${BrowserPaths.q(MERGE_MANIFEST)} 2>/dev/null").stdout
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             ""
         }
@@ -884,65 +845,104 @@ class DataMover(private val context: Context) {
         target: String,
         ownerUid: String?
     ): Boolean {
+        if (!File(local).isFile || File(local).length() <= 0) return false
         val staged = "$target.trestle-new"
-        val commands = mutableListOf<String>()
-        commands.add(
-            "rm -f ${BrowserPaths.q(staged)} " +
-                DATABASE_SIDECARS.joinToString(" ") { BrowserPaths.q("$staged$it") }
-        )
-        // Keep the copy and the swap in one guarded command. A failed cp used
-        // to leave a partial .trestle-new that mv could install, and the old
-        // WAL sidecars were removed even when mv itself failed.
-        val stage = StringBuilder(
-            "if cp -f ${BrowserPaths.q(local)} ${BrowserPaths.q(staged)} 2>/dev/null; then " +
-                "chmod 600 ${BrowserPaths.q(staged)} 2>/dev/null || true; "
-        )
-        if (!ownerUid.isNullOrBlank()) {
-            stage.append(
-                "chown $ownerUid:$ownerUid ${BrowserPaths.q(staged)} 2>/dev/null || true; "
+        val old = "$target.trestle-old"
+        val sidecars = DATABASE_SIDECARS
+        val suffixes = DATABASE_SIDECARS_WITH_MAIN
+        val q: (String) -> String = { BrowserPaths.q(it) }
+
+        // Stage the merged copy first. Only a complete, non-empty stage is
+        // allowed anywhere near the target database.
+        val prep = buildString {
+            append("rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} 2>/dev/null; ")
+            append("if cp -f ${q(local)} ${q(staged)} 2>/dev/null && ")
+            append("[ -s ${q(staged)} ]; then ")
+            append("chmod 600 ${q(staged)} 2>/dev/null || true; ")
+            if (!ownerUid.isNullOrBlank()) {
+                append("chown $ownerUid:$ownerUid ${q(staged)} 2>/dev/null || true; ")
+            }
+            append(
+                "command -v restorecon >/dev/null 2>&1 && " +
+                    "restorecon -F ${q(staged)} 2>/dev/null || true; " +
+                    "echo __STAGED__; else echo __STAGE_FAILED__; fi"
             )
         }
-        stage.append(
-            "command -v restorecon >/dev/null 2>&1 && " +
-                "restorecon -F ${BrowserPaths.q(staged)} 2>/dev/null || true; " +
-                "echo __STAGED__; else echo __STAGE_FAILED__; fi"
-        )
-        commands.add(stage.toString())
-        val prepared = RootHelper.execMultiple(commands)
-        if (!prepared.stdout.contains("__STAGED__")) {
-            RootHelper.exec("rm -f ${BrowserPaths.q(staged)} 2>/dev/null || true")
+        if (!RootHelper.exec(prep).stdout.contains("__STAGED__")) {
+            RootHelper.exec(
+                "rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} 2>/dev/null || true"
+            )
             return false
         }
 
-        // Atomic replace: the original database and its WAL stay intact unless
-        // mv succeeds. Only then can the old sidecars be discarded.
-        val swap = RootHelper.exec(
-            "if mv -f ${BrowserPaths.q(staged)} ${BrowserPaths.q(target)} 2>/dev/null; then " +
-                "rm -f ${BrowserPaths.q("$target-wal")} ${BrowserPaths.q("$target-shm")} " +
-                "${BrowserPaths.q("$target-journal")} 2>/dev/null && echo __SWAPPED__ " +
-                "|| echo __SIDECAR_FAILED__; else echo __SWAP_FAILED__; fi"
-        )
-        if (!swap.stdout.contains("__SWAPPED__")) {
-            RootHelper.exec("rm -f ${BrowserPaths.q(staged)} 2>/dev/null || true")
+        // Move the original database and its WAL/journal aside, install the
+        // merged database, then drop the old files. Any failed move restores
+        // every original file and leaves the target as it was.
+        val restoreOld = buildString {
+            for (s in suffixes) {
+                append("rm -f ${q(target + s)} 2>/dev/null; ")
+            }
+            for (s in suffixes) {
+                append(
+                    "if [ -e ${q(old + s)} ]; then mv -f ${q(old + s)} " +
+                        "${q(target + s)} 2>/dev/null || true; fi; "
+                )
+            }
+        }
+        val swap = buildString {
+            append("rm -f ${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; ")
+            append("failed=0; ")
+            for (s in suffixes) {
+                append(
+                    "if [ -e ${q(target + s)} ]; then mv -f ${q(target + s)} " +
+                        "${q(old + s)} 2>/dev/null || failed=1; fi; "
+                )
+            }
+            append("if [ \"\$failed\" = 1 ]; then ")
+            for (s in suffixes) {
+                append(
+                    "if [ -e ${q(old + s)} ]; then mv -f ${q(old + s)} " +
+                        "${q(target + s)} 2>/dev/null || true; fi; "
+                )
+            }
+            append("echo __BACKUP_FAILED__; exit 0; fi; ")
+            append("if ! mv -f ${q(staged)} ${q(target)} 2>/dev/null; then ")
+            append(restoreOld)
+            append("echo __SWAP_FAILED__; exit 0; fi; ")
+            // Original target sidecars were moved aside above, so no stale
+            // WAL can replay against the merged database.
+            append(
+                "rm -f ${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; " +
+                    "echo __SWAPPED__"
+            )
+        }
+        val swapped = RootHelper.exec(swap)
+        if (!swapped.stdout.contains("__SWAPPED__")) {
+            RootHelper.exec(
+                "rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} " +
+                    "${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null || true"
+            )
             return false
         }
 
         val post = mutableListOf<String>()
         if (!ownerUid.isNullOrBlank()) {
             post.add(
-                "chown $ownerUid:$ownerUid ${BrowserPaths.q(target)} 2>/dev/null || true"
+                "chown $ownerUid:$ownerUid ${q(target)} 2>/dev/null || true"
             )
         }
-        post.add("chmod 600 ${BrowserPaths.q(target)} 2>/dev/null || true")
+        post.add("chmod 600 ${q(target)} 2>/dev/null || true")
         post.add(
             "command -v restorecon >/dev/null 2>&1 && " +
-                "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
+                "restorecon -F ${q(target)} 2>/dev/null || true"
         )
         RootHelper.execMultiple(post)
 
         val size = try {
-            RootHelper.exec("stat -c %s ${BrowserPaths.q(target)} 2>/dev/null")
+            RootHelper.exec("stat -c %s ${q(target)} 2>/dev/null")
                 .stdout.trim().toLongOrNull()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             null
         }

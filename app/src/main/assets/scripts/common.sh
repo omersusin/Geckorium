@@ -26,21 +26,27 @@ MERGE_MANIFEST="${MERGE_MANIFEST:-${WORK_DIR}/gecko_merge_pending.tsv}"
 redact_log() {
     sed -E \
         -e 's#https?://[^[:space:]"'"'"']+#[url]#g' \
-        -e 's/(sxsrf|sca_esv|token|access_token|refresh_token|id_token|auth|authorization|api_key|apikey|secret|password|passwd|session|sessionid|sid|sig|signature)=[^&[:space:]"'"'"']*/\1=[redacted]/g' \
+        -e 's/(sxsrf|sca_esv|ei|ved|usg|gclid|fbclid|token|access_token|refresh_token|id_token|auth|authorization|api_key|apikey|key|secret|password|passwd|session|sessionid|sid|sig|signature|code|email)=[^&[:space:]"'"'"']*/\1=[redacted]/g' \
         "$1" 2>/dev/null
 }
 
 export_log() {
     [ -f "$LOG_FILE" ] || return 0
     chmod 600 "$LOG_FILE" 2>/dev/null || true
-    mkdir -p "$PUBLIC_LOG_DIR" 2>/dev/null || true
-    local redacted="${WORK_DIR}/.migration_redacted.$$"
-    rm -f "$redacted" 2>/dev/null
-    if redact_log "$LOG_FILE" > "$redacted" 2>/dev/null; then
-        cp -f "$redacted" "${PUBLIC_LOG_DIR}/migration-latest.log" 2>/dev/null || true
-        cp -f "$redacted" "${PUBLIC_LOG_DIR}/migration-$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown).log" 2>/dev/null || true
-    fi
-    rm -f "$redacted" 2>/dev/null
+    local stamp
+    stamp=$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)
+    (
+        umask 077
+        mkdir -p "$PUBLIC_LOG_DIR" 2>/dev/null || exit 0
+        local redacted="${WORK_DIR}/.migration_redacted.$$"
+        rm -f "$redacted" 2>/dev/null
+        if redact_log "$LOG_FILE" > "$redacted" 2>/dev/null; then
+            chmod 600 "$redacted" 2>/dev/null || true
+            cp -f "$redacted" "${PUBLIC_LOG_DIR}/migration-latest.log" 2>/dev/null || true
+            cp -f "$redacted" "${PUBLIC_LOG_DIR}/migration-${stamp}.log" 2>/dev/null || true
+        fi
+        rm -f "$redacted" 2>/dev/null
+    )
     chmod 600 "${PUBLIC_LOG_DIR}/migration-latest.log" 2>/dev/null || true
     chmod 600 "${PUBLIC_LOG_DIR}"/migration-*.log 2>/dev/null || true
 }
@@ -243,6 +249,158 @@ check_disk() {
 # ============================================================
 #  COPYING
 # ============================================================
+# Quote a value as a single shell word, including embedded single quotes.
+shell_single_quote() {
+    local escaped
+    escaped=$(printf '%s' "$1" | sed "s/'/'\\\\''/g" 2>/dev/null) || return 1
+    printf "'%s'" "$escaped"
+}
+
+# Escape a literal string for use inside a sed BRE pattern or replacement.
+# Use '#' as the s-command delimiter in sed_replace_literal; both helpers also
+# escape '#' so arbitrary package names and profile paths stay literal.
+sed_regex_escape() {
+    printf '%s' "$1" | sed 's/[][\\.*^$#]/\\&/g' 2>/dev/null
+}
+
+sed_replacement_escape() {
+    printf '%s' "$1" | sed 's/[\\&#]/\\&/g' 2>/dev/null
+}
+
+# Replace a fixed string globally in a file without the source string ever
+# being interpreted as a regular expression or replacement pattern.
+sed_replace_literal() {
+    local file="$1" from="$2" to="$3"
+    [ -f "$file" ] || return 1
+    local pattern replacement tmp
+    pattern=$(sed_regex_escape "$from") || return 1
+    replacement=$(sed_replacement_escape "$to") || return 1
+    [ -n "$pattern" ] || return 0
+    tmp="${file}.trestle-sed.$$"
+    rm -f "$tmp" 2>/dev/null
+    if ! sed "s#${pattern}#${replacement}#g" "$file" > "$tmp" 2>/dev/null; then
+        rm -f "$tmp" 2>/dev/null
+        return 1
+    fi
+    if ! mv -f "$tmp" "$file" 2>/dev/null; then
+        rm -f "$tmp" 2>/dev/null
+        return 1
+    fi
+    return 0
+}
+
+# Copy an existing path into BACKUP_DIR before modifying it. A failed backup
+# must stop the caller before the target is touched.
+backup_path_checked() {
+    local path="$1" desc="${2:-$1}"
+    [ -e "$path" ] || [ -L "$path" ] || return 0
+    [ -n "$BACKUP_DIR" ] || return 0
+    local bk="${BACKUP_DIR}/$(printf '%s' "$path" | tr '/' '_')"
+    rm -rf "$bk" 2>/dev/null
+    if [ -d "$path" ]; then
+        mkdir -p "$bk" 2>/dev/null || {
+            log_error "Backup failed: $desc"
+            return 1
+        }
+        if ! cp -rf "$path/." "$bk/" 2>/dev/null; then
+            rm -rf "$bk" 2>/dev/null
+            log_error "Backup failed: $desc"
+            return 1
+        fi
+    else
+        mkdir -p "$(dirname "$bk")" 2>/dev/null || {
+            log_error "Backup failed: $desc"
+            return 1
+        }
+        if ! cp -f "$path" "$bk" 2>/dev/null; then
+            rm -f "$bk" 2>/dev/null
+            log_error "Backup failed: $desc"
+            return 1
+        fi
+    fi
+    return 0
+}
+
+# Replace one or more paths as a group: stage1 dst1 [stage2 dst2 ...].
+# Existing targets are moved aside first; if any move fails, every original is
+# restored and any installed replacement is removed. All stage paths must
+# already exist and be fully written.
+atomic_replace_pairs() {
+    local desc="$1"
+    shift
+    if [ "$#" -lt 2 ] || [ $(( $# % 2 )) -ne 0 ]; then
+        log_error "Internal swap error: $desc"
+        return 2
+    fi
+    mkdir -p "$WORK_DIR" 2>/dev/null || true
+    local list="${WORK_DIR}/.trestle_swap.$$"
+    : > "$list" 2>/dev/null || {
+        log_error "Could not prepare swap: $desc"
+        return 2
+    }
+    local stage dst
+    while [ "$#" -ge 2 ]; do
+        stage="$1"
+        dst="$2"
+        shift 2
+        if [ ! -e "$stage" ] && [ ! -L "$stage" ]; then
+            rm -f "$list" 2>/dev/null
+            log_error "Staged copy missing: $desc"
+            return 2
+        fi
+        printf '%s\t%s\n' "$stage" "$dst" >> "$list"
+    done
+
+    local old failed=0
+    while IFS="$(printf '\t')" read -r stage dst; do
+        [ -n "$dst" ] || continue
+        old="${dst}.trestle-old"
+        rm -rf "$old" 2>/dev/null
+        if [ -e "$dst" ] || [ -L "$dst" ]; then
+            if ! mv -f "$dst" "$old" 2>/dev/null; then
+                failed=1
+                log_error "Could not set aside target for: $desc"
+                break
+            fi
+        fi
+    done < "$list"
+
+    if [ "$failed" -eq 0 ]; then
+        while IFS="$(printf '\t')" read -r stage dst; do
+            [ -n "$dst" ] || continue
+            if ! mv -f "$stage" "$dst" 2>/dev/null; then
+                failed=1
+                log_error "Could not install staged copy: $desc"
+                break
+            fi
+        done < "$list"
+    fi
+
+    if [ "$failed" -ne 0 ]; then
+        while IFS="$(printf '\t')" read -r stage dst; do
+            [ -n "$dst" ] || continue
+            old="${dst}.trestle-old"
+            if [ -e "$old" ] || [ -L "$old" ]; then
+                rm -rf "$dst" 2>/dev/null
+                mv -f "$old" "$dst" 2>/dev/null || \
+                    log_error "Could not restore target: $desc"
+            elif [ ! -e "$stage" ]; then
+                # The stage was already moved into dst; remove it.
+                rm -rf "$dst" 2>/dev/null
+            fi
+        done < "$list"
+        rm -f "$list" 2>/dev/null
+        return 2
+    fi
+
+    while IFS="$(printf '\t')" read -r stage dst; do
+        [ -n "$dst" ] || continue
+        rm -rf "${dst}.trestle-old" 2>/dev/null
+    done < "$list"
+    rm -f "$list" 2>/dev/null
+    return 0
+}
+
 safe_cp() {
     local src="$1" dst="$2" desc="$3"
 
@@ -253,26 +411,49 @@ safe_cp() {
         return 1
     fi
 
-    # backup
-    if [ -e "$dst" ] && [ -n "$BACKUP_DIR" ]; then
-        local bk="${BACKUP_DIR}/$(echo "$dst" | tr '/' '_')"
-        cp -rf "$dst" "$bk" 2>/dev/null
-    fi
-
-    if [ -d "$src" ]; then
-        mkdir -p "$dst" 2>/dev/null
-        cp -rf "$src/." "$dst/" 2>/dev/null
-    else
-        mkdir -p "$(dirname "$dst")" 2>/dev/null
-        cp -f "$src" "$dst" 2>/dev/null
-    fi
-
-    if [ $? -eq 0 ]; then
-        log_ok "Copied: $desc"
-    else
+    if ! mkdir -p "$(dirname "$dst")" 2>/dev/null; then
         log_error "Copy failed: $desc"
-        return 1
+        return 2
     fi
+    local staged="${dst}.trestle-new"
+    rm -rf "$staged" 2>/dev/null
+    if [ -d "$src" ]; then
+        mkdir -p "$staged" 2>/dev/null || {
+            log_error "Copy failed: $desc"
+            return 2
+        }
+        if [ -d "$dst" ]; then
+            # Keep target-only entries when merging a directory, but build the
+            # merged result aside so a failed copy never leaves it half-written.
+            if ! cp -rf "$dst/." "$staged/" 2>/dev/null; then
+                rm -rf "$staged" 2>/dev/null
+                log_error "Copy failed: $desc"
+                return 2
+            fi
+        fi
+        if ! cp -rf "$src/." "$staged/" 2>/dev/null; then
+            rm -rf "$staged" 2>/dev/null
+            log_error "Copy failed: $desc"
+            return 2
+        fi
+    else
+        if ! cp -f "$src" "$staged" 2>/dev/null; then
+            rm -f "$staged" 2>/dev/null
+            log_error "Copy failed: $desc"
+            return 2
+        fi
+    fi
+
+    if ! backup_path_checked "$dst" "$desc"; then
+        rm -rf "$staged" 2>/dev/null
+        return 2
+    fi
+    if ! atomic_replace_pairs "$desc" "$staged" "$dst"; then
+        rm -rf "$staged" 2>/dev/null
+        return 2
+    fi
+    log_ok "Copied: $desc"
+    return 0
 }
 
 # Remove target-side WAL/journal files while the browser is stopped. If a
@@ -283,7 +464,9 @@ remove_sidecars() {
     rm -f "${path}-wal" "${path}-shm" "${path}-journal" 2>/dev/null || true
 }
 
-# Copy a SQLite database and whichever sidecars actually exist in the source.
+# Copy a SQLite database and whichever sidecars actually exist in the source
+# as one transactional set. The target database and its old sidecars stay in
+# place unless every source file was staged successfully.
 copy_db_with_sidecars() {
     local src="$1" dst="$2" desc="$3" sfx
     if [ ! -e "$src" ]; then
@@ -291,13 +474,59 @@ copy_db_with_sidecars() {
         return 1
     fi
 
-    remove_sidecars "$dst"
-    safe_cp "$src" "$dst" "$desc"
-    for sfx in "-wal" "-shm" "-journal"; do
+    if ! mkdir -p "$(dirname "$dst")" 2>/dev/null; then
+        log_error "Copy failed: $desc"
+        return 2
+    fi
+    local staged="${dst}.trestle-new"
+    rm -f "$staged" "${staged}-wal" "${staged}-shm" "${staged}-journal" 2>/dev/null
+    if ! cp -f "$src" "$staged" 2>/dev/null; then
+        rm -f "$staged" 2>/dev/null
+        log_error "Copy failed: $desc"
+        return 2
+    fi
+    for sfx in -wal -shm -journal; do
         if [ -e "${src}${sfx}" ]; then
-            safe_cp "${src}${sfx}" "${dst}${sfx}" "${desc}${sfx}"
+            if ! cp -f "${src}${sfx}" "${staged}${sfx}" 2>/dev/null; then
+                rm -f "$staged" "${staged}-wal" "${staged}-shm" "${staged}-journal" 2>/dev/null
+                log_error "Copy failed: ${desc}${sfx}"
+                return 2
+            fi
         fi
     done
+
+    for sfx in "" -wal -shm -journal; do
+        if [ -e "${dst}${sfx}" ] || [ -L "${dst}${sfx}" ]; then
+            if ! backup_path_checked "${dst}${sfx}" "${desc}${sfx}"; then
+                rm -f "$staged" "${staged}-wal" "${staged}-shm" "${staged}-journal" 2>/dev/null
+                return 2
+            fi
+        fi
+    done
+
+    set -- "$staged" "$dst"
+    for sfx in -wal -shm -journal; do
+        if [ -e "${staged}${sfx}" ]; then
+            set -- "$@" "${staged}${sfx}" "${dst}${sfx}"
+        fi
+    done
+    if ! atomic_replace_pairs "$desc" "$@"; then
+        rm -f "$staged" "${staged}-wal" "${staged}-shm" "${staged}-journal" 2>/dev/null
+        return 2
+    fi
+
+    # Stale target sidecars from an older layout must not survive next to the
+    # newly installed main database.
+    for sfx in -wal -shm -journal; do
+        if [ ! -e "${src}${sfx}" ]; then
+            rm -f "${dst}${sfx}" 2>/dev/null || {
+                log_error "Could not remove stale sidecar: ${desc}${sfx}"
+                return 2
+            }
+        fi
+    done
+    log_ok "Copied: $desc"
+    return 0
 }
 
 # A Firefox logins.json is non-empty when "logins" contains at least one
@@ -559,8 +788,71 @@ gecko_copy_logins_if_safe() {
         return 1
     fi
 
-    safe_cp "$src_logins" "$dst_logins" "logins.json"
-    copy_db_with_sidecars "$src_key4" "$dst_key4" "key4.db"
+    if ! mkdir -p "$(dirname "$dst_logins")" "$(dirname "$dst_key4")" 2>/dev/null; then
+        log_error "Password copy failed: could not prepare target shared_prefs"
+        return 2
+    fi
+    local staged_logins="${dst_logins}.trestle-new"
+    local staged_key4="${dst_key4}.trestle-new"
+    local sfx
+    rm -f "$staged_logins" "$staged_key4" "${staged_key4}-wal" \
+        "${staged_key4}-shm" "${staged_key4}-journal" 2>/dev/null
+    if ! cp -f "$src_logins" "$staged_logins" 2>/dev/null || [ ! -s "$staged_logins" ]; then
+        rm -f "$staged_logins" 2>/dev/null
+        log_error "Password copy failed: logins.json could not be staged; target passwords preserved"
+        return 2
+    fi
+    if ! cp -f "$src_key4" "$staged_key4" 2>/dev/null; then
+        rm -f "$staged_logins" "$staged_key4" 2>/dev/null
+        log_error "Password copy failed: key4.db could not be staged; target passwords preserved"
+        return 2
+    fi
+    for sfx in -wal -shm -journal; do
+        if [ -e "${src_key4}${sfx}" ]; then
+            if ! cp -f "${src_key4}${sfx}" "${staged_key4}${sfx}" 2>/dev/null; then
+                rm -f "$staged_logins" "$staged_key4" "${staged_key4}-wal" \
+                    "${staged_key4}-shm" "${staged_key4}-journal" 2>/dev/null
+                log_error "Password copy failed: key4.db${sfx} could not be staged; target passwords preserved"
+                return 2
+            fi
+        fi
+    done
+
+    for sfx in "" -wal -shm -journal; do
+        if [ -e "${dst_key4}${sfx}" ] || [ -L "${dst_key4}${sfx}" ]; then
+            if ! backup_path_checked "${dst_key4}${sfx}" "key4.db${sfx}"; then
+                rm -f "$staged_logins" "$staged_key4" "${staged_key4}-wal" \
+                    "${staged_key4}-shm" "${staged_key4}-journal" 2>/dev/null
+                return 2
+            fi
+        fi
+    done
+    if ! backup_path_checked "$dst_logins" "logins.json"; then
+        rm -f "$staged_logins" "$staged_key4" "${staged_key4}-wal" \
+            "${staged_key4}-shm" "${staged_key4}-journal" 2>/dev/null
+        return 2
+    fi
+
+    set -- "$staged_logins" "$dst_logins" "$staged_key4" "$dst_key4"
+    for sfx in -wal -shm -journal; do
+        if [ -e "${staged_key4}${sfx}" ]; then
+            set -- "$@" "${staged_key4}${sfx}" "${dst_key4}${sfx}"
+        fi
+    done
+    if ! atomic_replace_pairs "passwords (logins.json + key4.db)" "$@"; then
+        rm -f "$staged_logins" "$staged_key4" "${staged_key4}-wal" \
+            "${staged_key4}-shm" "${staged_key4}-journal" 2>/dev/null
+        return 2
+    fi
+    for sfx in -wal -shm -journal; do
+        if [ ! -e "${src_key4}${sfx}" ]; then
+            rm -f "${dst_key4}${sfx}" 2>/dev/null || {
+                log_error "Could not remove stale key4.db sidecar: key4.db${sfx}"
+                return 2
+            }
+        fi
+    done
+    log_ok "Passwords copied: logins.json + key4.db"
     return 0
 }
 
@@ -591,7 +883,12 @@ stage_gecko_merge_db() {
     fi
     for sfx in "-wal" "-shm" "-journal"; do
         if [ -e "${src}${sfx}" ]; then
-            cp -f "${src}${sfx}" "${dst}.trestle-src${sfx}" 2>/dev/null || true
+            if ! cp -f "${src}${sfx}" "${dst}.trestle-src${sfx}" 2>/dev/null; then
+                rm -f "${dst}.trestle-src" "${dst}.trestle-src-wal" \
+                    "${dst}.trestle-src-shm" "${dst}.trestle-src-journal" 2>/dev/null
+                log_error "Could not stage $kind${sfx} for merge; target database preserved"
+                return 1
+            fi
         fi
     done
 
@@ -601,7 +898,12 @@ stage_gecko_merge_db() {
         return 1
     fi
 
-    printf '%s\t%s\t%s\n' "$kind" "${dst}.trestle-src" "$dst" >> "$MERGE_MANIFEST"
+    if ! printf '%s\t%s\t%s\n' "$kind" "${dst}.trestle-src" "$dst" >> "$MERGE_MANIFEST" 2>/dev/null; then
+        rm -f "${dst}.trestle-src" "${dst}.trestle-src-wal" \
+            "${dst}.trestle-src-shm" "${dst}.trestle-src-journal" 2>/dev/null
+        log_error "Could not record $kind for merge; target database preserved"
+        return 1
+    fi
     log_info "Staged for merge: $kind ($(stat -c %s "${dst}.trestle-src" 2>/dev/null || echo '?') bytes)"
     return 0
 }
@@ -616,53 +918,45 @@ replace_path_transactionally() {
         return 1
     fi
 
+    if ! mkdir -p "$(dirname "$dst")" 2>/dev/null; then
+        log_error "Staging failed: $desc (target preserved)"
+        return 2
+    fi
     local staged="${dst}.trestle-new"
-    local old="${dst}.trestle-old"
-    rm -rf "$staged" "$old" 2>/dev/null
+    rm -rf "$staged" 2>/dev/null
     if [ -d "$src" ]; then
         # Check cp directly. mkdir creates $staged even when the copy fails,
-        # so testing only for the directory would install a partial session
-        # store and delete the old target.
-        if ! mkdir -p "$staged" 2>/dev/null; then
+        # so testing only for the directory would install a partial store.
+        mkdir -p "$staged" 2>/dev/null || {
             log_error "Staging failed: $desc (target preserved)"
-            return 1
-        fi
+            return 2
+        }
         if ! cp -rf "$src/." "$staged/" 2>/dev/null; then
             rm -rf "$staged" 2>/dev/null
             log_error "Staging copy failed: $desc (target preserved)"
-            return 1
+            return 2
         fi
     else
-        mkdir -p "$(dirname "$dst")" 2>/dev/null
         if ! cp -f "$src" "$staged" 2>/dev/null; then
             rm -f "$staged" 2>/dev/null
             log_error "Staging copy failed: $desc (target preserved)"
-            return 1
+            return 2
         fi
     fi
     if [ ! -e "$staged" ]; then
         rm -rf "$staged" 2>/dev/null
         log_error "Staging failed: $desc (target preserved)"
-        return 1
+        return 2
     fi
 
-    if [ -e "$dst" ] && [ -n "$BACKUP_DIR" ]; then
-        local bk="${BACKUP_DIR}/$(echo "$dst" | tr '/' '_')"
-        cp -rf "$dst" "$bk" 2>/dev/null || true
-    fi
-
-    if [ -e "$dst" ] && ! mv "$dst" "$old" 2>/dev/null; then
+    if ! backup_path_checked "$dst" "$desc"; then
         rm -rf "$staged" 2>/dev/null
-        log_error "Could not set aside target for: $desc"
-        return 1
+        return 2
     fi
-    if ! mv "$staged" "$dst" 2>/dev/null; then
-        [ -e "$old" ] && mv "$old" "$dst" 2>/dev/null
+    if ! atomic_replace_pairs "$desc" "$staged" "$dst"; then
         rm -rf "$staged" 2>/dev/null
-        log_error "Could not install: $desc (target restored)"
-        return 1
+        return 2
     fi
-    rm -rf "$old" 2>/dev/null
     log_ok "Copied: $desc"
     return 0
 }
@@ -718,7 +1012,7 @@ save_manifest() {
         local payload_files payload_bytes
         payload_files=$(find "${BACKUP_DIR}" -type f 2>/dev/null | wc -l)
         payload_bytes=$(du -sb "${BACKUP_DIR}" 2>/dev/null | awk '{print $1}')
-        cat > "${BACKUP_DIR}/manifest.txt" << MFEOF
+        if ! cat > "${BACKUP_DIR}/manifest.txt" << MFEOF
 TARGET=$target
 TARGET_PACKAGE=$target
 ENGINE=$engine
@@ -733,8 +1027,16 @@ PAYLOAD_FILES=$payload_files
 PAYLOAD_BYTES=$payload_bytes
 DATE=$(date)
 MFEOF
-        touch "${BACKUP_DIR}/COMPLETE" 2>/dev/null || true
+        then
+            log_error "Could not write backup manifest in $BACKUP_DIR"
+            return 1
+        fi
+        if ! touch "${BACKUP_DIR}/COMPLETE" 2>/dev/null; then
+            log_error "Could not mark backup complete in $BACKUP_DIR"
+            return 1
+        fi
     fi
+    return 0
 }
 
 # ============================================================
@@ -814,20 +1116,23 @@ perform_rollback() {
     fi
     rm -rf "$old_dir" 2>/dev/null
 
+    local restore_failed=0
     if [ "$engine" = "GECKO" ] || [ "$backup_kind" = "files" ]; then
         if [ -d "${backup_dir}/target_shared_prefs" ] && [ -n "$target_data_dir" ]; then
-            rm -rf "${target_data_dir}/shared_prefs" 2>/dev/null
-            mkdir -p "${target_data_dir}/shared_prefs" 2>/dev/null
-            cp -rf "${backup_dir}/target_shared_prefs/." \
-                "${target_data_dir}/shared_prefs/" 2>/dev/null || true
+            if ! replace_path_transactionally "${backup_dir}/target_shared_prefs" \
+                "${target_data_dir}/shared_prefs" "shared_prefs rollback"; then
+                restore_failed=1
+            fi
         fi
     else
         if [ -z "$target_base" ] && [ -n "$target_profile" ]; then
             target_base=$(dirname "$target_profile")
         fi
         if [ -n "$target_base" ] && [ -f "${backup_dir}/target_local_state/Local State" ]; then
-            cp -f "${backup_dir}/target_local_state/Local State" \
-                "${target_base}/Local State" 2>/dev/null || true
+            if ! replace_path_transactionally "${backup_dir}/target_local_state/Local State" \
+                "${target_base}/Local State" "Local State rollback"; then
+                restore_failed=1
+            fi
         fi
     fi
 
@@ -845,6 +1150,10 @@ perform_rollback() {
     else
         log_warn "Could not determine UID for $target_pkg; permissions not changed"
         perm_failed=1
+    fi
+    if [ "$restore_failed" -ne 0 ]; then
+        log_error "Rollback could not restore every preference file for $target_pkg"
+        return 1
     fi
     if [ "$perm_failed" -ne 0 ]; then
         log_warn "Rollback copied the backup but permissions need attention"

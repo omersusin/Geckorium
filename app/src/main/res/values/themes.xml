@@ -154,7 +154,7 @@
 
     <style name="TextAppearance.BrowserRelay.Mono" parent="TextAppearance.Material3.BodySmall">
         <item name="android:fontFamily">monospace</item>
-        <item name="android:textSize">10sp</item>
+        <item name="android:textSize">11sp</item>
         <item name="android:letterSpacing">0.01</item>
         <item name="android:textColor">@color/md_on_surface_variant</item>
     </style>
@@ -162,7 +162,7 @@
     <style name="TextAppearance.BrowserRelay.Eyebrow" parent="TextAppearance.Material3.LabelSmall">
         <item name="android:fontFamily">monospace</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textSize">10sp</item>
+        <item name="android:textSize">11sp</item>
         <item name="android:letterSpacing">0.14</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:textColor">@color/md_primary</item>

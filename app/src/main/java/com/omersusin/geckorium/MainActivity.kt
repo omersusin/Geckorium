@@ -38,6 +38,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.omersusin.geckorium.core.BrowserCatalog
+import com.omersusin.geckorium.core.DiagnosticInfo
+import com.omersusin.geckorium.core.DiagnosticSummary
+import com.omersusin.geckorium.core.InstallMode
+import com.omersusin.geckorium.core.SupportLinks
+import com.omersusin.geckorium.core.SupportPromptPolicy
+import com.omersusin.geckorium.core.SupportPromptStore
 import com.omersusin.geckorium.core.BrowserPaths
 import com.omersusin.geckorium.core.BrowserInspector
 import com.omersusin.geckorium.core.DataMover
@@ -70,6 +76,7 @@ import com.omersusin.geckorium.databinding.ItemExtensionBinding
 import com.omersusin.geckorium.databinding.ItemWarningBinding
 import com.omersusin.geckorium.databinding.SheetBrowserPickerBinding
 import com.omersusin.geckorium.databinding.SheetSettingsBinding
+import com.omersusin.geckorium.databinding.SheetSupportPromptBinding
 import com.omersusin.geckorium.model.BrowserType
 import com.omersusin.geckorium.model.MigrationResult
 import com.omersusin.geckorium.root.RootHelper
@@ -109,6 +116,8 @@ class MainActivity : AppCompatActivity() {
         const val STATE_SWITCH_ACCOUNT = "state_switch_account"
         const val STATE_ACCOUNT_CHOICE_SET = "state_account_choice_set"
         const val STATE_HAPTIC_FINISHED = "state_haptic_finished"
+
+        var launchCountRecorded = false
     }
 
     private lateinit var b: ActivityMainBinding
@@ -147,6 +156,8 @@ class MainActivity : AppCompatActivity() {
     private var migratedTarget: InstalledBrowser? = null
     private var migrationStartedAt = 0L
     private var lastFinishedShownAt = 0L
+    private var supportPromptShowing = false
+    private var lastAccessMode: RootHelper.AccessMode = RootHelper.AccessMode.NONE
     private var lastVmLogCount = 0
     private var lastRestoreLogCount = 0
     private var renderedPercent = -1
@@ -195,6 +206,10 @@ class MainActivity : AppCompatActivity() {
             LegacyPrefsMigrator.themeForStartup(appDatabase, legacyPrefs)
         )
         super.onCreate(savedInstanceState)
+        if (!launchCountRecorded) {
+            launchCountRecorded = true
+            runCatching { SupportPromptStore.recordLaunch(this, System.currentTimeMillis()) }
+        }
         val migrated = runCatching {
             LegacyPrefsMigrator.migrateIfNeeded(
                 appDatabase,
@@ -1302,6 +1317,7 @@ class MainActivity : AppCompatActivity() {
     private suspend fun refreshAccessNow(force: Boolean = false): Pair<Boolean, String> {
         if (force) RootHelper.invalidateRootCache()
         val mode = withContext(Dispatchers.IO) { RootHelper.accessMode() }
+        lastAccessMode = mode
         val root = mode == RootHelper.AccessMode.SU_ROOT ||
             mode == RootHelper.AccessMode.SHIZUKU_ROOT
         val label = accessLabelFor(mode)
@@ -1789,6 +1805,9 @@ class MainActivity : AppCompatActivity() {
         lastFinishedShownAt = state.finishedAt
         if (migrationViewModel.claimHistorySave()) {
             saveHistory(state.result, state.options, state.log, state.finishedAt)
+            if (state.result is MigrationResult.Success) {
+                runCatching { SupportPromptStore.recordSuccessfulTransfer(this) }
+            }
         }
         showResult(state.result, (state.finishedAt - state.startedAt).coerceAtLeast(0L))
         if (lastResultHapticAt != state.finishedAt) {
@@ -1801,6 +1820,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (extensionPreview == null) loadExtensionsOnly()
+        maybeShowSupportPrompt(state)
     }
 
     private fun renderRestoreRunning(state: MigrationViewModel.RestoreState.Running) {
@@ -2224,6 +2244,14 @@ class MainActivity : AppCompatActivity() {
         }
         binding.rowLanguage.setOnClickListener { showLanguageDialog() }
         binding.rowAppearance.setOnClickListener { showThemeDialog() }
+        binding.rowSupportContribute.setOnClickListener {
+            haptic(it)
+            showSupportContributeDialog()
+        }
+        binding.rowDeveloper.setOnClickListener {
+            haptic(it)
+            showDeveloperDialog()
+        }
         binding.btnCloseSettings.setOnClickListener { dialog.dismiss() }
         binding.btnSettingsRefresh.setOnClickListener {
             lifecycleScope.launch {
@@ -2353,6 +2381,211 @@ class MainActivity : AppCompatActivity() {
                 showButton(R.string.trestle_import_button)
             }
         }
+    }
+
+    private fun showSupportContributeDialog() {
+        val actions: List<Pair<Int, () -> Unit>> = listOf(
+            R.string.support_hub to { openExternalUrl(SupportLinks.SUPPORT_HUB_GECKORIUM) },
+            R.string.github_repo to { openExternalUrl(SupportLinks.GITHUB_REPO) },
+            R.string.report_bug to { showDiagnosticsDialog() },
+            R.string.request_feature to { openExternalUrl(SupportLinks.featureRequestUrl()) },
+            R.string.contribute_code to { openExternalUrl(SupportLinks.CONTRIBUTING) },
+            R.string.telegram_channel to { openExternalUrl(SupportLinks.TELEGRAM_CHANNEL) },
+            R.string.telegram_group to { openExternalUrl(SupportLinks.TELEGRAM_GROUP) },
+            R.string.diagnostic_summary to { showDiagnosticsDialog() }
+        )
+        val labels = actions.map { getString(it.first) }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_support_contribute)
+            .setMessage(R.string.settings_support_desc)
+            .setItems(labels) { _, which -> actions[which].second() }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun showDeveloperDialog() {
+        val actions = listOf(
+            R.string.developer_github to SupportLinks.DEVELOPER_GITHUB,
+            R.string.developer_instagram to SupportLinks.DEVELOPER_INSTAGRAM,
+            R.string.developer_x to SupportLinks.DEVELOPER_X,
+            R.string.developer_telegram to SupportLinks.DEVELOPER_TELEGRAM
+        )
+        val labels = actions.map { getString(it.first) }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_developer)
+            .setMessage(R.string.settings_developer_desc)
+            .setItems(labels) { _, which -> openExternalUrl(actions[which].second) }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun showDiagnosticsDialog() {
+        val info = buildDiagnosticInfo()
+        val summary = DiagnosticSummary.render(info)
+        val issueUrl = DiagnosticSummary.bugReportUrl(SupportLinks.GITHUB_NEW_ISSUE, info)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.diagnostics_title)
+            .setMessage(summary + "\n\n" + getString(R.string.diagnostics_note))
+            .setPositiveButton(R.string.diagnostics_open_issue) { _, _ ->
+                openExternalUrl(issueUrl)
+            }
+            .setNeutralButton(R.string.diagnostics_copy) { _, _ ->
+                copyToClipboard(getString(R.string.diagnostics_clipboard_label), summary)
+                toast(getString(R.string.diagnostics_copied))
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun buildDiagnosticInfo(): DiagnosticInfo {
+        val recent = runCatching { historyRepository.recent(1).firstOrNull() }.getOrNull()
+        val version = runCatching {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(
+                    packageName, PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(packageName, 0)
+            }
+            val name = info.versionName ?: getString(R.string.version_unknown)
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+            name to code
+        }.getOrElse { getString(R.string.version_unknown) to 0L }
+        return DiagnosticInfo(
+            appVersionName = version.first,
+            appVersionCode = version.second,
+            androidRelease = Build.VERSION.RELEASE.orEmpty(),
+            androidSdk = Build.VERSION.SDK_INT,
+            installMode = installModeFor(lastAccessMode),
+            sourceEngine = recent?.sourceEngine.orEmpty(),
+            targetEngine = recent?.targetEngine.orEmpty(),
+            lastStatus = recent?.status?.name.orEmpty(),
+            lastRoute = recent?.route.orEmpty()
+        )
+    }
+
+    private fun installModeFor(mode: RootHelper.AccessMode): InstallMode = when (mode) {
+        RootHelper.AccessMode.SU_ROOT -> InstallMode.ROOT_SU
+        RootHelper.AccessMode.SHIZUKU_ROOT -> InstallMode.SHIZUKU_ROOT
+        RootHelper.AccessMode.SHIZUKU_ADB -> InstallMode.SHIZUKU_ADB
+        RootHelper.AccessMode.SHIZUKU_NO_PERMISSION -> InstallMode.SHIZUKU_NO_PERMISSION
+        RootHelper.AccessMode.NONE -> InstallMode.NONE
+    }
+
+    private fun openExternalUrl(url: String) {
+        val target = url.trim()
+        if (!target.startsWith("https://") || target.any { it.isWhitespace() }) {
+            toast(getString(R.string.link_unavailable))
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            copyToClipboard(getString(R.string.link_clipboard_label), target)
+            toast(getString(R.string.link_fallback_copied))
+        }
+    }
+
+    private fun shareSupportText() {
+        val text = getString(R.string.support_prompt_share_text)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        try {
+            startActivity(Intent.createChooser(send, getString(R.string.support_prompt_share)))
+        } catch (_: Exception) {
+            copyToClipboard(getString(R.string.link_clipboard_label), text)
+            toast(getString(R.string.support_prompt_share_failed))
+        }
+    }
+
+    private fun copyToClipboard(label: String, text: String) {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+    }
+
+    private fun maybeShowSupportPrompt(state: MigrationViewModel.MigrationState.Finished) {
+        if (supportPromptShowing || isFinishing || isDestroyed) return
+        val data = runCatching { SupportPromptStore.read(this) }.getOrNull() ?: return
+        val now = System.currentTimeMillis()
+        val eligible = SupportPromptPolicy.shouldShow(
+            data = data,
+            nowMillis = now,
+            isSuccessResult = state.result is MigrationResult.Success,
+            isMigrating = isMigrating,
+            isRestoring = isRestoring
+        )
+        if (!eligible) return
+        supportPromptShowing = true
+        runCatching { SupportPromptStore.recordShown(this, now, versionName()) }
+        showSupportPromptSheet()
+    }
+
+    private fun showSupportPromptSheet() {
+        val binding = SheetSupportPromptBinding.inflate(layoutInflater)
+        val dialog = BottomSheetDialog(this)
+        dialog.setContentView(binding.root)
+
+        binding.btnSupportPromptMore.setOnClickListener {
+            val expand = binding.groupSupportPromptMore.visibility != View.VISIBLE
+            binding.groupSupportPromptMore.visibility = if (expand) View.VISIBLE else View.GONE
+            binding.btnSupportPromptMore.setText(
+                if (expand) R.string.support_prompt_less else R.string.support_prompt_more
+            )
+        }
+        val open: (String) -> Unit = { url ->
+            openExternalUrl(url)
+            dialog.dismiss()
+        }
+        binding.btnSupportPromptSupport.setOnClickListener {
+            open(SupportLinks.SUPPORT_HUB_GECKORIUM)
+        }
+        binding.btnSupportPromptStar.setOnClickListener { open(SupportLinks.GITHUB_REPO) }
+        binding.btnSupportPromptShare.setOnClickListener {
+            shareSupportText()
+            dialog.dismiss()
+        }
+        binding.btnSupportPromptContribute.setOnClickListener {
+            open(SupportLinks.CONTRIBUTING)
+        }
+        binding.btnSupportPromptBug.setOnClickListener {
+            open(
+                DiagnosticSummary.bugReportUrl(
+                    SupportLinks.GITHUB_NEW_ISSUE, buildDiagnosticInfo()
+                )
+            )
+        }
+        binding.btnSupportPromptFeature.setOnClickListener {
+            open(SupportLinks.featureRequestUrl())
+        }
+        binding.btnSupportPromptTelegram.setOnClickListener {
+            open(SupportLinks.TELEGRAM_GROUP)
+        }
+        binding.btnSupportPromptNotNow.setOnClickListener { dialog.dismiss() }
+        binding.btnSupportPromptNever.setOnClickListener {
+            runCatching {
+                SupportPromptStore.recordDontShowAgain(this, System.currentTimeMillis())
+            }
+            dialog.dismiss()
+        }
+        dialog.setOnDismissListener {
+            supportPromptShowing = false
+            runCatching {
+                SupportPromptStore.recordSnooze(this, System.currentTimeMillis())
+            }
+        }
+        dialog.show()
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
     }
 
     private fun themeLabel(): String = when (

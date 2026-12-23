@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="24dp">
+
+        <View
+            android:layout_width="32dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:background="@drawable/bg_sheet_handle" />
+
+        <TextView
+            android:id="@+id/txtSupportPromptTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/support_prompt_title"
+            android:textAppearance="@style/TextAppearance.Geckorium.Headline"
+            android:textSize="24sp" />
+
+        <TextView
+            android:id="@+id/txtSupportPromptBody"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/support_prompt_body"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSupportPromptSupport"
+            style="@style/Widget.Geckorium.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:minHeight="48dp"
+            android:text="@string/support_prompt_support" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSupportPromptStar"
+            style="@style/Widget.Geckorium.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/support_prompt_star" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSupportPromptShare"
+            style="@style/Widget.Geckorium.Button.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="48dp"
+            android:text="@string/support_prompt_share" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSupportPromptMore"
+            style="@style/Widget.Geckorium.Button.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:minHeight="48dp"
+            android:text="@string/support_prompt_more" />
+
+        <LinearLayout
+            android:id="@+id/groupSupportPromptMore"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSupportPromptContribute"
+                style="@style/Widget.Geckorium.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:minHeight="48dp"
+                android:text="@string/support_prompt_contribute" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSupportPromptBug"
+                style="@style/Widget.Geckorium.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="48dp"
+                android:text="@string/support_prompt_bug" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSupportPromptFeature"
+                style="@style/Widget.Geckorium.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="48dp"
+                android:text="@string/support_prompt_feature" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSupportPromptTelegram"
+                style="@style/Widget.Geckorium.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="48dp"
+                android:text="@string/support_prompt_telegram" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSupportPromptNotNow"
+                style="@style/Widget.Geckorium.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/support_prompt_not_now" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSupportPromptNever"
+                style="@style/Widget.Geckorium.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/support_prompt_never" />
+        </LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

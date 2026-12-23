@@ -100,7 +100,8 @@ class SettingsConsumerTest {
                             assertFalse(typed.validate("a".repeat(range.maxLength + 1)))
                         }
                         is SettingRange.MaxLength -> {
-                            assertTrue(typed.validate(spec.defaultValue))
+                            val default = spec.defaultValue as String
+                            assertTrue(typed.validate(default))
                             assertFalse(typed.validate("a".repeat(range.max + 1)))
                         }
                         else -> error("${spec.key} has incompatible range ${spec.range}")

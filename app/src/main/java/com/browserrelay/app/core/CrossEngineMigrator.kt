@@ -760,12 +760,14 @@ class CrossEngineMigrator(private val context: Context) {
                         lines,
                         "$WORK_DIR/extension_bridge_$stamp.txt"
                     )
-                    if (bridgePath != null) warnings.add("Extension bridge log: $bridgePath")
+                    if (bridgePath != null) {
+                        warnings.add("Extension bridge log: $bridgePath")
+                    }
                 }
             } else {
                 warnings.add("Could not write the extension report to $WORK_DIR.")
-                null
             }
+            path
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

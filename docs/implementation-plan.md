@@ -84,7 +84,21 @@ Mark `complete` only after the phase's acceptance checks were actually run.
       (run 51417642954 green on a40e9fb)
 - [x] Phase 4: Selective category transfer and WebView conversion wiring.
       (run 51420714116 green on 0342c06)
-- [ ] Phase 5: Selective extension pipeline (same/cross engine).
+- [x] Phase 5: Selective extension pipeline (same/cross engine).
+      (run 51423493979 green on 559b866)
 - [ ] Phase 6: Four-tab shell, Home, History, Settings UI.
 - [ ] Phase 7: Transfer flow, extension selection, preflight, recovery UI.
 - [ ] Phase 8: Cleanup, performance, CI and device verification matrix.
+
+## Geckorium rebrand and fresh UI/UX handoff
+
+The owner locked the full Geckorium rebrand, package rename,
+`com.omersusin.geckorium`, version `3.0.0`/`26`, GPL-3.0-or-later and MIT
+support-site licenses, copyright `Ömer Süsin, 2026`, icon/design system reset,
+Support Hub, community/privacy docs, diagnostics, non-root policy and Trestle
+data/backup adoption on 2026-12-23. Phases 6-8 above remain pending and must be
+executed after the rebrand foundation and after the fresh Geckorium design
+system is approved. Read `docs/geckorium-rebrand-handoff.md` first in a new
+session; it is the durable source for all locked decisions, audit evidence,
+new design requirements and implementation order. The legacy warm paper/ink/
+burnt-orange/sage palette and visual language are rejected.

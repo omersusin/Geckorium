@@ -359,6 +359,191 @@ gecko_session_compatible() {
     return 0
 }
 
+# Merge an Android SharedPreferences XML file without dropping keys that
+# belong only to the target app. Source entries replace target entries with
+# the same name; keys in skip-keys keep the target value (and are not added
+# when the target does not have them). Handles one-line values and multi-line
+# <set> blocks.
+gecko_merge_prefs_xml() {
+    local src="$1" dst="$2" out="$3" skip="${4:-}"
+    [ -f "$src" ] || return 1
+    grep -q '<map' "$src" 2>/dev/null || return 1
+    grep -q '</map>' "$src" 2>/dev/null || return 1
+    local header="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
+    local tmp="${out}.trestle-tmp.$$"
+    rm -f "$tmp" 2>/dev/null
+    awk -v skip="$skip" -v srcfile="$src" -v dstfile="$dst" -v header="$header" '
+        function store(key, block, is_src) {
+            if (is_src) {
+                if (!(key in s_seen)) {
+                    s_n++
+                    s_order[s_n] = key
+                    s_seen[key] = 1
+                }
+                s_block[key] = block
+            } else {
+                if (!(key in t_seen)) {
+                    t_n++
+                    t_order[t_n] = key
+                    t_seen[key] = 1
+                }
+                t_block[key] = block
+            }
+        }
+        function parse_file(file, is_src,    line, ltrim, tag, key, block, in_entry, close_tag) {
+            in_entry = 0
+            block = ""
+            while ((getline line < file) > 0) {
+                if (in_entry) {
+                    block = block "\n" line
+                    if (index(line, close_tag) > 0) {
+                        store(key, block, is_src)
+                        in_entry = 0
+                    }
+                    continue
+                }
+                ltrim = line
+                sub(/^[ \t]+/, "", ltrim)
+                if (ltrim !~ /^<[A-Za-z]+[ \t]+name="/) continue
+                tag = ltrim
+                sub(/^</, "", tag)
+                sub(/[ \t\/>].*$/, "", tag)
+                key = ltrim
+                sub(/^<[A-Za-z]+[ \t]+name="/, "", key)
+                sub(/".*$/, "", key)
+                if (is_src && (key in skip_set)) continue
+                block = line
+                if (ltrim ~ /\/>[ \t]*$/ || index(ltrim, "</" tag ">") > 0) {
+                    store(key, block, is_src)
+                } else {
+                    close_tag = "</" tag ">"
+                    in_entry = 1
+                }
+            }
+            close(file)
+        }
+        BEGIN {
+            n = split(skip, skip_arr, " ")
+            for (i = 1; i <= n; i++) {
+                if (skip_arr[i] != "") skip_set[skip_arr[i]] = 1
+            }
+            parse_file(dstfile, 0)
+            parse_file(srcfile, 1)
+            print header
+            print "<map>"
+            for (i = 1; i <= t_n; i++) {
+                k = t_order[i]
+                if (k in s_block) print s_block[k]
+                else print t_block[k]
+            }
+            for (i = 1; i <= s_n; i++) {
+                k = s_order[i]
+                if (!(k in t_seen)) print s_block[k]
+            }
+            print "</map>"
+        }
+    ' > "$tmp" 2>/dev/null || {
+        rm -f "$tmp" 2>/dev/null
+        return 1
+    }
+    if [ ! -s "$tmp" ] || ! grep -q '<map>' "$tmp" 2>/dev/null || \
+       ! grep -q '</map>' "$tmp" 2>/dev/null; then
+        rm -f "$tmp" 2>/dev/null
+        return 1
+    fi
+    mv -f "$tmp" "$out" 2>/dev/null || {
+        rm -f "$tmp" 2>/dev/null
+        return 1
+    }
+    return 0
+}
+
+# Merge user-facing Gecko preferences from prefs.js. Only allowlisted
+# preference names move; caches, telemetry timestamps, device IDs, extension
+# state and profile/account-bound sync internals stay target-local.
+gecko_merge_prefs_js() {
+    local src="$1" dst="$2" out="$3"
+    [ -f "$src" ] || return 1
+    local tmp="${out}.trestle-tmp.$$"
+    rm -f "$tmp" 2>/dev/null
+    awk -v srcfile="$src" -v dstfile="$dst" '
+        function wanted(k) {
+            if (k == "intl.accept_languages") return 1
+            if (k == "intl.locale.requested") return 1
+            if (k == "network.dns.disablePrefetch") return 1
+            if (k == "network.http.speculative-parallel-limit") return 1
+            if (k == "network.prefetch-next") return 1
+            if (k == "reader.parse-on-load.enabled") return 1
+            if (k == "media.eme.enabled") return 1
+            if (k == "pdfjs.enabledCache.state") return 1
+            if (k ~ /^privacy\.trackingprotection\./) return 1
+            if (k ~ /^privacy\.globalprivacycontrol\./) return 1
+            if (k ~ /^privacy\.bounceTrackingProtection\./) return 1
+            if (k ~ /^doh-rollout\./) return 1
+            if (k ~ /^browser\.translations\./) return 1
+            if (k ~ /^browser\.search\./) return 1
+            if (k ~ /^browser\.ai\.control\./) return 1
+            if (k ~ /^font\.size\./ || k ~ /^font\.minimum-size\./) return 1
+            if (k ~ /^media\.autoplay\./) return 1
+            if (k ~ /^accessibility\./) return 1
+            return 0
+        }
+        function pref_key(line,    k) {
+            if (line !~ /^[ \t]*user_pref\("/) return ""
+            k = line
+            sub(/^[ \t]*user_pref\("/, "", k)
+            sub(/".*$/, "", k)
+            return k
+        }
+        BEGIN {
+            s_n = 0
+            while ((getline line < srcfile) > 0) {
+                k = pref_key(line)
+                if (k == "" || !wanted(k)) continue
+                s_line[k] = line
+                if (!(k in s_seen)) {
+                    s_n++
+                    s_order[s_n] = k
+                    s_seen[k] = 1
+                }
+            }
+            close(srcfile)
+            t_n = 0
+            while ((getline line < dstfile) > 0) {
+                t_n++
+                t_lines[t_n] = line
+                k = pref_key(line)
+                t_keys[t_n] = k
+                if (k != "") t_orig[k] = 1
+            }
+            close(dstfile)
+            for (i = 1; i <= t_n; i++) {
+                k = t_keys[i]
+                if (k != "" && (k in s_line)) {
+                    if (!(k in replaced)) {
+                        print s_line[k]
+                        replaced[k] = 1
+                    }
+                } else {
+                    print t_lines[i]
+                }
+            }
+            for (i = 1; i <= s_n; i++) {
+                k = s_order[i]
+                if (!(k in t_orig)) print s_line[k]
+            }
+        }
+    ' > "$tmp" 2>/dev/null || {
+        rm -f "$tmp" 2>/dev/null
+        return 1
+    }
+    mv -f "$tmp" "$out" 2>/dev/null || {
+        rm -f "$tmp" 2>/dev/null
+        return 1
+    }
+    return 0
+}
+
 # Copy logins.json/key4.db as one unit. key4.db decrypts logins.json, so the
 # pair may only move when the target has no logins of its own. An incomplete
 # source pair is skipped instead of leaving an unreadable logins.json behind.

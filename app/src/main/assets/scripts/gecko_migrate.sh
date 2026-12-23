@@ -116,6 +116,36 @@ is_firefox_family_target() {
     return 1
 }
 
+# Fenix-derived browsers share the same preference schema even when their
+# package-named settings file differs. Merge into the target's own file so
+# fork-specific keys (setup_complete, profile_ext_*, ...) survive.
+is_fenix_settings_target() {
+    if is_firefox_family_target "$1"; then
+        return 0
+    fi
+    case "$1" in
+        io.github.forkmaintainers.iceraven|net.waterfox.android.release)
+            return 0
+            ;;
+    esac
+    return 1
+}
+
+merge_target_shared_pref() {
+    local src="$1" dst="$2" label="$3" skip="$4"
+    local staged="${dst}.trestle-new"
+    rm -f "$staged" 2>/dev/null
+    if gecko_merge_prefs_xml "$src" "$dst" "$staged" "$skip"; then
+        if mv -f "$staged" "$dst" 2>/dev/null; then
+            log_ok "Merged settings: $label"
+            return 0
+        fi
+    fi
+    rm -f "$staged" 2>/dev/null
+    log_warn "Could not merge $label; target settings preserved"
+    return 1
+}
+
 cleanup_fxa_temp() {
     rm -f "${WORK_DIR}/.fxa_plain_"* "${WORK_DIR}/.fxa_bridge_"* 2>/dev/null || true
 }
@@ -846,6 +876,32 @@ main() {
         fi
     done
 
+    # --- Gecko profile user preferences (prefs.js) ---
+    # Tracking protection, language, search region, DoH and similar user
+    # preferences live here rather than in Android SharedPreferences. Merge
+    # only user-facing allowlisted keys; caches, telemetry timestamps, profile
+    # IDs and extension state stay target-local.
+    local merge_src_prefs="${src_profile}/prefs.js"
+    [ -f "$merge_src_prefs" ] || merge_src_prefs="${src_files}/prefs.js"
+    local merge_dst_prefs="${dst_profile}/prefs.js"
+    if [ -f "$merge_src_prefs" ]; then
+        local merged_prefs="${merge_dst_prefs}.trestle-new"
+        rm -f "$merged_prefs" 2>/dev/null
+        if gecko_merge_prefs_js "$merge_src_prefs" "$merge_dst_prefs" "$merged_prefs"; then
+            if mv -f "$merged_prefs" "$merge_dst_prefs" 2>/dev/null; then
+                log_ok "User preferences merged: prefs.js"
+            else
+                rm -f "$merged_prefs" 2>/dev/null
+                log_warn "Could not write merged prefs.js; target preferences preserved"
+            fi
+        else
+            rm -f "$merged_prefs" 2>/dev/null
+            log_warn "Could not merge prefs.js; target preferences preserved"
+        fi
+    else
+        log_info "Source prefs.js not present; target preferences preserved"
+    fi
+
     # ==== PHASE 4: Extensions ====
     log_info "PHASE 4: EXTENSION MIGRATION"
 
@@ -1073,6 +1129,14 @@ main() {
         fi
     fi
 
+    # The signed-in flag and device/launcher state must describe the target,
+    # not the source. Sync toggles only follow a usable account transfer;
+    # otherwise the target keeps its own account settings.
+    local prefs_merge_skip="pref_key_fxa_signed_in pref_key_default_browser pref_key_search_widget_ids pref_key_search_widget_installed_2"
+    if [ "$account_transferable" != "1" ]; then
+        prefs_merge_skip="$prefs_merge_skip pref_key_override_fxa_server pref_key_sync_address pref_key_sync_bookmarks pref_key_sync_credit_cards pref_key_sync_device_name pref_key_sync_enable_sync pref_key_sync_history pref_key_sync_logins pref_key_sync_tabs pref_key_sync_debug_scope_authorization_entrypoint pref_key_sync_debug_scope_authorization_scopes"
+    fi
+
     if [ -d "$src_sp" ]; then
         mkdir -p "$dst_sp" 2>/dev/null
         for f in "$src_sp"/*; do
@@ -1086,23 +1150,24 @@ main() {
                     continue
                     ;;
                 "fenix_preferences.xml")
-                    # Fenix keeps pref_key_fxa_signed_in here. Copy it only
-                    # when we are also copying a usable account state, so the
-                    # target can never claim to be signed in without a state.
-                    if [ "$account_transferable" = "1" ]; then
-                        safe_cp "$f" "${dst_sp}/${fname}" "shared_pref: $fname"
+                    # Fenix keeps most UI settings and pref_key_fxa_signed_in
+                    # here. Merge instead of copying over the whole file so
+                    # target-only keys survive.
+                    if is_fenix_settings_target "$DST"; then
+                        merge_target_shared_pref "$f" "${dst_sp}/${fname}" "$fname" "$prefs_merge_skip"
                     else
-                        log_info "Keeping target Fenix settings (no transferable account state)"
+                        log_info "Keeping target settings (not a Fenix settings target)"
                     fi
                     continue
                     ;;
                 "${SRC}_preferences.xml")
-                    # Older Firefox builds name the settings file after the
-                    # package. Rename it only for Firefox-family targets: a
-                    # third-party Gecko fork has different settings keys and
-                    # would lose setup_complete/profile_ext_* if overwritten.
-                    if [ "$account_transferable" = "1" ] && is_firefox_family_target "$DST"; then
-                        safe_cp "$f" "${dst_sp}/${DST}_preferences.xml" "settings (renamed)"
+                    # Package-named settings (sync toggles, autofill, privacy,
+                    # homepage, toolbar, ...). Fenix forks such as Iceraven use
+                    # their own file name but the same keys, so merge the
+                    # source keys into the target's namespace while preserving
+                    # target-only setup/extension state.
+                    if is_fenix_settings_target "$DST"; then
+                        merge_target_shared_pref "$f" "${dst_sp}/${DST}_preferences.xml" "settings ($DST)" "$prefs_merge_skip"
                     else
                         log_info "Keeping target settings ($DST)"
                     fi
@@ -1164,11 +1229,11 @@ main() {
             log_warn "Firefox Account state could not be staged; target account preserved"
         fi
         [ -n "$src_decrypted" ] && rm -f "$src_decrypted" 2>/dev/null
-        for n in FxaDeviceSettingsCache.xml SyncAuthInfoCache.xml syncPrefs.xml syncEngines.xml sync.logins.prefs.xml mozac_feature_accounts_push.xml; do
-            [ -f "$src_sp/$n" ] && safe_cp "$src_sp/$n" "$dst_sp/$n" "sync pref: $n"
-        done
         if [ "$account_written" = "1" ] && \
            gecko_fxa_state_present "${dst_sp}/fxaAppState.xml"; then
+            for n in FxaDeviceSettingsCache.xml SyncAuthInfoCache.xml syncPrefs.xml syncEngines.xml sync.logins.prefs.xml mozac_feature_accounts_push.xml; do
+                [ -f "$src_sp/$n" ] && safe_cp "$src_sp/$n" "$dst_sp/$n" "sync pref: $n"
+            done
             if [ ! -f "${dst_sp}/fenix_preferences.xml" ]; then
                 # A very fresh target may not have created its settings file
                 # yet. Without this flag Fenix draws the account card as

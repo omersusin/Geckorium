@@ -132,6 +132,14 @@ shelling out to `sqlite3`, which is missing on many Android systems.
   account XML to the target. The key itself is never exported or moved, and
   tokens are not written to logs. If a device blocks the helper, the app reports
   the bridge reason and keeps the target account untouched.
+- Same-engine browser settings are merged instead of replacing the target's
+  files. Fenix/Fennec/Iceraven-family `fenix_preferences.xml` and package-named
+  preference stores keep target-only keys such as `setup_complete` and
+  `profile_ext_*` while importing source settings (toolbar, homepage, privacy,
+  autofill, sync toggles when the account transfer succeeded, ...). Profile
+  `prefs.js` merges only user-facing preferences such as tracking protection,
+  language, search region, DoH and autoplay; caches, device IDs, telemetry
+  timestamps, extension state and account-bound sync internals stay target-local.
 - Same-engine open tabs are restored from the engine session files. Fenix open
   tabs use `mozilla_components_session_storage_gecko.json` (with an AtomicFile
   `.bak` fallback); `tabs.sqlite` alone is not the live session. Trestle checks

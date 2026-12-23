@@ -32,7 +32,7 @@ class ScriptProtocolTest {
         assertNull(ScriptProtocol.parse("EV\t1\t0\tSTART\tTRANSFER\tsrc\tRUNNING"))
         assertNull(ScriptProtocol.parse("EV\tx\t0\tSTART\tTRANSFER\tsrc\tRUNNING\t0"))
         assertNull(ScriptProtocol.parse("EV\t1\t0\tSTART\tTRANSFER\tsrc\tRUNNING\t-1"))
-        assertNull(ScriptProtocol.parse("EV\t1\t0\tBAD\tFIELD\tWITH\tTAB\t0"))
+        assertNull(ScriptProtocol.parse("EV\t1\t0\tBAD\tFIELD\tWITH\tTAB\tSTATUS\t0"))
         assertNull(ScriptProtocol.parse("EV\t1\t0\tCODE\tTYPE\tID\tSTATUS\nEXTRA\t0"))
     }
 

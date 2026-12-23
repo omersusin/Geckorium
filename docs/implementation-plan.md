@@ -80,7 +80,8 @@ Mark `complete` only after the phase's acceptance checks were actually run.
       (run 51273938219 green on 06bb270)
 - [x] Phase 2: Settings + History SQLite repositories and legacy migration.
       (run 51278408108 green on 1e41268)
-- [ ] Phase 3: Script protocol, SQLite snapshot, backup v2, rollback guards.
+- [x] Phase 3: Script protocol, SQLite snapshot, backup v2, rollback guards.
+      (run 51417642954 green on a40e9fb)
 - [ ] Phase 4: Selective category transfer and WebView conversion wiring.
 - [ ] Phase 5: Selective extension pipeline (same/cross engine).
 - [ ] Phase 6: Four-tab shell, Home, History, Settings UI.

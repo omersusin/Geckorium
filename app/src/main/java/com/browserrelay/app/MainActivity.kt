@@ -517,10 +517,10 @@ class MainActivity : AppCompatActivity() {
             is MigrationResult.Progress -> ""
         }
         val selectedCategories = buildList {
-            add(TransferCategory.HISTORY.name)
-            add(TransferCategory.BOOKMARKS.name)
-            add(TransferCategory.PASSWORDS.name)
-            add(TransferCategory.COOKIES.name)
+            if (options.includeHistory) add(TransferCategory.HISTORY.name)
+            if (options.includeBookmarks) add(TransferCategory.BOOKMARKS.name)
+            if (options.includePasswords) add(TransferCategory.PASSWORDS.name)
+            if (options.includeCookies) add(TransferCategory.COOKIES.name)
             if (options.includeOpenTabs) add(TransferCategory.OPEN_TABS.name)
             if (options.includeExtensions) add(TransferCategory.EXTENSIONS.name)
             if (options.copyFirefoxAccount &&

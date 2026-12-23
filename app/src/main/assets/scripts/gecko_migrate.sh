@@ -22,6 +22,10 @@ MIGRATE_EXTENSIONS="${4:-1}"
 MIGRATE_TABS="${5:-1}"
 MIGRATOR_PKG="${6:-com.browserrelay.app}"
 MIGRATOR_APK="${7:-}"
+MIGRATE_HISTORY="${8:-1}"
+MIGRATE_BOOKMARKS="${9:-1}"
+MIGRATE_COOKIES="${10:-1}"
+MIGRATE_PASSWORDS="${11:-1}"
 BRIDGE_CLASS="com.browserrelay.app.core.FxaKeystoreBridge"
 
 G_PROFILE=""
@@ -607,7 +611,7 @@ main() {
     log_info "  Gecko Migration v9 (Fenix compatible)"
     log_info "  Source: $SRC"
     log_info "  Target: $DST"
-    log_info "  Options: account=$MIGRATE_ACCOUNT extensions=$MIGRATE_EXTENSIONS tabs=$MIGRATE_TABS"
+    log_info "  Options: account=$MIGRATE_ACCOUNT history=$MIGRATE_HISTORY bookmarks=$MIGRATE_BOOKMARKS cookies=$MIGRATE_COOKIES passwords=$MIGRATE_PASSWORDS extensions=$MIGRATE_EXTENSIONS tabs=$MIGRATE_TABS"
     log_info "  Android: $(getprop ro.build.version.release 2>/dev/null) (SDK $(getprop ro.build.version.sdk 2>/dev/null))"
     log_info "  UID: $(id 2>/dev/null)"
     log_info "  SELinux: $(getenforce 2>/dev/null || echo unknown)"
@@ -754,27 +758,41 @@ main() {
     # survive a migration. The source copy is staged next to the target and
     # merged by the app once the shell phase has finished.
     local src_places dst_places
-    src_places=$(gecko_src_path "places.sqlite" 2>/dev/null || true)
-    if [ -n "$src_places" ]; then
-        dst_places=$(gecko_dst_path "places.sqlite")
-        log_info "places.sqlite: $src_places -> $dst_places"
-        stage_gecko_merge_db "$src_places" "$dst_places" "places"
+    if [ "$MIGRATE_HISTORY" = "1" ] || [ "$MIGRATE_BOOKMARKS" = "1" ]; then
+        src_places=$(gecko_src_path "places.sqlite" 2>/dev/null || true)
+        if [ -n "$src_places" ]; then
+            dst_places=$(gecko_dst_path "places.sqlite")
+            log_info "places.sqlite: $src_places -> $dst_places"
+            local places_kind="places"
+            if [ "$MIGRATE_HISTORY" = "1" ] && [ "$MIGRATE_BOOKMARKS" != "1" ]; then
+                places_kind="places_history"
+            elif [ "$MIGRATE_HISTORY" != "1" ] && [ "$MIGRATE_BOOKMARKS" = "1" ]; then
+                places_kind="places_bookmarks"
+            fi
+            stage_gecko_merge_db "$src_places" "$dst_places" "$places_kind"
+        fi
+    else
+        log_info "History and bookmarks not selected; target places.sqlite preserved"
     fi
 
     # --- logins.json + key4.db (Passwords) ---
     local src_file dst_file
     local src_logins src_key4 dst_logins dst_key4
-    src_logins=$(gecko_src_path "logins.json" 2>/dev/null || true)
-    if [ -n "$src_logins" ]; then
-        src_key4=$(gecko_src_path "key4.db" 2>/dev/null || true)
-        dst_logins=$(gecko_dst_path "logins.json")
-        dst_key4=$(gecko_dst_path "key4.db")
-        local logins_rc=0
-        gecko_copy_logins_if_safe \
-            "$src_logins" "${src_key4:-}" "$dst_logins" "$dst_key4" || logins_rc=$?
-        if [ "$logins_rc" -ge 2 ]; then
-            log_error "Passwords were not copied; target passwords were preserved"
+    if [ "$MIGRATE_PASSWORDS" = "1" ]; then
+        src_logins=$(gecko_src_path "logins.json" 2>/dev/null || true)
+        if [ -n "$src_logins" ]; then
+            src_key4=$(gecko_src_path "key4.db" 2>/dev/null || true)
+            dst_logins=$(gecko_dst_path "logins.json")
+            dst_key4=$(gecko_dst_path "key4.db")
+            local logins_rc=0
+            gecko_copy_logins_if_safe \
+                "$src_logins" "${src_key4:-}" "$dst_logins" "$dst_key4" || logins_rc=$?
+            if [ "$logins_rc" -ge 2 ]; then
+                log_error "Passwords were not copied; target passwords were preserved"
+            fi
         fi
+    else
+        log_info "Passwords not selected; target passwords preserved"
     fi
 
     # --- Open tabs (optional) ---
@@ -914,11 +932,7 @@ main() {
     # Database-like files that cannot be merged safely yet are still replaced;
     # the pre-migration backup keeps the old copy. places/cookies/formhistory
     # use the merge path below so the target's own data survives.
-    for f in \
-        favicons.sqlite \
-        cert9.db content-prefs.sqlite \
-        webappsstore.sqlite \
-    ; do
+    for f in cert9.db content-prefs.sqlite; do
         src_file=$(gecko_src_path "$f" 2>/dev/null || true)
         if [ -n "$src_file" ]; then
             dst_file=$(gecko_dst_path "$f")
@@ -926,8 +940,40 @@ main() {
         fi
     done
 
+    if [ "$MIGRATE_HISTORY" = "1" ]; then
+        src_file=$(gecko_src_path "favicons.sqlite" 2>/dev/null || true)
+        if [ -n "$src_file" ]; then
+            dst_file=$(gecko_dst_path "favicons.sqlite")
+            copy_db_with_sidecars "$src_file" "$dst_file" "favicons.sqlite"
+        fi
+    else
+        log_info "History favicons not selected; target favicons preserved"
+    fi
+
+    if [ "$MIGRATE_COOKIES" = "1" ]; then
+        src_file=$(gecko_src_path "webappsstore.sqlite" 2>/dev/null || true)
+        if [ -n "$src_file" ]; then
+            dst_file=$(gecko_dst_path "webappsstore.sqlite")
+            copy_db_with_sidecars "$src_file" "$dst_file" "webappsstore.sqlite"
+        fi
+    else
+        log_info "Cookies not selected; target web storage preserved"
+    fi
+
     # --- cookies.sqlite + formhistory.sqlite + permissions.sqlite (merged) ---
     for f in cookies.sqlite formhistory.sqlite permissions.sqlite; do
+        case "$f" in
+            cookies.sqlite|permissions.sqlite)
+                if [ "$MIGRATE_COOKIES" != "1" ]; then
+                    continue
+                fi
+                ;;
+            formhistory.sqlite)
+                if [ "$MIGRATE_HISTORY" != "1" ]; then
+                    continue
+                fi
+                ;;
+        esac
         src_file=$(gecko_src_path "$f" 2>/dev/null || true)
         if [ -n "$src_file" ]; then
             dst_file=$(gecko_dst_path "$f")

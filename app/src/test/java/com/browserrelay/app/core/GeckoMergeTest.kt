@@ -23,6 +23,16 @@ class GeckoMergeTest {
     }
 
     @Test
+    fun parsesSelectivePlacesKinds() {
+        val manifest = """
+            places_history	/data/local/tmp/a	/data/data/a/places.sqlite
+            places_bookmarks	/data/local/tmp/b	/data/data/b/places.sqlite
+        """.trimIndent()
+        val pending = GeckoMerge.parseManifest(manifest)
+        assertEquals(listOf("places_history", "places_bookmarks"), pending.map { it.kind })
+    }
+
+    @Test
     fun ignoresUnknownKindsAndMalformedLines() {
         val manifest = """
             places	/data/x	/data/y

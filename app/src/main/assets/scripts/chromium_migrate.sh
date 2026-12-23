@@ -10,10 +10,16 @@ fi
 
 SRC="$1"
 DST="$2"
-# $3 = account (unused for Chromium), $4 = extensions, $5 = open tabs
+# $3 = account (unused for Chromium), $4 = extensions, $5 = open tabs,
+# $6 = Trestle package, $7 = Trestle APK, $8 = history, $9 = bookmarks,
+# $10 = cookies, $11 = passwords
 MIGRATE_ACCOUNT="${3:-1}"
 MIGRATE_EXTENSIONS="${4:-1}"
 MIGRATE_TABS="${5:-1}"
+MIGRATE_HISTORY="${8:-1}"
+MIGRATE_BOOKMARKS="${9:-1}"
+MIGRATE_COOKIES="${10:-1}"
+MIGRATE_PASSWORDS="${11:-1}"
 
 G_BASE=""
 G_PROFILE=""
@@ -202,7 +208,7 @@ main() {
     log_info "  Chromium Migration v4"
     log_info "  Source: $SRC"
     log_info "  Target: $DST"
-    log_info "  Options: extensions=$MIGRATE_EXTENSIONS tabs=$MIGRATE_TABS"
+    log_info "  Options: history=$MIGRATE_HISTORY bookmarks=$MIGRATE_BOOKMARKS cookies=$MIGRATE_COOKIES passwords=$MIGRATE_PASSWORDS extensions=$MIGRATE_EXTENSIONS tabs=$MIGRATE_TABS"
     log_info "============================================"
 
     check_root
@@ -306,13 +312,16 @@ main() {
     if [ -f "${src_profile}/Secure Preferences" ]; then
         log_warn "Secure Preferences not copied: its HMACs are bound to the source package. Target settings stay valid."
     fi
-    if [ -f "${src_profile}/Login Data" ]; then
+    if [ "$MIGRATE_PASSWORDS" = "1" ] && [ -f "${src_profile}/Login Data" ]; then
         log_warn "Chromium passwords (Login Data) not copied: password_value is encrypted with Android Keystore and cannot be decrypted in another app. Use the browser's own export/import or Google Password Manager."
+    elif [ "$MIGRATE_PASSWORDS" != "1" ]; then
+        log_info "Passwords not selected; target passwords preserved"
     fi
 
     # Chrome moved cookies to Default/Network/Cookies years ago. A source
     # Chrome and a target fork can disagree about which layout is current, so
     # write the newest source database into every target layout that exists.
+    if [ "$MIGRATE_COOKIES" = "1" ]; then
     local src_ck_modern="${src_profile}/Network/Cookies"
     local src_ck_legacy="${src_profile}/Cookies"
     local dst_ck_modern="${dst_profile}/Network/Cookies"
@@ -332,9 +341,27 @@ main() {
             copy_db_with_sidecars "$src_ck_legacy" "$dst_ck_modern" "Network/Cookies (modern layout)"
         fi
     fi
+    else
+        log_info "Cookies not selected; target cookies preserved"
+    fi
 
-    safe_cp "${src_profile}/Bookmarks" "${dst_profile}/Bookmarks" "Bookmarks"
+    if [ "$MIGRATE_BOOKMARKS" = "1" ]; then
+        safe_cp "${src_profile}/Bookmarks" "${dst_profile}/Bookmarks" "Bookmarks"
 
+        # Chrome writes Bookmarks.bak on the first edit. If Bookmarks is absent
+        # (fresh sync, interrupted write), the .bak is still a valid source.
+        if [ ! -f "${dst_profile}/Bookmarks" ] && [ -f "${src_profile}/Bookmarks.bak" ]; then
+            safe_cp "${src_profile}/Bookmarks.bak" "${dst_profile}/Bookmarks" "Bookmarks (from .bak)"
+        fi
+
+        # A stale target .bak can make Chromium discard the newly written
+        # Bookmarks file on next launch. The original is already in BACKUP_DIR.
+        rm -f "${dst_profile}/Bookmarks.bak" "${dst_profile}/Bookmarks.tmp" 2>/dev/null
+    else
+        log_info "Bookmarks not selected; target bookmarks preserved"
+    fi
+
+    if [ "$MIGRATE_HISTORY" = "1" ]; then
     for f in \
         History "Web Data" \
         Favicons "Top Sites" Shortcuts \
@@ -342,16 +369,9 @@ main() {
     ; do
         copy_db_with_sidecars "${src_profile}/${f}" "${dst_profile}/${f}" "$f"
     done
-
-    # Chrome writes Bookmarks.bak on the first edit. If Bookmarks is absent
-    # (fresh sync, interrupted write), the .bak is still a valid source.
-    if [ ! -f "${dst_profile}/Bookmarks" ] && [ -f "${src_profile}/Bookmarks.bak" ]; then
-        safe_cp "${src_profile}/Bookmarks.bak" "${dst_profile}/Bookmarks" "Bookmarks (from .bak)"
+    else
+        log_info "History not selected; target history preserved"
     fi
-
-    # A stale target .bak can make Chromium discard the newly written
-    # Bookmarks file on next launch. The original is already in BACKUP_DIR.
-    rm -f "${dst_profile}/Bookmarks.bak" "${dst_profile}/Bookmarks.tmp" 2>/dev/null
 
     # ---- PHASE 2 ----
     log_info "PHASE 2: OPEN-TAB / SESSION MIGRATION"
@@ -481,10 +501,14 @@ main() {
     log_info "PHASE 6: WEB STORAGE"
     check_protocol_control
 
-    safe_cp "${src_profile}/Local Storage" "${dst_profile}/Local Storage" "Local Storage/"
-    safe_cp "${src_profile}/IndexedDB" "${dst_profile}/IndexedDB" "IndexedDB/"
-    safe_cp "${src_profile}/databases" "${dst_profile}/databases" "WebSQL/"
-    safe_cp "${src_profile}/Session Storage" "${dst_profile}/Session Storage" "Session Storage/"
+    if [ "$MIGRATE_COOKIES" = "1" ]; then
+        safe_cp "${src_profile}/Local Storage" "${dst_profile}/Local Storage" "Local Storage/"
+        safe_cp "${src_profile}/IndexedDB" "${dst_profile}/IndexedDB" "IndexedDB/"
+        safe_cp "${src_profile}/databases" "${dst_profile}/databases" "WebSQL/"
+        safe_cp "${src_profile}/Session Storage" "${dst_profile}/Session Storage" "Session Storage/"
+    else
+        log_info "Cookies and web storage not selected; target web storage preserved"
+    fi
 
     # ---- PHASE 7 ----
     log_info "PHASE 7: CLEANUP"

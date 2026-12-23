@@ -49,6 +49,27 @@ class DataMover(private val context: Context) {
             source == target -> source
             else -> null
         }
+
+        /** Explicit argv passed to gecko_migrate.sh / chromium_migrate.sh. */
+        internal fun scriptArguments(
+            sourcePkg: String,
+            targetPkg: String,
+            migratorPackage: String,
+            migratorApk: String,
+            options: MigrationOptions
+        ): List<String> = listOf(
+            sourcePkg,
+            targetPkg,
+            if (options.copyFirefoxAccount) "1" else "0",
+            if (options.includeExtensions) "1" else "0",
+            if (options.includeOpenTabs) "1" else "0",
+            migratorPackage,
+            migratorApk,
+            if (options.includeHistory) "1" else "0",
+            if (options.includeBookmarks) "1" else "0",
+            if (options.includeCookies) "1" else "0",
+            if (options.includePasswords) "1" else "0"
+        )
     }
 
     private val jsonPatcher = JsonPatcher(context)
@@ -125,9 +146,23 @@ class DataMover(private val context: Context) {
                         "Open both browsers once and retry."
                 )
             }
+            emitProgress(onProgress, 0, "Preparation", "Extracting scripts...", 5)
+            if (!extractScripts()) {
+                return@withContext MigrationResult.Failure("Script extraction failed!")
+            }
+
             if (route.route == TransferRoute.WEBVIEW_SOURCE) {
-                return@withContext MigrationResult.Failure(
-                    "WebView source import is not available in this build yet."
+                emitProgress(
+                    onProgress, 0, "WebView source",
+                    "WebView source transfer to ${dstEngine.name}", 6
+                )
+                return@withContext crossEngineMigrator.migrateWebViewSource(
+                    sourcePkg = sourcePkg,
+                    targetPkg = targetPkg,
+                    targetEngine = dstEngine,
+                    sourceAdapterId = routeAdapterId,
+                    options = options,
+                    onProgress = onProgress
                 )
             }
             val srcType = TransferCapabilities.toBrowserType(srcEngine)
@@ -137,10 +172,6 @@ class DataMover(private val context: Context) {
                     "Could not determine the browser engine for $sourcePkg or $targetPkg. " +
                         "Open both browsers once and retry."
                 )
-            }
-            emitProgress(onProgress, 0, "Preparation", "Extracting scripts...", 5)
-            if (!extractScripts()) {
-                return@withContext MigrationResult.Failure("Script extraction failed!")
             }
 
             if (srcType != dstType) {
@@ -208,14 +239,12 @@ class DataMover(private val context: Context) {
 
             val exitCode = RootHelper.execStreaming(
                 scriptPath = "$SCRIPTS_DIR/$scriptName",
-                args = listOf(
-                    sourcePkg,
-                    targetPkg,
-                    if (options.copyFirefoxAccount) "1" else "0",
-                    if (options.includeExtensions) "1" else "0",
-                    if (options.includeOpenTabs) "1" else "0",
-                    context.packageName,
-                    context.applicationInfo.sourceDir
+                args = scriptArguments(
+                    sourcePkg = sourcePkg,
+                    targetPkg = targetPkg,
+                    migratorPackage = context.packageName,
+                    migratorApk = context.applicationInfo.sourceDir,
+                    options = options
                 ),
                 environment = mapOf(
                     "FAIL_FAST" to if (options.failFast) "1" else "0",

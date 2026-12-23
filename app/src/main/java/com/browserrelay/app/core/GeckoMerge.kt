@@ -37,7 +37,10 @@ internal object GeckoMerge {
         val lastModified: Long
     )
 
-    private val KINDS = setOf("places", "cookies", "formhistory", "permissions")
+    private val KINDS = setOf(
+        "places", "places_history", "places_bookmarks",
+        "cookies", "formhistory", "permissions"
+    )
 
     private val PLACE_COLUMNS = listOf(
         "url", "title", "rev_host", "visit_count", "hidden", "typed",
@@ -65,7 +68,18 @@ internal object GeckoMerge {
 
     fun merge(pending: Pending): Outcome = try {
         when (pending.kind) {
-            "places" -> mergePlaces(pending.source, pending.target)
+            "places" -> mergePlaces(
+                pending.source, pending.target, pending.kind,
+                includeHistory = true, includeBookmarks = true
+            )
+            "places_history" -> mergePlaces(
+                pending.source, pending.target, pending.kind,
+                includeHistory = true, includeBookmarks = false
+            )
+            "places_bookmarks" -> mergePlaces(
+                pending.source, pending.target, pending.kind,
+                includeHistory = false, includeBookmarks = true
+            )
             "cookies" -> mergeCookies(pending.source, pending.target)
             "formhistory" -> mergeFormHistory(pending.source, pending.target)
             "permissions" -> mergePermissions(pending.source, pending.target)
@@ -84,7 +98,13 @@ internal object GeckoMerge {
     //  places.sqlite — history, visits and bookmarks
     // ------------------------------------------------------------------
 
-    private fun mergePlaces(sourcePath: String, targetPath: String): Outcome {
+    private fun mergePlaces(
+        sourcePath: String,
+        targetPath: String,
+        kind: String,
+        includeHistory: Boolean,
+        includeBookmarks: Boolean
+    ): Outcome {
         val src = openReadWrite(sourcePath)
         try {
             val dst = openReadWrite(targetPath)
@@ -94,10 +114,31 @@ internal object GeckoMerge {
                 if ("id" !in srcPlaceCols || "url" !in srcPlaceCols ||
                     "id" !in dstPlaceCols || "url" !in dstPlaceCols
                 ) {
-                    return Outcome("places", false, "places.sqlite has no usable moz_places table")
+                    return Outcome(kind, false, "places.sqlite has no usable moz_places table")
                 }
 
                 val placeInsertCols = PLACE_COLUMNS.filter { it in srcPlaceCols && it in dstPlaceCols }
+                val historyColumns = setOf(
+                    "visit_count", "visit_count_local", "visit_count_remote",
+                    "frecency", "last_visit_date", "last_visit_date_local",
+                    "last_visit_date_remote"
+                )
+                val bookmarkPlaceIds: Set<Long> = if (!includeHistory && includeBookmarks) {
+                    val ids = HashSet<Long>()
+                    val srcBookmarkCols = columns(src, "moz_bookmarks")
+                    if ("fk" in srcBookmarkCols) {
+                        src.rawQuery(
+                            "SELECT DISTINCT fk FROM moz_bookmarks " +
+                                "WHERE type = 1 AND fk IS NOT NULL",
+                            null
+                        ).use { c ->
+                            while (c.moveToNext()) ids.add(c.getLong(0))
+                        }
+                    }
+                    ids
+                } else {
+                    emptySet()
+                }
                 val idMap = HashMap<Long, Long>()
                 var placesAdded = 0
                 var visitsAdded = 0
@@ -109,18 +150,25 @@ internal object GeckoMerge {
                     try {
                         while (placeCursor.moveToNext()) {
                             val srcId = placeCursor.getLong(placeCursor.getColumnIndexOrThrow("id"))
+                            if (!includeHistory && srcId !in bookmarkPlaceIds) continue
                             val url = placeCursor.getString(placeCursor.getColumnIndexOrThrow("url"))
                                 ?: continue
                             val existing = findPlaceId(dst, url)
                             if (existing != null) {
                                 idMap[srcId] = existing
-                                updatePlaceStats(dst, existing, placeCursor, placeInsertCols)
+                                if (includeHistory) {
+                                    updatePlaceStats(dst, existing, placeCursor, placeInsertCols)
+                                }
                                 continue
                             }
                             val values = ContentValues()
                             for (column in placeInsertCols) {
                                 if (column == "guid") continue
+                                if (!includeHistory && column in historyColumns) continue
                                 putTyped(values, column, value(placeCursor, column))
+                            }
+                            if (!includeHistory && "visit_count" in placeInsertCols) {
+                                values.put("visit_count", 0)
                             }
                             if ("guid" in placeInsertCols) values.put("guid", newGuid())
                             if ("url_hash" in placeInsertCols && !values.containsKey("url_hash")) {
@@ -140,8 +188,12 @@ internal object GeckoMerge {
                         placeCursor.close()
                     }
 
-                    visitsAdded = mergeVisits(src, dst, idMap)
-                    bookmarksAdded = mergeBookmarks(src, dst, idMap)
+                    if (includeHistory) {
+                        visitsAdded = mergeVisits(src, dst, idMap)
+                    }
+                    if (includeBookmarks) {
+                        bookmarksAdded = mergeBookmarks(src, dst, idMap)
+                    }
 
                     dst.setTransactionSuccessful()
                 } finally {
@@ -151,10 +203,15 @@ internal object GeckoMerge {
                 val totalPlaces = count(dst, "moz_places", null)
                 val totalVisits = count(dst, "moz_historyvisits", null)
                 val totalBookmarks = count(dst, "moz_bookmarks", "type = 1")
+                val scope = when {
+                    includeHistory && includeBookmarks -> "places"
+                    includeHistory -> "places (history only)"
+                    else -> "places (bookmarks only)"
+                }
                 return Outcome(
-                    "places",
+                    kind,
                     true,
-                    "places +$placesAdded, visits +$visitsAdded, bookmarks +$bookmarksAdded " +
+                    "$scope +$placesAdded, visits +$visitsAdded, bookmarks +$bookmarksAdded " +
                         "(now $totalPlaces places / $totalVisits visits / $totalBookmarks bookmarks)"
                 )
             } finally {

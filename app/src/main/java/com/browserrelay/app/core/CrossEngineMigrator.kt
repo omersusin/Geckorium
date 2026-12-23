@@ -1,6 +1,12 @@
 package com.browserrelay.app.core
 
 import android.content.Context
+import com.browserrelay.app.core.capability.EngineKind
+import com.browserrelay.app.core.capability.TransferCapabilities
+import com.browserrelay.app.core.capability.TransferCategory
+import com.browserrelay.app.core.source.AndroidSqliteRowReader
+import com.browserrelay.app.core.source.SourceAdapterId
+import com.browserrelay.app.core.source.WebViewSourceAdapters
 import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.model.MigrationResult
 import com.browserrelay.app.root.RootHelper
@@ -261,7 +267,9 @@ class CrossEngineMigrator(private val context: Context) {
                 )
             }
             if (sourceEngine == BrowserType.GECKO &&
-                (sourceGecko == null || !BrowserPaths.exists(sourceGecko.placesDb))
+                (sourceGecko == null ||
+                    ((options.includeHistory || options.includeBookmarks) &&
+                        !BrowserPaths.exists(sourceGecko.placesDb)))
             ) {
                 journal.end(20)
                 return@withContext failWithLog(
@@ -349,19 +357,37 @@ class CrossEngineMigrator(private val context: Context) {
             journal.backup(backup)
 
             cacheRoot.mkdirs()
-            warnings.add(
-                "Passwords and extension binaries are not converted. Website cookies are " +
-                    "merged into the target so existing sessions stay signed in; Chrome's own " +
-                    "Google account is managed by Android and is never copied."
-            )
+            if (options.includePasswords) {
+                warnings.add(
+                    "Passwords are not converted cross-engine; use the browser's own " +
+                        "export/import or password manager."
+                )
+            }
+            if (options.includeExtensions) {
+                warnings.add(
+                    "Extension binaries are not converted cross-engine; matching store " +
+                        "links are provided instead."
+                )
+            }
+            if (options.includeCookies) {
+                warnings.add(
+                    "Website cookies are merged into the target so existing sessions stay " +
+                        "signed in; Chrome's own Google account is managed by Android and is " +
+                        "never copied."
+                )
+            }
 
             journal.markTargetChanged()
-            val result = when {
+            val wantsHistoryBookmarks = options.includeHistory || options.includeBookmarks
+            val result = if (!wantsHistoryBookmarks) {
+                ConversionResult(true, "History and bookmarks were not selected.")
+            } else when {
                 sourceEngine == BrowserType.CHROMIUM && targetEngine == BrowserType.GECKO ->
                     chromiumToGecko(
                         targetPkg,
                         sourceChromium!!,
                         targetGecko!!,
+                        options,
                         onProgress,
                         warnings
                     )
@@ -371,6 +397,7 @@ class CrossEngineMigrator(private val context: Context) {
                         targetPkg,
                         sourceGecko!!,
                         targetChromium!!,
+                        options,
                         onProgress,
                         warnings
                     )
@@ -508,6 +535,452 @@ class CrossEngineMigrator(private val context: Context) {
         } finally {
             cleanupCache()
         }
+    }
+
+    /**
+     * Convert one WebView source adapter (Maglev, 1DM+ or the opt-in generic
+     * WebView cookie reader) into a Gecko or Chromium target. The adapter is
+     * always the source; WebView apps are never migration targets.
+     */
+    suspend fun migrateWebViewSource(
+        sourcePkg: String,
+        targetPkg: String,
+        targetEngine: EngineKind,
+        sourceAdapterId: String?,
+        options: MigrationOptions = MigrationOptions(),
+        onProgress: suspend (MigrationResult.Progress) -> Unit
+    ): MigrationResult = withContext(Dispatchers.IO) {
+        val warnings = mutableListOf<String>()
+        var backupPath: String? = null
+        val journal = JournalSession(WORK_DIR, JOURNAL_FILE)
+        try {
+            emit(
+                onProgress, 0, "WebView source",
+                "Preparing WebView source transfer from $sourcePkg to $targetPkg...", 4
+            )
+            if (!RootHelper.checkRoot()) {
+                return@withContext failWithLog(
+                    "Root access is required for WebView source migration."
+                )
+            }
+            RootHelper.exec(
+                "mkdir -p ${BrowserPaths.q(WORK_DIR)}; " +
+                    "chmod 700 ${BrowserPaths.q(WORK_DIR)} 2>/dev/null || true; " +
+                    ": > ${BrowserPaths.q(LOG_FILE)}; " +
+                    "chmod 600 ${BrowserPaths.q(LOG_FILE)} 2>/dev/null || true"
+            )
+            journal.start(sourcePkg, targetPkg, "WEBVIEW_TO_${targetEngine.name}")
+            appendLog("=== WebView source migration: $sourcePkg -> $targetPkg ($targetEngine) ===")
+
+            val targetType = TransferCapabilities.toBrowserType(targetEngine)
+            if (targetType == null) {
+                journal.end(20)
+                return@withContext failWithLog("WebView sources can only migrate to Gecko or Chromium.")
+            }
+            val requestedAdapter = SourceAdapterId.fromId(sourceAdapterId)
+            val sourceProfile = WebViewSourceAdapters.resolve(sourcePkg, includeGeneric = true)
+            if (sourceProfile == null ||
+                (requestedAdapter != null && requestedAdapter != sourceProfile.adapter)
+            ) {
+                journal.end(20)
+                return@withContext failWithLog(
+                    "Could not locate readable WebView source data for $sourcePkg. " +
+                        "Open the source app once where supported, then retry."
+                )
+            }
+            val adapter = WebViewSourceAdapters.forId(sourceProfile.adapter)
+
+            var targetChromium = if (targetType == BrowserType.CHROMIUM) {
+                BrowserPaths.chromiumProfile(targetPkg)
+            } else {
+                null
+            }
+            var targetGecko = if (targetType == BrowserType.GECKO) {
+                BrowserPaths.geckoProfile(targetPkg)
+            } else {
+                null
+            }
+            val targetNeedsInit =
+                (targetType == BrowserType.CHROMIUM &&
+                    (targetChromium == null || !BrowserPaths.exists(targetChromium.history))) ||
+                    (targetType == BrowserType.GECKO &&
+                        (targetGecko == null || !BrowserPaths.exists(targetGecko.placesDb)))
+            if (targetNeedsInit) {
+                emit(
+                    onProgress, 0, "WebView source",
+                    "Target has no profile yet. Opening $targetPkg once; finish its setup if shown...", 8
+                )
+                if (targetType == BrowserType.CHROMIUM) {
+                    BrowserPaths.ensureChromiumProfile(targetPkg)
+                } else {
+                    BrowserPaths.ensureGeckoProfile(targetPkg)
+                }
+                delay(1_500)
+                if (targetType == BrowserType.CHROMIUM) {
+                    targetChromium = BrowserPaths.chromiumProfile(targetPkg)
+                } else {
+                    targetGecko = BrowserPaths.geckoProfile(targetPkg)
+                }
+            }
+            if (targetType == BrowserType.CHROMIUM &&
+                (targetChromium == null || !BrowserPaths.exists(targetChromium.history))
+            ) {
+                journal.end(20)
+                return@withContext failWithLog(
+                    "Chromium target History not found for $targetPkg. Open the target browser " +
+                        "once, finish its first-run/setup screen, browse a page, close it, then retry."
+                )
+            }
+            if (targetType == BrowserType.GECKO &&
+                (targetGecko == null || !BrowserPaths.exists(targetGecko.placesDb))
+            ) {
+                journal.end(20)
+                return@withContext failWithLog(
+                    "Target profile is not ready for $targetPkg. Open the target browser once, " +
+                        "complete any first-run/setup screen, close it, then retry. " +
+                        "Trestle will not copy data into an unused synthetic profile."
+                )
+            }
+
+            val caps = TransferCapabilities.forPair(
+                EngineKind.WEBVIEW, targetEngine, targetPkg, sourceProfile.adapter.id
+            )
+            fun allowed(category: TransferCategory): Boolean =
+                caps.firstOrNull { it.category == category }?.copiesData == true
+            val wantHistory = options.includeHistory && allowed(TransferCategory.HISTORY)
+            val wantBookmarks = options.includeBookmarks && allowed(TransferCategory.BOOKMARKS)
+            val wantCookies = options.includeCookies && allowed(TransferCategory.COOKIES)
+            val wantTabs = options.includeOpenTabs && allowed(TransferCategory.OPEN_TABS)
+            if (options.includeHistory && !wantHistory) {
+                warnings.add("History is not available from this WebView source.")
+            }
+            if (options.includeBookmarks && !wantBookmarks) {
+                warnings.add("Bookmarks are not available from this WebView source.")
+            }
+            if (options.includeOpenTabs && !wantTabs) {
+                warnings.add("Open tabs are not available from this WebView source.")
+            }
+            if (options.includeCookies && !wantCookies) {
+                warnings.add("Cookies are not available from this WebView source.")
+            }
+            if (options.includePasswords) {
+                warnings.add("Passwords are not available from WebView sources.")
+            }
+            if (options.includeExtensions) {
+                warnings.add("Extensions are not available from WebView sources.")
+            }
+
+            emit(onProgress, 0, "WebView source", "Stopping source and target apps...", 10)
+            RootHelper.exec(
+                "input keyevent 3 >/dev/null 2>&1 || true; " +
+                    "am start -a android.intent.action.MAIN -c android.intent.category.HOME " +
+                    ">/dev/null 2>&1 || true; sleep 3; " +
+                    "am force-stop ${BrowserPaths.q(sourcePkg)}; sleep 1; " +
+                    "am force-stop ${BrowserPaths.q(targetPkg)}"
+            )
+
+            val cached = mutableMapOf<String, String>()
+            val cacheProfile = sourceProfile.copy(
+                historyDb = if (wantHistory) {
+                    cacheWebViewDb(sourceProfile.historyDb, "webview_history.db", cached)
+                } else {
+                    null
+                },
+                tabsDb = if (wantTabs) {
+                    cacheWebViewDb(sourceProfile.tabsDb, "webview_tabs.db", cached)
+                } else {
+                    null
+                },
+                bookmarksDb = if (wantBookmarks) {
+                    cacheWebViewDb(sourceProfile.bookmarksDb, "webview_bookmarks.db", cached)
+                } else {
+                    null
+                },
+                cookiesDb = if (wantCookies) {
+                    cacheWebViewDb(sourceProfile.cookiesDb, "webview_cookies.db", cached)
+                } else {
+                    null
+                }
+            )
+            val sourceData = adapter.read(
+                profile = cacheProfile,
+                rows = AndroidSqliteRowReader(),
+                readCookies = { path -> CrossEngineConverter.readChromiumCookies(path) },
+                nowMillis = System.currentTimeMillis()
+            )
+            warnings.addAll(sourceData.warnings)
+            val places = if (wantHistory) sourceData.places else emptyList()
+            val bookmarks = if (wantBookmarks) sourceData.bookmarks else emptyList()
+            val tabs = if (wantTabs) sourceData.tabs else emptyList()
+            val cookies = if (wantCookies) sourceData.cookies else emptyList()
+            if (wantCookies && sourceData.encryptedCookiesSkipped > 0) {
+                val hosts = sourceData.encryptedCookieHosts.take(8).joinToString(", ")
+                val extra = if (sourceData.encryptedCookieHosts.size > 8) {
+                    " (+${sourceData.encryptedCookieHosts.size - 8} more)"
+                } else {
+                    ""
+                }
+                warnings.add(
+                    "${sourceData.encryptedCookiesSkipped} encrypted WebView cookie(s) were skipped" +
+                        (if (hosts.isNotBlank()) " for $hosts$extra" else "") +
+                        "; those sites may ask you to sign in again."
+                )
+            }
+            if (places.isEmpty() && bookmarks.isEmpty() && tabs.isEmpty() && cookies.isEmpty()) {
+                journal.end(20)
+                return@withContext failWithLog(
+                    "No readable WebView data was found for the selected categories in " +
+                        "$sourcePkg. Open the source app once where supported, then retry."
+                )
+            }
+
+            emit(onProgress, 0, "WebView source", "Backing up target data...", 14)
+            val backup = backupTarget(
+                targetPkg, targetType, targetChromium, targetGecko, options.fullBackupHash
+            )
+            if (backup == null) {
+                journal.end(20)
+                val message = "Could not create a target backup. Migration stopped before " +
+                    "changing $targetPkg."
+                appendLog("FAILED: $message")
+                return@withContext MigrationResult.Failure(message, "", LOG_FILE)
+            }
+            backupPath = backup
+            journal.backup(backup)
+            cacheRoot.mkdirs()
+            journal.markTargetChanged()
+
+            var failureMessage: String? = null
+            if (places.isNotEmpty() || bookmarks.isNotEmpty()) {
+                emit(onProgress, 1, "Importing WebView data", "Writing history and bookmarks...", 55)
+                if (targetType == BrowserType.GECKO) {
+                    val gecko = targetGecko!!
+                    val targetPlaces = exportToCache(gecko.placesDb, "webview_target_places.db")
+                    if (targetPlaces == null) {
+                        failureMessage = "Could not copy the target places.sqlite"
+                    } else {
+                        val imported = CrossEngineConverter.importIntoGecko(
+                            targetPlaces, ChromiumData(places, bookmarks)
+                        )
+                        if (!imported.success) {
+                            failureMessage = imported.message
+                        } else if (!writeToTarget(targetPlaces, gecko.placesDb, targetPkg)) {
+                            failureMessage = "Could not write the target places.sqlite"
+                        } else {
+                            appendLog("WebView import into Firefox: ${imported.message}")
+                        }
+                    }
+                } else {
+                    val chromium = targetChromium!!
+                    val targetHistory = exportToCache(chromium.history, "webview_target_history.db")
+                    if (targetHistory == null) {
+                        failureMessage = "Chrome History not found. Open the target browser once, then retry."
+                    } else {
+                        val imported = CrossEngineConverter.importIntoChromium(
+                            targetHistory, GeckoData(places, bookmarks)
+                        )
+                        if (!imported.success) {
+                            failureMessage = imported.message
+                        } else if (!writeToTarget(targetHistory, chromium.history, targetPkg)) {
+                            failureMessage = "Could not write the target History database"
+                        } else {
+                            appendLog("WebView import into Chromium: ${imported.message}")
+                            if (bookmarks.isNotEmpty()) {
+                                val raw = readRootText(chromium.bookmarks)
+                                val merged = CrossEngineConverter.mergeChromiumBookmarks(raw, bookmarks)
+                                if (!writeTextToTarget(merged.json, chromium.bookmarks, targetPkg)) {
+                                    failureMessage = "Could not write the target Bookmarks file"
+                                } else {
+                                    RootHelper.exec(
+                                        "rm -f ${BrowserPaths.q(chromium.bookmarks + ".bak")} " +
+                                            "${BrowserPaths.q(chromium.bookmarks + ".tmp")}"
+                                    )
+                                    appendLog(
+                                        "Merged ${merged.added} bookmark(s) into Chrome" +
+                                            if (merged.skipped > 0) {
+                                                " (${merged.skipped} duplicate(s) skipped)."
+                                            } else {
+                                                "."
+                                            }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (failureMessage == null && cookies.isNotEmpty()) {
+                emit(onProgress, 2, "Importing cookies", "Writing WebView cookies...", 70)
+                val targetCookiePath = if (targetType == BrowserType.CHROMIUM) {
+                    targetChromium?.let { BrowserPaths.chromiumCookies(it) }
+                } else {
+                    targetGecko?.let { BrowserPaths.geckoCookies(it) }
+                }
+                if (targetCookiePath == null) {
+                    warnings.add(
+                        "Target has no cookie database yet; WebView cookies were not imported. " +
+                            "Open the target browser once and retry for cookies."
+                    )
+                } else {
+                    val cookieCopy = exportToCache(targetCookiePath, "webview_target_cookies.db")
+                    if (cookieCopy == null) {
+                        warnings.add("Could not copy the target cookie database; cookies were not imported.")
+                    } else {
+                        val imported = try {
+                            if (targetType == BrowserType.CHROMIUM) {
+                                CrossEngineConverter.importCookiesIntoChromium(cookieCopy, cookies)
+                            } else {
+                                CrossEngineConverter.importCookiesIntoGecko(cookieCopy, cookies)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            warnings.add("WebView cookie import failed: ${e.message}")
+                            null
+                        }
+                        if (imported != null) {
+                            if (imported.imported == 0) {
+                                warnings.add(imported.message)
+                            } else if (!writeToTarget(cookieCopy, targetCookiePath, targetPkg)) {
+                                warnings.add("Could not write target cookies; WebView cookies were not imported.")
+                            } else {
+                                warnings.add(imported.message)
+                                val google = CrossEngineConverter.googleAuthCookieCount(cookies)
+                                if (google > 0) {
+                                    warnings.add(
+                                        "Google sign-in cookies: $google were included in the " +
+                                            "WebView import. Open google.com in the target and verify the session."
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (failureMessage == null && tabs.isNotEmpty()) {
+                emit(
+                    onProgress, 3, "Open tabs",
+                    "Opening ${tabs.size} WebView source tab(s) in the target browser...", 90
+                )
+                val openTabs = tabs.mapIndexed { index, tab ->
+                    TabMigrator.OpenTab(
+                        url = tab.url,
+                        title = tab.title,
+                        windowIndex = 0,
+                        tabIndex = if (tab.order >= 0) tab.order else index,
+                        lastAccessMillis = tab.lastAccessMillis
+                    )
+                }
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                val listPath = writeWorkText(
+                    openTabs.joinToString("\n") { "${it.title}\t${it.url}" },
+                    "$WORK_DIR/open_tabs_$stamp.txt"
+                )
+                if (listPath != null) warnings.add("Open-tab URL list: $listPath")
+                val opened = TabMigrator.openInTarget(targetPkg, openTabs)
+                if (opened.opened > 0) {
+                    warnings.add(
+                        "Open tabs were launched as new tabs in the target browser. " +
+                            "Tab groups, pinned state, and per-tab back/forward history are not preserved."
+                    )
+                    opened.warning?.let { warnings.add(it) }
+                    val timed = opened.openedTabs.filter { it.lastAccessMillis > 0 }
+                    if (timed.isNotEmpty()) {
+                        val repaired = repairRestoredTabVisits(
+                            targetPkg = targetPkg,
+                            targetEngine = targetType,
+                            targetChromium = targetChromium,
+                            targetGecko = targetGecko,
+                            tabs = opened.openedTabs,
+                            openedAtMillis = opened.openedAtMillis,
+                            warnings = warnings
+                        )
+                        if (repaired > 0) {
+                            warnings.add(
+                                "Restored $repaired open-tab history visit(s) to their original " +
+                                    "browsing dates instead of the migration time."
+                            )
+                        } else {
+                            warnings.add(
+                                "Open tabs could not be re-dated; they appear in the target " +
+                                    "history at migration time."
+                            )
+                        }
+                    } else {
+                        warnings.add(
+                            "The WebView source did not record access times for its open tabs, " +
+                                "so they appear in the target history at migration time."
+                        )
+                    }
+                } else {
+                    warnings.add(
+                        opened.warning ?: "The target browser did not accept any open-tab intents."
+                    )
+                }
+            }
+
+            if (failureMessage != null) {
+                appendLog("FAILED: $failureMessage")
+                android.util.Log.e("BrowserRelay", "WebView migration failed: $failureMessage")
+                val rolledBack = backupPath?.let { rollbackCrossEngineBackup(it) } ?: false
+                journal.end(if (rolledBack) 21 else 22)
+                val detail = if (rolledBack) {
+                    "$failureMessage\nThe target was restored from backup: $backupPath"
+                } else {
+                    "$failureMessage\nRollback incomplete; target backup: $backupPath"
+                }
+                return@withContext MigrationResult.Failure(detail, "", LOG_FILE)
+            }
+
+            val summary = "WebView source transfer completed. Imported " +
+                "${places.size} history item(s), ${bookmarks.size} bookmark(s), " +
+                "${tabs.size} tab(s), ${cookies.size} cookie(s). Backup: $backupPath"
+            appendLog(summary)
+            for (warning in warnings) appendLog("WARN: $warning")
+            journal.end(0)
+            android.util.Log.i("BrowserRelay", "WebView source migration completed")
+            MigrationResult.Success(summary, warnings.distinct(), LOG_FILE)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (journal.started) {
+                val rolledBack = if (journal.targetChanged && !backupPath.isNullOrBlank()) {
+                    rollbackCrossEngineBackup(backupPath!!)
+                } else {
+                    true
+                }
+                journal.end(
+                    when {
+                        !journal.targetChanged -> 20
+                        rolledBack -> 21
+                        else -> 22
+                    }
+                )
+            }
+            appendLog("ERROR: ${e.message}")
+            android.util.Log.e("BrowserRelay", "WebView migration error: ${e.message}", e)
+            MigrationResult.Failure(
+                "WebView migration error: ${e.message}",
+                e.stackTraceToString().take(1500),
+                LOG_FILE
+            )
+        } finally {
+            cleanupCache()
+        }
+    }
+
+    private suspend fun cacheWebViewDb(
+        source: String?,
+        name: String,
+        cached: MutableMap<String, String>
+    ): String? {
+        if (source.isNullOrBlank()) return null
+        cached[source]?.let { return it }
+        val local = exportToCache(source, name) ?: return null
+        cached[source] = local
+        return local
     }
 
     /**
@@ -1199,18 +1672,25 @@ class CrossEngineMigrator(private val context: Context) {
         targetPkg: String,
         source: ChromiumProfile,
         target: GeckoProfile,
+        options: MigrationOptions,
         onProgress: suspend (MigrationResult.Progress) -> Unit,
         warnings: MutableList<String>
     ): ConversionResult {
         emit(onProgress, 1, "Reading Chrome", "Copying Chrome History and Bookmarks...", 18)
 
-        val history = exportToCache(source.history, "chrome_history.db")
-        if (history == null) {
-            warnings.add("Chrome History not found; only bookmarks will be imported.")
+        val history = if (options.includeHistory) {
+            exportToCache(source.history, "chrome_history.db").also {
+                if (it == null) warnings.add("Chrome History not found; bookmarks will be imported if selected.")
+            }
+        } else {
+            null
         }
-        val bookmarksRaw = readRootText(source.bookmarks)
-        if (bookmarksRaw == null) {
-            warnings.add("Chrome Bookmarks file not found; only history will be imported.")
+        val bookmarksRaw = if (options.includeBookmarks) {
+            readRootText(source.bookmarks).also {
+                if (it == null) warnings.add("Chrome Bookmarks file not found; history will be imported if selected.")
+            }
+        } else {
+            null
         }
 
         val targetPlaces = exportToCache(target.placesDb, "gecko_places.db")
@@ -1225,9 +1705,13 @@ class CrossEngineMigrator(private val context: Context) {
         }
 
         if (data.places.isEmpty() && data.bookmarks.isEmpty()) {
+            val selected = listOfNotNull(
+                "history".takeIf { options.includeHistory },
+                "bookmarks".takeIf { options.includeBookmarks }
+            ).joinToString(" or ")
             return ConversionResult(
                 false,
-                "Chrome has no bookmarks or history to import. " +
+                "Chrome has no ${selected.ifBlank { "bookmarks or history" }} to import. " +
                     "Open Chrome, browse a page or add a bookmark, then retry."
             )
         }
@@ -1241,7 +1725,9 @@ class CrossEngineMigrator(private val context: Context) {
             return ConversionResult(false, "Could not write the target places.sqlite")
         }
 
-        transferCookiesToGecko(source, target, warnings)
+        if (options.includeCookies) {
+            transferCookiesToGecko(source, target, warnings)
+        }
 
         return ConversionResult(true, imported.message, warnings)
     }
@@ -1250,6 +1736,7 @@ class CrossEngineMigrator(private val context: Context) {
         targetPkg: String,
         source: GeckoProfile,
         target: ChromiumProfile,
+        options: MigrationOptions,
         onProgress: suspend (MigrationResult.Progress) -> Unit,
         warnings: MutableList<String>
     ): ConversionResult {
@@ -1262,20 +1749,32 @@ class CrossEngineMigrator(private val context: Context) {
                 false,
                 "Chrome History not found. Open the target browser once, then retry."
             )
-        val targetBookmarksRaw = readRootText(target.bookmarks)
+        val targetBookmarksRaw = if (options.includeBookmarks) {
+            readRootText(target.bookmarks)
+        } else {
+            null
+        }
 
-        val data = try {
+        val full = try {
             CrossEngineConverter.readGecko(sourcePlaces)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             return ConversionResult(false, "Could not read Firefox data: ${e.message}")
         }
+        val data = full.copy(
+            places = if (options.includeHistory) full.places else emptyList(),
+            bookmarks = if (options.includeBookmarks) full.bookmarks else emptyList()
+        )
 
         if (data.places.isEmpty() && data.bookmarks.isEmpty()) {
+            val selected = listOfNotNull(
+                "history".takeIf { options.includeHistory },
+                "bookmarks".takeIf { options.includeBookmarks }
+            ).joinToString(" or ")
             return ConversionResult(
                 false,
-                "Firefox has no bookmarks or history to import. " +
+                "Firefox has no ${selected.ifBlank { "bookmarks or history" }} to import. " +
                     "Open Firefox, browse a page or add a bookmark, then retry."
             )
         }
@@ -1289,29 +1788,35 @@ class CrossEngineMigrator(private val context: Context) {
             return ConversionResult(false, "Could not write the target History database")
         }
 
-        val bookmarksJson = CrossEngineConverter.mergeChromiumBookmarks(
-            targetBookmarksRaw, data.bookmarks
-        )
-        if (!writeTextToTarget(bookmarksJson.json, target.bookmarks, targetPkg)) {
-            return ConversionResult(false, "Could not write the target Bookmarks file")
-        }
-        // Without checksum Chromium rebuilds it, but only if an old .bak does
-        // not win the recovery path. The backup copy is in WORK_DIR already.
-        RootHelper.exec(
-            "rm -f ${BrowserPaths.q(target.bookmarks + ".bak")} " +
-                "${BrowserPaths.q(target.bookmarks + ".tmp")}"
-        )
-
-        transferCookiesToChromium(source, target, warnings)
-
-        return ConversionResult(
-            true,
-            "${imported.message} ${bookmarksJson.added} new bookmark(s) were merged into Chrome" +
+        var bookmarkMessage = ""
+        if (options.includeBookmarks && data.bookmarks.isNotEmpty()) {
+            val bookmarksJson = CrossEngineConverter.mergeChromiumBookmarks(
+                targetBookmarksRaw, data.bookmarks
+            )
+            if (!writeTextToTarget(bookmarksJson.json, target.bookmarks, targetPkg)) {
+                return ConversionResult(false, "Could not write the target Bookmarks file")
+            }
+            // Without checksum Chromium rebuilds it, but only if an old .bak does
+            // not win the recovery path. The backup copy is in WORK_DIR already.
+            RootHelper.exec(
+                "rm -f ${BrowserPaths.q(target.bookmarks + ".bak")} " +
+                    "${BrowserPaths.q(target.bookmarks + ".tmp")}"
+            )
+            bookmarkMessage = " ${bookmarksJson.added} new bookmark(s) were merged into Chrome" +
                 if (bookmarksJson.skipped > 0) {
                     " (${bookmarksJson.skipped} duplicate or already-present bookmark(s) skipped)."
                 } else {
                     "."
-                },
+                }
+        }
+
+        if (options.includeCookies) {
+            transferCookiesToChromium(source, target, warnings)
+        }
+
+        return ConversionResult(
+            true,
+            imported.message + bookmarkMessage,
             warnings
         )
     }

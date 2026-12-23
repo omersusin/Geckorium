@@ -15,6 +15,10 @@ package com.browserrelay.app.core
  */
 data class MigrationOptions(
     val copyFirefoxAccount: Boolean = true,
+    val includeHistory: Boolean = true,
+    val includeBookmarks: Boolean = true,
+    val includeCookies: Boolean = true,
+    val includePasswords: Boolean = true,
     val includeExtensions: Boolean = true,
     val includeOpenTabs: Boolean = true,
     val failFast: Boolean = false,

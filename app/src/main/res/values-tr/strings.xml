@@ -5,6 +5,8 @@
     <!-- Home -->
     <string name="brand">TRESTLE</string>
     <string name="home_title">Her şeyi taşı.\nDüzenin kalsın.</string>
+    <string name="home_lede">Kaynak ve hedef tarayıcıyı seç.</string>
+    <string name="review_lede">Nelerin taşınacağını seç, sonra başlat.</string>
     <string name="home_subtitle">Yer imleri, geçmiş, açık sekmeler, uzantılar ve site oturumları seninle gelir. Yalnızca bu cihazda.</string>
     <string name="hero_eyebrow">CİHAZDA · BULUTSUZ</string>
     <string name="access_title">Ayrıcalıklı erişim</string>
@@ -203,6 +205,9 @@
     <string name="optional">İsteğe bağlı</string>
     <string name="move_open_tabs">Açık sekmeler</string>
     <string name="change_on_next">Nelerin taşınacağını bir sonraki ekranda değiştirebilirsin.</string>
+    <string name="route_slip">Rota fişi</string>
+    <string name="manifest_eyebrow">İçerik listesi</string>
+    <string name="transfer_receipt">Aktarım fişi</string>
     <string name="privacy_footer">Yalnızca bu cihazda. Bulut yok, hesap gerekmez.</string>
     <string name="menu_new_transfer">Yeni aktarım</string>
     <string name="menu_options">Aktarım seçenekleri</string>

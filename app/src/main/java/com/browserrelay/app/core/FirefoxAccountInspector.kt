@@ -10,12 +10,13 @@ import com.browserrelay.app.root.RootHelper
  * `fxaState`). Nightly/debug normally uses SecureAbove22Preferences and an
  * AndroidKeyStore key bound to the source UID.
  *
- * The account is still transferable: the migration script runs a small helper
- * under the source UID, performs the decrypt with the source key, and writes
- * the resulting plaintext state for the target. `secureOnly` therefore means
- * "the live state exists only in Keystore", not "cannot be copied". A plain
- * fallback may also exist; the migration prefers the live Keystore state and
- * only uses the fallback if decryption fails.
+ * The account is still transferable: Release/Beta and some Nightly builds
+ * keep the live state in plain-text `fxaAppState.xml`, while a Nightly build
+ * may also have an encrypted state that the migration script unlocks under
+ * the source UID. `secureOnly` therefore means "the live state exists only in
+ * Keystore", not "cannot be copied". `secureFallback` means both a live
+ * Keystore state and a plain-text fallback exist; the migration prefers the
+ * live Keystore state and only uses the fallback if decryption fails.
  */
 data class FirefoxAccountState(
     val found: Boolean = false,
@@ -52,12 +53,10 @@ object FirefoxAccountInspector {
                 break
             }
         }
-        val secureChannel = isSecureAccountPackage(packageName)
-
         // Firefox Beta/Release read `fxaAppState.xml`. Nightly normally writes
-        // the secure store, but it can leave an older plaintext copy in either
-        // fxaAppState.xml or fxaStateAC_kp_pre_m.xml. Both have the same
-        // `fxaState` key, so the pre-M file is a usable account source too.
+        // the secure store, but it can leave the live plaintext state in
+        // fxaAppState.xml or fxaStateAC_kp_pre_m.xml (with only empty secure
+        // markers). Both have the same `fxaState` key, so both are usable.
         val candidates = listOf(
             "$prefs/fxaAppState.xml",
             "$prefs/fxaStateAC_kp_pre_m.xml"
@@ -82,23 +81,13 @@ object FirefoxAccountInspector {
             found = true,
             email = extractEmail(raw),
             secureOnly = plainFile == null && hasSecure,
-            secureFallback = hasSecure || secureChannel,
+            // A plain-text copy is only a fallback when a real secure state
+            // also exists. A Nightly build that stores the live state only in
+            // fxaAppState.xml must be treated as a plain account, otherwise
+            // the post-copy repair skips it and the UI shows a false warning.
+            secureFallback = hasSecure && plainFile != null,
             plainFile = plainFile
         )
-    }
-
-    /**
-     * Firefox Nightly's package is `org.mozilla.fenix` (the word "nightly"
-     * does not appear in it). Its build channel enables SecureAbove22Prefs.
-     * Debug builds and forks with "nightly"/"debug" in the package use the
-     * same UID-bound store.
-     */
-    private fun isSecureAccountPackage(packageName: String): Boolean {
-        val pkg = packageName.lowercase()
-        return pkg == "org.mozilla.fenix" ||
-            pkg == "org.mozilla.fenix.nightly" ||
-            pkg.contains("nightly") ||
-            pkg.contains("debug")
     }
 
     private suspend fun findDataDir(packageName: String): String? {
@@ -122,7 +111,7 @@ object FirefoxAccountInspector {
      */
     private fun hasNonEmptyState(content: String): Boolean =
         content.contains("name=\"fxaState\"") &&
-            Regex("""name="fxaState"[^>]*>[^<]+""").containsMatchIn(content)
+            Regex("""name="fxaState"[^>]*>\s*[^<\s]""").containsMatchIn(content)
 
     private fun extractEmail(raw: String): String? {
         // Quotes may be XML-escaped depending on the platform's XmlSerializer.
@@ -131,7 +120,6 @@ object FirefoxAccountInspector {
             .replace("&#34;", "\"")
             .replace("&amp;", "&")
         val patterns = listOf(
-            Regex("\"email\"\\s*:\\s*\"([^\"]+)\""),
             Regex("\"email\"\\s*:\\s*\"([^\"]+)\""),
             Regex("email=([^,\\s]+)")
         )

@@ -12,6 +12,7 @@ sealed class MigrationResult {
         val message: String,
         val successItems: List<String>,
         val failedItems: List<String>,
+        val warnings: List<String> = emptyList(),
         val logPath: String = ""
     ) : MigrationResult()
 

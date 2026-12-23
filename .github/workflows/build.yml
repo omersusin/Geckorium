@@ -41,7 +41,10 @@ jobs:
         done
 
     - name: Shell tests
-      run: sh app/src/test/shell/logins_guard_test.sh
+      run: |
+        for f in app/src/test/shell/*_test.sh; do
+          sh "$f"
+        done
 
   build:
     runs-on: ubuntu-latest

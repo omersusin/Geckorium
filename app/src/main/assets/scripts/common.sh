@@ -321,6 +321,44 @@ gecko_should_copy_logins() {
     return 0
 }
 
+# A Firefox Account shared_prefs XML carries a usable state only when the
+# fxaState key has a value. An empty `<string name="fxaState" />` is a marker
+# left behind after the account moved to another store.
+gecko_fxa_state_present() {
+    [ -f "$1" ] || return 1
+    grep -q 'name="fxaState"[^>]*>[[:space:]]*[^[:space:]<]' "$1" 2>/dev/null
+}
+
+# Top-level schema version of a Fenix open-tab session file. The file is a
+# large single-line JSON object that starts with {"version":N,...}.
+gecko_session_version() {
+    local file="$1"
+    [ -f "$file" ] || return 1
+    head -c 512 "$file" 2>/dev/null | tr -d '\r\n' | \
+        sed -n 's/^[[:space:]]*{[[:space:]]*"version"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | \
+        head -n 1
+}
+
+# 0 = the source open-tab session may be installed on this target.
+# Older Iceraven/Fennec/Tor builds crashed when a session from a newer schema
+# replaced theirs, so refuse only a real version mismatch. A target with no
+# session yet (fresh install, first migration) accepts a valid source file.
+gecko_session_compatible() {
+    local src="$1" dst="$2"
+    [ -f "$src" ] && [ -s "$src" ] || return 1
+    grep -q '"sessionStateTuples"' "$src" 2>/dev/null || return 1
+    local src_ver
+    src_ver=$(gecko_session_version "$src") || return 1
+    [ -n "$src_ver" ] || return 1
+    if [ -f "$dst" ] && [ -s "$dst" ]; then
+        local dst_ver
+        dst_ver=$(gecko_session_version "$dst" 2>/dev/null) || dst_ver=""
+        [ -n "$dst_ver" ] || return 1
+        [ "$dst_ver" = "$src_ver" ] || return 1
+    fi
+    return 0
+}
+
 # Copy logins.json/key4.db as one unit. key4.db decrypts logins.json, so the
 # pair may only move when the target has no logins of its own. An incomplete
 # source pair is skipped instead of leaving an unreadable logins.json behind.

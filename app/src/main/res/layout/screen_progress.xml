@@ -3,6 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/md_background"
     android:clipToPadding="false"
     android:fillViewport="true">
 
@@ -18,19 +19,16 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:letterSpacing="0.16"
             android:text="@string/brand"
-            android:textColor="@color/md_primary"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="26dp"
+            android:layout_marginTop="10dp"
             android:text="@string/progress_title"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Display"
-            android:textSize="34sp" />
+            android:textAppearance="@style/TextAppearance.BrowserRelay.Title"
+            android:textSize="24sp" />
 
         <TextView
             android:layout_width="match_parent"
@@ -46,24 +44,24 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:layout_marginTop="38dp"
+            android:layout_marginTop="28dp"
             app:containerColor="@color/md_primary_container"
-            app:containerHeight="92dp"
-            app:containerWidth="92dp"
+            app:containerHeight="72dp"
+            app:containerWidth="72dp"
             app:indicatorColor="@color/md_on_primary_container"
-            app:indicatorSize="58dp" />
+            app:indicatorSize="46dp" />
 
         <TextView
             android:id="@+id/txtProgressPercent"
             android:accessibilityHeading="true"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="14dp"
             android:gravity="center"
             android:text="@string/progress_percent"
             android:textAppearance="@style/TextAppearance.BrowserRelay.Display"
             android:textColor="@color/md_on_background"
-            android:textSize="48sp" />
+            android:textSize="40sp" />
 
         <TextView
             android:id="@+id/txtProgressPhase"
@@ -95,7 +93,7 @@
             app:indicatorColor="@color/md_primary"
             app:trackColor="@color/md_surface_container_high"
             app:trackCornerRadius="8dp"
-            app:trackHeight="10dp" />
+            app:trackHeight="8dp" />
 
         <TextView
             android:id="@+id/txtProgressDetail"
@@ -113,7 +111,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
-            app:cardBackgroundColor="@color/md_surface_container_low">
+            app:cardBackgroundColor="@color/md_surface"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/md_outline_variant"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"

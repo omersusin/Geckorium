@@ -222,11 +222,18 @@ class DataMover(private val context: Context) {
                 warnings.add("Post-copy patching was skipped because the migration script failed.")
             }
 
+            val finalErrors = errors.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            val finalWarnings = warnings.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            val finalPatchFailures = patchFailures
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
             exportDiagnostics(
-                sourcePkg, targetPkg, exitCode, errors, warnings + patchFailures,
+                sourcePkg, targetPkg, exitCode, finalErrors,
+                (finalWarnings + finalPatchFailures).distinct(),
                 logLines, mergeReports
             )
-            buildResult(exitCode, errors, warnings, patchFailures, logLines, mergeReports)
+            buildResult(exitCode, finalErrors, finalWarnings, finalPatchFailures, logLines, mergeReports)
 
         } catch (e: Exception) {
             exportDiagnostics(
@@ -547,10 +554,13 @@ class DataMover(private val context: Context) {
                 "${BrowserPaths.q("$dstPrefs/fxaStateAC_kp_pre_m.xml")} " +
                 "2>/dev/null || true",
             "for f in ${BrowserPaths.q(prefsFile)} ${BrowserPaths.q(pkgPrefsFile)}; do " +
-                "if [ -f \"${'$'}f\" ]; then " +
-                "sed -i 's/name=\"pref_key_fxa_signed_in\" value=\"false\"/" +
+                "[ -f \"${'$'}f\" ] || continue; " +
+                "if grep -q 'name=\"pref_key_fxa_signed_in\"' \"${'$'}f\" 2>/dev/null; then " +
+                "sed -i 's/name=\"pref_key_fxa_signed_in\" value=\"[^\"]*\"/" +
                 "name=\"pref_key_fxa_signed_in\" value=\"true\"/' \"${'$'}f\" " +
-                "2>/dev/null || true; fi; done"
+                "2>/dev/null || true; " +
+                "else sed -i 's#</map>#    <boolean name=\"pref_key_fxa_signed_in\" value=\"true\" />\\n</map>#' " +
+                "\"${'$'}f\" 2>/dev/null || true; fi; done"
         )
         if (!targetUid.isNullOrBlank()) {
             commands.add(
@@ -585,6 +595,14 @@ class DataMover(private val context: Context) {
         val target = FirefoxAccountInspector.inspect(dstPkg)
         val source = FirefoxAccountInspector.inspect(srcPkg)
         if (!source.found) return null
+        val sourceEmail = source.email?.trim()?.lowercase()
+        val targetEmail = target.email?.trim()?.lowercase()
+        if (!sourceEmail.isNullOrBlank() && !targetEmail.isNullOrBlank() &&
+            sourceEmail != targetEmail
+        ) {
+            return "Firefox Account: the target is still signed in with a different account. " +
+                "Open Firefox, sign out, and retry the transfer."
+        }
         return when {
             target.found && !target.secureOnly -> null
             target.secureOnly ->
@@ -1037,16 +1055,11 @@ class DataMover(private val context: Context) {
                 message = "The main data was copied, but some items need attention.",
                 successItems = (listOf("Profile data copied to the target.") + mergeReports).distinct(),
                 failedItems = (patchFailures + hardScriptErrors).distinct(),
+                warnings = warns.distinct(),
                 logPath = LOG_FILE
             )
             else -> MigrationResult.Success(
-                buildString {
-                    append("Migration successful!")
-                    if (mergeReports.isNotEmpty()) {
-                        append("\n")
-                        append(mergeReports.joinToString("\n"))
-                    }
-                },
+                mergeReports.joinToString("\n"),
                 warns.distinct(),
                 LOG_FILE
             )

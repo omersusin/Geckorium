@@ -123,20 +123,23 @@ shelling out to `sqlite3`, which is missing on many Android systems.
   copied; Google *website* sessions are preserved by the cookie merge.
 - Firefox Account/Sync state: Release and Beta store the account in plaintext
   `shared_prefs/fxaAppState.xml`, which is copied to the target together with
-  the `pref_key_fxa_signed_in` flag. Nightly (`org.mozilla.fenix`) and debug
-  builds keep the live state in Keystore-bound secure storage. Trestle detects
-  that state and unlocks it in place: a small helper runs from Trestle's APK
-  under root, temporarily switches to Nightly's Linux UID, decrypts
-  `fxaState` with Nightly's own AndroidKeyStore key, and writes only the
-  resulting plaintext account XML to the target. The key itself is never
-  exported or moved, and tokens are not written to logs. If a device blocks
-  the helper, the app reports the bridge reason and keeps the target account
-  untouched.
+  the `pref_key_fxa_signed_in` flag. Some Nightly builds keep the live state in
+  the same plaintext file while leaving only empty Keystore markers; Trestle
+  copies that live state too. When Nightly has a real Keystore-protected state,
+  Trestle unlocks it in place: a small helper runs from Trestle's APK under
+  root, temporarily switches to Nightly's Linux UID, decrypts `fxaState` with
+  Nightly's own AndroidKeyStore key, and writes only the resulting plaintext
+  account XML to the target. The key itself is never exported or moved, and
+  tokens are not written to logs. If a device blocks the helper, the app reports
+  the bridge reason and keeps the target account untouched.
 - Same-engine open tabs are restored from the engine session files. Fenix open
   tabs use `mozilla_components_session_storage_gecko.json` (with an AtomicFile
-  `.bak` fallback); `tabs.sqlite` alone is not the live session. Cross-engine
-  tabs are restored as URLs, so tab groups, pinned state and per-tab
-  back/forward history are not preserved. Every unique HTTP(S) tab is opened.
+  `.bak` fallback); `tabs.sqlite` alone is not the live session. Trestle checks
+  the source/target session schema version before replacing an existing target
+  session (older Iceraven builds crashed on a mismatched schema) and still
+  installs into targets that have no session file yet. Cross-engine tabs are
+  restored as URLs, so tab groups, pinned state and per-tab back/forward history
+  are not preserved. Every unique HTTP(S) tab is opened.
 - Extensions are not transplanted as binaries. The Firefox → Chromium bridge
   inventories source add-ons, finds a Chrome Web Store match, downloads the CRX,
   converts Firefox `storage.local` data to Chromium LevelDB, and opens the store

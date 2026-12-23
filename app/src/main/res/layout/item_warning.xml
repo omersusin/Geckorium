@@ -4,12 +4,12 @@
     android:layout_height="wrap_content"
     android:gravity="top"
     android:orientation="horizontal"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp">
+    android:paddingTop="5dp"
+    android:paddingBottom="5dp">
 
     <ImageView
-        android:layout_width="18dp"
-        android:layout_height="18dp"
+        android:layout_width="15dp"
+        android:layout_height="15dp"
         android:layout_marginTop="1dp"
         android:contentDescription="@null"
         android:src="@drawable/ic_warning"
@@ -21,6 +21,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_weight="1"
+        android:lineSpacingMultiplier="1.15"
         android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
         android:textSize="11sp" />
 </LinearLayout>

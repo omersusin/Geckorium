@@ -3,6 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/md_background"
     android:clipToPadding="false"
     android:fillViewport="true">
 
@@ -11,20 +12,28 @@
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingTop="28dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="24dp">
+        android:paddingStart="22dp"
+        android:paddingTop="26dp"
+        android:paddingEnd="22dp"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/transfer_receipt"
+            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow" />
 
         <FrameLayout
             android:id="@+id/resultShape"
-            android:layout_width="96dp"
-            android:layout_height="96dp">
+            android:layout_width="104dp"
+            android:layout_height="104dp"
+            android:layout_marginTop="16dp">
 
             <ImageView
                 android:id="@+id/imgResultIcon"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_gravity="center"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_check"
@@ -36,11 +45,14 @@
             android:accessibilityHeading="true"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="18dp"
             android:gravity="center"
+            android:fontFamily="serif"
+            android:letterSpacing="-0.035"
+            android:lineSpacingMultiplier="0.98"
             android:text="@string/result_success"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Display"
-            android:textSize="35sp" />
+            android:textColor="@color/md_on_background"
+            android:textSize="33sp" />
 
         <TextView
             android:id="@+id/txtResultDesc"
@@ -48,41 +60,98 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
+            android:lineSpacingMultiplier="1.2"
             android:text="@string/result_success_desc"
             android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
             android:textSize="13sp" />
 
-        <TextView
-            android:id="@+id/txtResultRoute"
-            android:layout_width="wrap_content"
+        <!-- Receipt: route and duration, separated by a perforated rule. -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/bg_chip"
-            android:backgroundTint="@color/md_surface_container_high"
-            android:paddingStart="12dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="6dp"
-            android:text="@string/route_pick_both"
-            android:textColor="@color/md_on_surface_variant"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="20dp"
+            app:cardBackgroundColor="@color/md_surface"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/md_outline_variant"
+            app:strokeWidth="1dp">
 
-        <TextView
-            android:id="@+id/txtResultDuration"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="@string/result_duration"
-            android:textColor="@color/md_on_surface_variant"
-            android:textSize="11sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingTop="15dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="15dp">
+
+                    <FrameLayout
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_manifest_tile">
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_migrate_flow"
+                            app:tint="@color/md_primary" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/txtResultRoute"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/route_pick_both"
+                            android:textColor="@color/md_on_surface"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/txtResultDuration"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:fontFamily="monospace"
+                            android:text="@string/result_duration"
+                            android:textColor="@color/md_on_surface_variant"
+                            android:textSize="10sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="2dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/bg_perforation" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Only shown when the transfer actually produced a warning. -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardWarnings"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="12dp"
+            android:visibility="gone"
             app:cardBackgroundColor="@color/md_surface_container_low"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
             app:strokeColor="@color/md_outline_variant"
             app:strokeWidth="1dp">
 
@@ -90,7 +159,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -99,8 +168,8 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_warning"
                         android:tint="@color/md_warning" />
@@ -112,30 +181,21 @@
                         android:layout_weight="1"
                         android:text="@string/result_warnings"
                         android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
-                        android:textSize="13sp" />
+                        android:textSize="12sp" />
                 </LinearLayout>
-
-                <TextView
-                    android:id="@+id/txtWarningsEmpty"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/result_no_warnings"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
-                    android:textSize="12sp"
-                    android:visibility="gone" />
 
                 <LinearLayout
                     android:id="@+id/layoutWarnings"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="6dp"
                     android:orientation="vertical" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnOpenTarget"
+            style="@style/Widget.BrowserRelay.Button"
             android:layout_width="match_parent"
             android:layout_height="54dp"
             android:layout_marginTop="18dp"
@@ -145,8 +205,9 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnViewExtensions"
+            style="@style/Widget.BrowserRelay.Button.Tonal"
             android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_height="52dp"
             android:layout_marginTop="10dp"
             android:text="@string/result_extensions"
             app:icon="@drawable/ic_extension"
@@ -200,9 +261,9 @@
             android:layout_height="52dp"
             android:layout_marginTop="2dp"
             android:text="@string/result_retry"
+            android:visibility="gone"
             app:icon="@drawable/ic_refresh"
-            app:iconGravity="textStart"
-            android:visibility="gone" />
+            app:iconGravity="textStart" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnNewMigration"

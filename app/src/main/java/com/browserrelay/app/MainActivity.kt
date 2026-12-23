@@ -1,5 +1,6 @@
 package com.browserrelay.app
 
+import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.PowerManager
@@ -16,6 +17,8 @@ import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
 import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.PopupMenu
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -203,28 +206,76 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun showScreen(index: Int, forward: Boolean = true) {
-        if (index == currentScreen) return
-        val reducedMotion = runCatching {
+    private fun animationsEnabled(): Boolean {
+        val scaleOn = runCatching {
             Settings.Global.getFloat(
                 contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
-            ) == 0f
-        }.getOrDefault(false)
-        if (reducedMotion) {
+            ) > 0f
+        }.getOrDefault(true)
+        return scaleOn && runCatching { ValueAnimator.areAnimatorsEnabled() }.getOrDefault(true)
+    }
+
+    private fun showScreen(index: Int, forward: Boolean = true) {
+        if (index == currentScreen) return
+        if (!animationsEnabled()) {
             b.screenFlipper.inAnimation = null
             b.screenFlipper.outAnimation = null
         } else {
             b.screenFlipper.setInAnimation(
                 this,
-                if (forward) R.anim.slide_in_right else R.anim.slide_in_left
+                if (forward) R.anim.screen_enter else R.anim.screen_enter_back
             )
             b.screenFlipper.setOutAnimation(
                 this,
-                if (forward) R.anim.slide_out_left else R.anim.slide_out_right
+                if (forward) R.anim.screen_exit else R.anim.screen_exit_back
             )
         }
         b.screenFlipper.displayedChild = index
         currentScreen = index
+        if (index == SCREEN_RESULT) animateResultEntrance() else resetResultEntrance()
+    }
+
+    private fun resetResultEntrance() {
+        val seal = b.screenResult.resultShape
+        val title = b.screenResult.txtResultTitle
+        seal.animate().cancel()
+        title.animate().cancel()
+        seal.alpha = 1f
+        seal.scaleX = 1f
+        seal.scaleY = 1f
+        seal.rotation = 0f
+        title.alpha = 1f
+    }
+
+    private fun animateResultEntrance() {
+        if (!animationsEnabled()) {
+            resetResultEntrance()
+            return
+        }
+        val seal = b.screenResult.resultShape
+        val title = b.screenResult.txtResultTitle
+        seal.animate().cancel()
+        title.animate().cancel()
+        seal.alpha = 0f
+        seal.scaleX = 0.78f
+        seal.scaleY = 0.78f
+        seal.rotation = -8f
+        seal.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .rotation(0f)
+            .setStartDelay(30L)
+            .setDuration(520L)
+            .setInterpolator(OvershootInterpolator(1.25f))
+            .start()
+        title.alpha = 0f
+        title.animate()
+            .alpha(1f)
+            .setStartDelay(170L)
+            .setDuration(260L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
     }
 
     private fun showHome() {
@@ -462,6 +513,18 @@ class MainActivity : AppCompatActivity() {
         saveSelection()
         clearPreflight()
         updateUi()
+        if (animationsEnabled()) {
+            val swap = b.screenHome.btnSwap
+            swap.animate().cancel()
+            swap.animate()
+                .rotationBy(180f)
+                .setDuration(280L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        } else {
+            b.screenHome.btnSwap.animate().cancel()
+            b.screenHome.btnSwap.rotation = 0f
+        }
     }
 
     private fun clearPreflight() {
@@ -527,6 +590,14 @@ class MainActivity : AppCompatActivity() {
     private fun updateReviewRoute() {
         val source = sourceBrowser
         val target = targetBrowser
+        b.screenReview.txtReviewSource.text =
+            source?.label ?: getString(R.string.no_browser_selected)
+        b.screenReview.txtReviewTarget.text =
+            target?.label ?: getString(R.string.no_browser_selected)
+        b.screenReview.txtReviewSourceMeta.text =
+            source?.let { engineLabel(it.type) } ?: getString(R.string.choose_source)
+        b.screenReview.txtReviewTargetMeta.text =
+            target?.let { engineLabel(it.type) } ?: getString(R.string.choose_target)
         val route = b.screenReview.txtReviewRoute
         val desc = b.screenReview.txtReviewRouteDesc
         when {
@@ -601,7 +672,7 @@ class MainActivity : AppCompatActivity() {
         when {
             source == null || target == null -> {
                 b.screenHome.txtRoute.text = getString(R.string.route_pick_both)
-                b.screenHome.txtRouteDesc.text = getString(R.string.home_subtitle)
+                b.screenHome.txtRouteDesc.text = getString(R.string.home_lede)
                 card.setCardBackgroundColor(cSurfaceHigh)
                 b.screenHome.txtRoute.setTextColor(cOnSurface)
                 b.screenHome.txtRouteDesc.setTextColor(cOnSurfaceVariant)
@@ -711,6 +782,10 @@ class MainActivity : AppCompatActivity() {
                 val icon = browser.icon
                 if (icon != null) {
                     item.imgBrowserIcon.setImageDrawable(icon)
+                    item.imgBrowserIcon.imageTintList = null
+                } else {
+                    item.imgBrowserIcon.setImageResource(R.drawable.ic_browser)
+                    item.imgBrowserIcon.imageTintList = ColorStateList.valueOf(cPrimary)
                 }
                 val isSelected = browser.packageName == selected?.packageName
                 item.imgBrowserCheck.visibility = if (isSelected) View.VISIBLE else View.GONE
@@ -1298,8 +1373,8 @@ class MainActivity : AppCompatActivity() {
     private fun warningsFor(result: MigrationResult): List<String> = when (val r = result) {
         is MigrationResult.Success -> r.warnings
         is MigrationResult.Partial -> buildList {
-            add(r.message)
             addAll(r.failedItems)
+            addAll(r.warnings)
         }
         is MigrationResult.Failure -> buildList {
             add(r.error)
@@ -1316,9 +1391,9 @@ class MainActivity : AppCompatActivity() {
         val container = b.screenResult.layoutWarnings
         container.removeAllViews()
         val cleaned = warnings.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        b.screenResult.txtWarningsEmpty.visibility =
-            if (cleaned.isEmpty()) View.VISIBLE else View.GONE
-        container.visibility = if (cleaned.isEmpty()) View.GONE else View.VISIBLE
+        val visible = cleaned.isNotEmpty()
+        b.screenResult.cardWarnings.visibility = if (visible) View.VISIBLE else View.GONE
+        container.visibility = if (visible) View.VISIBLE else View.GONE
         cleaned.take(12).forEach { warning ->
             val item = ItemWarningBinding.inflate(layoutInflater, container, false)
             item.txtWarning.text = warning.take(500)

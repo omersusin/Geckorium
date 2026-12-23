@@ -172,7 +172,7 @@ gecko_decrypt_firefox_account() {
     local apk
     apk=$(gecko_bridge_apk)
     if [ -z "$apk" ]; then
-        log_warn "Keystore bridge: Trestle APK path not found"
+        log_info "Keystore bridge: Trestle APK path not found"
         return 1
     fi
 
@@ -184,7 +184,7 @@ gecko_decrypt_firefox_account() {
         fi
     done
     if [ -z "$app_process" ]; then
-        log_warn "Keystore bridge: app_process is not available"
+        log_info "Keystore bridge: app_process is not available"
         return 1
     fi
 
@@ -261,11 +261,11 @@ gecko_decrypt_firefox_account() {
         return 0
     fi
 
-    log_warn "Keystore bridge exited with code ${rc}; account was not unlocked"
+    log_info "Keystore bridge exited with code ${rc}; account was not unlocked"
     if [ -f "$err" ]; then
         local detail
         detail=$(head -c 1200 "$err" 2>/dev/null | tr '\n\r' '  ')
-        [ -n "$detail" ] && log_warn "Keystore bridge detail: $detail"
+        [ -n "$detail" ] && log_info "Keystore bridge detail: $detail"
     fi
     rm -f "$out" "$err" 2>/dev/null
     return 1
@@ -399,7 +399,7 @@ find_gecko_profile() {
                [ -f "${d}places.sqlite" ] || [ -f "${d}extensions.json" ] || \
                [ -f "${d}compatibility.ini" ]; then
                 G_PROFILE="${d%/}"
-                log_warn "Profile (first directory): $G_PROFILE"
+                log_info "Profile (first directory): $G_PROFILE"
                 return 0
             fi
         done
@@ -420,7 +420,7 @@ find_gecko_profile() {
         done
     fi
 
-    log_warn "PROFILE NOT FOUND: $pkg (discovery probe)"
+    log_info "PROFILE NOT FOUND: $pkg (discovery probe)"
     return 1
 }
 
@@ -467,7 +467,7 @@ ensure_dst_profile() {
         return 0
     fi
     if [ -n "$G_PROFILE" ]; then
-        log_warn "Target profile exists but the browser has not initialized it: $G_PROFILE"
+        log_info "Target profile exists but is not initialized yet: $G_PROFILE"
     fi
 
     clint_skip_setup "$pkg"
@@ -725,29 +725,31 @@ main() {
     # builds also have sessionstore.jsonlz4. Without these files the target
     # starts with an empty tab tray even though tabs.sqlite was copied.
     #
-    # The old v5 script skipped this file because an old Iceraven/Gecko build
-    # crashed on a mismatched JSON schema. Keep the guard for those legacy
-    # targets, but copy it for current Fenix/Firefox Beta profiles.
-    local session_skip=0
-    case "$SRC $DST" in
-        *iceraven*|*Iceraven*|*fennec*|*Fennec*|*tor*|*Tor*) session_skip=1 ;;
-    esac
+    # The old v5 script skipped these files for every Iceraven/Fennec/Tor
+    # target because an old build crashed on a mismatched JSON schema. That
+    # blocked current Iceraven builds too. Check the schema version instead:
+    # install into a target with no session yet, and replace an existing one
+    # only when both files declare the same top-level version.
+    local src_session="${src_files}/mozilla_components_session_storage_gecko.json"
+    [ -f "$src_session" ] || src_session="${src_profile}/mozilla_components_session_storage_gecko.json"
+    local dst_session="${dst_files}/mozilla_components_session_storage_gecko.json"
+    local session_backup="${BACKUP_DIR}/target_session"
+    local installed=0
 
-    # Install the source session only after it has been validated on the
-    # source side. The previous flow deleted the target first and then checked
-    # whether the source file existed, so a source without tabs (or a failed
-    # copy) destroyed the target's open tabs with no way back.
-    if [ "$session_skip" -eq 1 ]; then
-        log_warn "Open-tab session JSON skipped for legacy Gecko target; target tabs preserved"
-    else
-        local src_session="${src_files}/mozilla_components_session_storage_gecko.json"
-        [ -f "$src_session" ] || src_session="${src_profile}/mozilla_components_session_storage_gecko.json"
-        local dst_session="${dst_files}/mozilla_components_session_storage_gecko.json"
-        local session_backup="${BACKUP_DIR}/target_session"
-        local installed=0
-
-        if [ -f "$src_session" ] && [ -s "$src_session" ]; then
-            if grep -q "sessionStateTuples" "$src_session" 2>/dev/null; then
+    if [ -f "$src_session" ] && [ -s "$src_session" ]; then
+        if ! grep -q '"sessionStateTuples"' "$src_session" 2>/dev/null; then
+            log_warn "Source open-tab session has no sessionStateTuples; target tabs preserved"
+        else
+            local src_sver
+            src_sver=$(gecko_session_version "$src_session" 2>/dev/null || true)
+            if [ -z "$src_sver" ]; then
+                log_warn "Source open-tab session has an unrecognized schema; target tabs preserved"
+            elif ! gecko_session_compatible "$src_session" "$dst_session"; then
+                local dst_sver=""
+                [ -f "$dst_session" ] && \
+                    dst_sver=$(gecko_session_version "$dst_session" 2>/dev/null || true)
+                log_warn "Open-tab session schema v${src_sver} differs from target v${dst_sver:-unknown}; target tabs preserved"
+            else
                 mkdir -p "$session_backup" 2>/dev/null
                 [ -f "$dst_session" ] && \
                     cp -f "$dst_session" "${session_backup}/mozilla_components_session_storage_gecko.json" 2>/dev/null || true
@@ -760,44 +762,42 @@ main() {
                     sed -i "s|${src_dd}|${dst_dd}|g; s|${src_profile}|${dst_profile}|g" \
                         "$staged" 2>/dev/null || true
                 fi
-                if [ -f "$staged" ] && grep -q "sessionStateTuples" "$staged" 2>/dev/null; then
+                if [ -f "$staged" ] && grep -q '"sessionStateTuples"' "$staged" 2>/dev/null; then
                     if mv -f "$staged" "$dst_session" 2>/dev/null; then
                         installed=1
-                        log_ok "Open-tab session installed and validated"
+                        log_ok "Open-tab session v${src_sver} installed and validated"
                     fi
                 fi
                 rm -f "$staged" 2>/dev/null
                 if [ "$installed" -ne 1 ]; then
                     log_warn "Open-tab session could not be staged; target tabs preserved"
                 fi
-            else
-                log_warn "Source open-tab session has no sessionStateTuples; target tabs preserved"
             fi
-        else
-            log_info "Open-tab session storage not present in source; target tabs preserved"
         fi
+    else
+        log_info "Open-tab session storage not present in source; target tabs preserved"
+    fi
 
-        # Fallback for builds that still use a jsonlz4 sessionstore. Same rule:
-        # never delete the target before the replacement is staged and valid.
-        local src_store="${src_profile}/sessionstore.jsonlz4"
-        local dst_store="${dst_profile}/sessionstore.jsonlz4"
-        if [ "$installed" -eq 0 ] && [ -f "$src_store" ] && [ -s "$src_store" ]; then
-            mkdir -p "$session_backup" 2>/dev/null
-            [ -f "$dst_store" ] && \
-                cp -f "$dst_store" "${session_backup}/sessionstore.jsonlz4" 2>/dev/null || true
-            local staged_store="${dst_store}.trestle-new"
-            rm -f "$staged_store" 2>/dev/null
-            if cp -f "$src_store" "$staged_store" 2>/dev/null && \
-               [ "$(stat -c %s "$staged_store" 2>/dev/null || echo 0)" -gt 0 ]; then
-                if mv -f "$staged_store" "$dst_store" 2>/dev/null; then
-                    installed=1
-                    rm -rf "${dst_profile}/sessionstore-backups" 2>/dev/null
-                    log_ok "sessionstore.jsonlz4 installed and validated"
-                fi
+    # Fallback for builds that still use a jsonlz4 sessionstore. Same rule:
+    # never delete the target before the replacement is staged and valid.
+    local src_store="${src_profile}/sessionstore.jsonlz4"
+    local dst_store="${dst_profile}/sessionstore.jsonlz4"
+    if [ "$installed" -eq 0 ] && [ -f "$src_store" ] && [ -s "$src_store" ]; then
+        mkdir -p "$session_backup" 2>/dev/null
+        [ -f "$dst_store" ] && \
+            cp -f "$dst_store" "${session_backup}/sessionstore.jsonlz4" 2>/dev/null || true
+        local staged_store="${dst_store}.trestle-new"
+        rm -f "$staged_store" 2>/dev/null
+        if cp -f "$src_store" "$staged_store" 2>/dev/null && \
+           [ "$(stat -c %s "$staged_store" 2>/dev/null || echo 0)" -gt 0 ]; then
+            if mv -f "$staged_store" "$dst_store" 2>/dev/null; then
+                installed=1
+                rm -rf "${dst_profile}/sessionstore-backups" 2>/dev/null
+                log_ok "sessionstore.jsonlz4 installed and validated"
             fi
-            rm -f "$staged_store" 2>/dev/null
-            [ "$installed" -eq 1 ] || log_warn "sessionstore.jsonlz4 could not be staged; target tabs preserved"
         fi
+        rm -f "$staged_store" 2>/dev/null
+        [ "$installed" -eq 1 ] || log_warn "sessionstore.jsonlz4 could not be staged; target tabs preserved"
     fi
     else
         log_info "Open-tab migration disabled; target tabs preserved"
@@ -1035,11 +1035,9 @@ main() {
         # encrypted value is tied to Nightly's Linux UID, so it cannot simply
         # be copied. Prefer the real Keystore state and unlock it in place.
         for f in "$src_sp/fxaStateAC_kp_post_m.xml" "$src_sp/fxaStateAC.xml"; do
-            [ -f "$f" ] || continue
-            if grep -q 'name="fxaState"[^>]*>[^<]' "$f" 2>/dev/null; then
-                src_secure="$f"
-                break
-            fi
+            gecko_fxa_state_present "$f" || continue
+            src_secure="$f"
+            break
         done
 
         if [ -n "$src_secure" ]; then
@@ -1052,29 +1050,26 @@ main() {
                 src_decrypted="$decrypted"
                 account_transferable=1
             else
-                log_warn "Nightly's Keystore account could not be unlocked; trying a plain-text fallback"
+                log_info "Nightly's Keystore account could not be unlocked; checking for a plain-text fallback"
             fi
         fi
 
         if [ -z "$src_decrypted" ]; then
-            # Some builds leave a plain-text copy of the FxA state next to the
-            # Keystore store. Its tokens are bound to the source package and
-            # are not protected by Android Keystore, so transplanting it both
-            # leaks the token into another sandbox and usually fails to sign
-            # in anyway. Never copy it; ask the user to sign in on the target.
+            # Release and Beta keep the live FxA state in fxaAppState.xml, and
+            # current Nightly builds can also leave the live state there while
+            # only empty Keystore markers exist. The target reads the same
+            # SharedPreferences schema, so restore the plain-text transfer when
+            # no Keystore state could be unlocked. The file is staged and
+            # validated before it replaces anything on the target.
             for f in "$src_sp/fxaAppState.xml" "$src_sp/fxaStateAC_kp_pre_m.xml"; do
-                [ -f "$f" ] || continue
-                if grep -q 'name="fxaState"[^>]*>[^<]' "$f" 2>/dev/null; then
-                    src_plain="$f"
-                    break
-                fi
+                gecko_fxa_state_present "$f" || continue
+                src_plain="$f"
+                break
             done
-        fi
-
-        if [ -n "$src_decrypted" ]; then
-            log_ok "Using the account decrypted from Nightly's Keystore"
-        elif [ -n "$src_plain" ]; then
-            log_warn "Firefox Account state exists only as unprotected plain text; it was not copied. Sign in on the target to create a Keystore-protected state."
+            if [ -n "$src_plain" ]; then
+                account_transferable=1
+                log_ok "Using the source plain-text account state ($(basename "$src_plain"))"
+            fi
         fi
     fi
 
@@ -1135,32 +1130,45 @@ main() {
     if [ "$MIGRATE_ACCOUNT" != "1" ]; then
         log_info "Firefox Account copy disabled; target account state preserved"
     elif [ "$account_transferable" = "1" ]; then
-        # Firefox release/beta use the plain-text shared preference store:
-        # fxaAppState.xml contains the serialized FxA state under "fxaState".
-        #
-        # Remove any leftover secure store from the target. SharedPrefAccountStorage
-        # migrates from SecureAbove22Preferences on startup and would otherwise
-        # overwrite the state we just copied with the target's old account.
-        rm -f "${dst_sp}/fxaStateAC.xml" "${dst_sp}/fxaStatePrefAC.xml" \
-              "${dst_sp}/fxaStateAC_kp_post_m.xml" "${dst_sp}/fxaStateAC_kp_pre_m.xml" \
-              "${dst_sp}/fxaAppState.xml.bak" "${dst_sp}/fenix_preferences.xml.bak" 2>/dev/null
-        if [ -n "$src_decrypted" ]; then
-            if cp -f "$src_decrypted" "$dst_sp/fxaAppState.xml"; then
-                chmod 600 "$dst_sp/fxaAppState.xml" 2>/dev/null || true
+        # Firefox release/beta and current Nightly builds use the plain-text
+        # shared preference store: fxaAppState.xml contains the serialized FxA
+        # state under "fxaState". Keystore state was decrypted above into the
+        # same format. Stage and validate before touching the target.
+        local account_src="${src_decrypted:-$src_plain}"
+        local account_stage="${dst_sp}/fxaAppState.xml.trestle-new"
+        rm -f "$account_stage" 2>/dev/null
+        if [ -n "$account_src" ] && [ -f "$account_src" ] && \
+           cp -f "$account_src" "$account_stage" 2>/dev/null && \
+           gecko_fxa_state_present "$account_stage"; then
+            if mv -f "$account_stage" "${dst_sp}/fxaAppState.xml" 2>/dev/null; then
+                chmod 600 "${dst_sp}/fxaAppState.xml" 2>/dev/null || true
                 account_written=1
-                log_ok "Firefox Account state unlocked from Nightly Keystore and written"
+                # Remove any leftover secure store from the target. SharedPref-
+                # AccountStorage migrates from SecureAbove22Preferences on
+                # startup and would otherwise overwrite the state we just
+                # copied with the target's old account.
+                rm -f "${dst_sp}/fxaStateAC.xml" "${dst_sp}/fxaStatePrefAC.xml" \
+                      "${dst_sp}/fxaStateAC_kp_post_m.xml" "${dst_sp}/fxaStateAC_kp_pre_m.xml" \
+                      "${dst_sp}/fxaAppState.xml.bak" "${dst_sp}/fenix_preferences.xml.bak" 2>/dev/null
+                if [ -n "$src_decrypted" ]; then
+                    log_ok "Firefox Account state unlocked from Nightly Keystore and written"
+                else
+                    log_ok "Firefox Account state copied"
+                fi
             else
-                log_warn "Decrypted account could not be written to the target"
+                rm -f "$account_stage" 2>/dev/null
+                log_warn "Firefox Account state could not be written; target account preserved"
             fi
-            rm -f "$src_decrypted" 2>/dev/null
         else
-            log_warn "No Firefox Account state could be written; target account preserved"
+            rm -f "$account_stage" 2>/dev/null
+            log_warn "Firefox Account state could not be staged; target account preserved"
         fi
+        [ -n "$src_decrypted" ] && rm -f "$src_decrypted" 2>/dev/null
         for n in FxaDeviceSettingsCache.xml SyncAuthInfoCache.xml syncPrefs.xml syncEngines.xml sync.logins.prefs.xml mozac_feature_accounts_push.xml; do
             [ -f "$src_sp/$n" ] && safe_cp "$src_sp/$n" "$dst_sp/$n" "sync pref: $n"
         done
         if [ "$account_written" = "1" ] && \
-           grep -q 'name="fxaState"' "$dst_sp/fxaAppState.xml" 2>/dev/null; then
+           gecko_fxa_state_present "${dst_sp}/fxaAppState.xml"; then
             if [ ! -f "${dst_sp}/fenix_preferences.xml" ]; then
                 # A very fresh target may not have created its settings file
                 # yet. Without this flag Fenix draws the account card as
@@ -1181,14 +1189,11 @@ PREFEOF
             fi
             log_ok "Firefox Account state copied and signed-in flag synchronized"
         else
-            # Never claim signed-in without a state. Also leave the target's
-            # existing account flag untouched, because a source-side write
-            # failure must not sign the target out.
-            log_warn "No usable Firefox Account state was written; target account was left as it was"
+            # The staging warning above already explains why nothing was
+            # written; do not report the same failure twice.
+            log_info "Target signed-in flag left unchanged (no account state written)"
         fi
         log_info "Target account state was backed up in $BACKUP_DIR/target_shared_prefs"
-    elif [ -n "$src_plain" ]; then
-        log_warn "Firefox Account state was found only as unprotected plain text and was not copied. Sign in on the target to create a protected state."
     elif [ -n "$src_secure" ] || [ -f "$src_sp/fxaStatePrefAC.xml" ] || \
          [ -f "$src_sp/fxaStateAC_kp_post_m.xml" ] || [ -f "$src_sp/fxaStateAC_kp_pre_m.xml" ]; then
         # SecureAbove22Preferences was present but the bridge could not unlock

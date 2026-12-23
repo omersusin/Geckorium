@@ -715,6 +715,10 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.same_browser))
             return false
         }
+        if (!BrowserCatalog.isSupportedBrowser(browser.type)) {
+            toast(getString(R.string.not_supported_browser))
+            return false
+        }
         if (isSource) sourceBrowser = browser else targetBrowser = browser
         userAccountChoice = null
         saveSelection()
@@ -763,9 +767,12 @@ class MainActivity : AppCompatActivity() {
         renderBrowserCard(sourceBrowser, isSource = true)
         renderBrowserCard(targetBrowser, isSource = false)
 
-        val validPair = sourceBrowser != null &&
-            targetBrowser != null &&
-            sourceBrowser?.packageName != targetBrowser?.packageName
+        val source = sourceBrowser
+        val target = targetBrowser
+        val validPair = source != null && target != null &&
+            source.packageName != target.packageName &&
+            BrowserCatalog.isSupportedBrowser(source.type) &&
+            BrowserCatalog.isSupportedBrowser(target.type)
 
         b.screenHome.btnReview.isEnabled = validPair
         b.screenHome.btnReview.alpha = if (validPair) 1f else 0.5f
@@ -796,11 +803,14 @@ class MainActivity : AppCompatActivity() {
      * quick tap cannot silently skip the Firefox Account copy.
      */
     private fun updateStartButton() {
-        val validPair = sourceBrowser != null &&
-            targetBrowser != null &&
-            sourceBrowser?.packageName != targetBrowser?.packageName
-        val geckoPair = sourceBrowser?.type == BrowserType.GECKO &&
-            targetBrowser?.type == BrowserType.GECKO
+        val source = sourceBrowser
+        val target = targetBrowser
+        val validPair = source != null && target != null &&
+            source.packageName != target.packageName &&
+            BrowserCatalog.isSupportedBrowser(source.type) &&
+            BrowserCatalog.isSupportedBrowser(target.type)
+        val geckoPair = source?.type == BrowserType.GECKO &&
+            target?.type == BrowserType.GECKO
         val preflightReady = !geckoPair || sourceAccount != null
         val enabled = validPair && preflightReady && !isMigrating && !isRestoring
         b.screenReview.btnStart.isEnabled = enabled
@@ -1029,6 +1039,9 @@ class MainActivity : AppCompatActivity() {
                 if (browser == null) {
                     binding.etCustomPackage.error =
                         getString(R.string.package_not_installed)
+                } else if (!BrowserCatalog.isSupportedBrowser(browser.type)) {
+                    binding.etCustomPackage.error =
+                        getString(R.string.not_supported_browser)
                 } else if (selectBrowser(isSource, browser)) {
                     dialog.dismiss()
                 }
@@ -1196,6 +1209,12 @@ class MainActivity : AppCompatActivity() {
         }
         if (source.packageName == target.packageName) {
             toast(getString(R.string.error_same))
+            return
+        }
+        if (!BrowserCatalog.isSupportedBrowser(source.type) ||
+            !BrowserCatalog.isSupportedBrowser(target.type)
+        ) {
+            toast(getString(R.string.not_supported_browser))
             return
         }
         if (!hasPrivilegedAccess) {
@@ -1387,6 +1406,12 @@ class MainActivity : AppCompatActivity() {
         }
         if (source.packageName == target.packageName) {
             toast(getString(R.string.error_same))
+            return
+        }
+        if (!BrowserCatalog.isSupportedBrowser(source.type) ||
+            !BrowserCatalog.isSupportedBrowser(target.type)
+        ) {
+            toast(getString(R.string.not_supported_browser))
             return
         }
         if (!hasPrivilegedAccess) {

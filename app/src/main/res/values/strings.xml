@@ -34,6 +34,7 @@
     <string name="package_hint">com.example.browser</string>
     <string name="add_package">Add</string>
     <string name="package_not_installed">Package is not installed.</string>
+    <string name="not_supported_browser">Not a supported browser app (Firefox or Chromium engine not found).</string>
     <string name="engine_gecko">Firefox engine</string>
     <string name="engine_chromium">Chromium engine</string>
     <string name="engine_unknown">Unknown engine</string>

@@ -93,10 +93,16 @@ object BrowserCatalog {
             val info = applicationInfo(pm, pkg) ?: return@forEach
             val label = runCatching { pm.getApplicationLabel(info).toString() }
                 .getOrDefault(pkg)
+            val type = EngineDetector.detect(context, pkg, label)
+            // http/https link handlers also include download managers and media
+            // apps (1DM+, Maglev, ...). Only keep packages where a real browser
+            // engine was detected; otherwise the picker offers non-browsers as
+            // targets and migration fails inside the wrong app's data dir.
+            if (!isSupportedBrowser(type)) return@forEach
             result[pkg] = InstalledBrowser(
                 packageName = pkg,
                 label = label,
-                type = EngineDetector.detect(context, pkg, label),
+                type = type,
                 icon = runCatching { pm.getApplicationIcon(info) }.getOrNull(),
                 isKnown = false
             )
@@ -127,6 +133,10 @@ object BrowserCatalog {
     /** Read-only catalog snapshot for consistency tests. */
     internal fun knownTypes(): Map<String, BrowserType> =
         knownByPackage.mapValues { it.value.type }
+
+    /** Discovered link handlers are listed only when an engine was detected. */
+    internal fun isSupportedBrowser(type: BrowserType): Boolean =
+        type != BrowserType.UNKNOWN
 
     /**
      * Resolve an engine from the catalog first, then from the package name and

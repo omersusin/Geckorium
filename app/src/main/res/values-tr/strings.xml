@@ -34,6 +34,7 @@
     <string name="package_hint">com.ornek.tarayici</string>
     <string name="add_package">Ekle</string>
     <string name="package_not_installed">Paket yüklü değil.</string>
+    <string name="not_supported_browser">Desteklenen bir tarayıcı uygulaması değil (Firefox veya Chromium motoru bulunamadı).</string>
     <string name="engine_gecko">Firefox motoru</string>
     <string name="engine_chromium">Chromium motoru</string>
     <string name="engine_unknown">Bilinmeyen motor</string>

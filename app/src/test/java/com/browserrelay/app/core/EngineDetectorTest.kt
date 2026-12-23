@@ -98,6 +98,15 @@ class EngineDetectorTest {
     }
 
     @Test
+    fun migrationRequiresKnownEnginesOnBothSides() {
+        assertEquals(BrowserType.GECKO, DataMover.migrationEngine(BrowserType.GECKO, BrowserType.GECKO))
+        assertEquals(BrowserType.CHROMIUM, DataMover.migrationEngine(BrowserType.CHROMIUM, BrowserType.CHROMIUM))
+        assertEquals(null, DataMover.migrationEngine(BrowserType.GECKO, BrowserType.UNKNOWN))
+        assertEquals(null, DataMover.migrationEngine(BrowserType.UNKNOWN, BrowserType.CHROMIUM))
+        assertEquals(null, DataMover.migrationEngine(BrowserType.GECKO, BrowserType.CHROMIUM))
+    }
+
+    @Test
     fun webViewOnlyMarkerIsNotABrowserEngine() {
         assertEquals(
             BrowserType.UNKNOWN,

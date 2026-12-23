@@ -33,6 +33,16 @@ class DataMover(private val context: Context) {
         private val DATABASE_SIDECARS_WITH_MAIN = listOf("", "-wal", "-shm", "-journal")
         private val BACKUP_PATH_RE =
             Regex("""^/data/local/tmp/browser_relay/backup_\d{8}_\d{6}$""")
+
+        /** Never run a migration when either side has no known engine. */
+        internal fun migrationEngine(
+            source: BrowserType,
+            target: BrowserType
+        ): BrowserType? = when {
+            source == BrowserType.UNKNOWN || target == BrowserType.UNKNOWN -> null
+            source == target -> source
+            else -> null
+        }
     }
 
     private val jsonPatcher = JsonPatcher(context)
@@ -84,10 +94,13 @@ class DataMover(private val context: Context) {
             val srcEngine = detectEngine(sourcePkg)
             val dstEngine = detectEngine(targetPkg)
 
-            if (srcEngine != BrowserType.UNKNOWN &&
-                dstEngine != BrowserType.UNKNOWN &&
-                srcEngine != dstEngine
-            ) {
+            if (srcEngine == BrowserType.UNKNOWN || dstEngine == BrowserType.UNKNOWN) {
+                return@withContext MigrationResult.Failure(
+                    "Could not determine the browser engine for $sourcePkg or $targetPkg. " +
+                        "Open both browsers once and retry."
+                )
+            }
+            if (srcEngine != dstEngine) {
                 emitProgress(
                     onProgress, 0, "Cross-engine",
                     "Cross-engine transfer: ${srcEngine.name} -> ${dstEngine.name}", 6
@@ -97,14 +110,11 @@ class DataMover(private val context: Context) {
                 )
             }
 
-            val engine = when {
-                srcEngine != BrowserType.UNKNOWN -> srcEngine
-                dstEngine != BrowserType.UNKNOWN -> dstEngine
-                else -> return@withContext MigrationResult.Failure(
+            val engine = migrationEngine(srcEngine, dstEngine)
+                ?: return@withContext MigrationResult.Failure(
                     "Could not determine the browser engine for $sourcePkg or $targetPkg. " +
                         "Open both browsers once and retry."
                 )
-            }
 
             emitProgress(onProgress, 0, "Preparation", "Extracting scripts...", 5)
             if (!extractScripts()) {

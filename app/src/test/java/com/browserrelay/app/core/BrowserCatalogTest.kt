@@ -41,6 +41,31 @@ class BrowserCatalogTest {
     }
 
     @Test
+    fun linkHandlersWithoutABrowserEngineAreNotSupported() {
+        assertEquals(
+            false,
+            BrowserCatalog.isSupportedBrowser(
+                BrowserCatalog.detectType("com.maglev", "Maglev")
+            )
+        )
+        assertEquals(
+            false,
+            BrowserCatalog.isSupportedBrowser(
+                BrowserCatalog.detectType("idm.internet.download.manager.plus", "1DM+")
+            )
+        )
+        assertEquals(
+            true,
+            BrowserCatalog.isSupportedBrowser(
+                EngineDetector.score(
+                    "app.sideraven.browser", "Sideraven",
+                    setOf(EngineDetector.ApkMarker.XUL)
+                )
+            )
+        )
+    }
+
+    @Test
     fun geckoWinsWhenLabelMentionsBothFamilies() {
         // A Gecko fork might describe itself as a Firefox-based browser.
         assertEquals(BrowserType.GECKO, BrowserCatalog.detectType("com.example.fork", "Firefox Chromium Fork"))

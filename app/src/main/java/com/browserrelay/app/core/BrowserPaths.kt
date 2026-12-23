@@ -1,5 +1,6 @@
 package com.browserrelay.app.core
 
+import com.browserrelay.app.model.BrowserType
 import com.browserrelay.app.root.RootHelper
 import kotlinx.coroutines.delay
 import java.io.File

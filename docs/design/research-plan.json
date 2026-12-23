@@ -1,0 +1,99 @@
+{
+  "job": "Help an Android user move browser data between installed browsers locally, with clear preflight, honest privilege limits, reversible transfer and a calm recovery path.",
+  "reason": "The local-transfer desk direction was chosen because it keeps the highest-risk facts (route, payload, privilege state, progress and recovery) visible on one screen while staying fast for repeat use. Category-first wizard adds steps and hides the route; browser-tray adds dense cards, drag-like gestures and nested sheets that increase error cost on a phone.",
+  "mode": "online",
+  "limitation": "Dribbble's page returned a bot challenge/empty response, so its published shot frames were opened through the public Muzli mirror of the same shot; Behance frames were downloaded from the project gallery; product flow was read from Google's official Android help; icon constraints were read from Android's official adaptive icon documentation.",
+  "skills": [
+    {
+      "name": "m3-expressive",
+      "applied": "Applied exact M3 references: 10-step corner scale (20dp cards, 28dp sheets/dialogs, full buttons), 30-style type scale with deliberate emphasized swaps, role-based light/dark color pairs, elevation levels 0-3 and springs split into spatial vs effects."
+    },
+    {
+      "name": "frontend-design",
+      "applied": "Set a distinctive cool mineral palette and typographic voice that rejects the rejected warm paper/terracotta and generic blue SaaS, glassmorphism and gradient CTA defaults; kept one memorable icon system and restrained motion."
+    },
+    {
+      "name": "skill-radar",
+      "applied": "Ran design discovery and checked this three-direction plan with design.py; actually inspected Behance and Dribbble shot frames, an official shipped product flow and Android icon documentation."
+    },
+    {
+      "name": "ui-ux-pro-max",
+      "applied": "Used the local design-system and UX searches plus pro-rules: kept 48dp Android targets, 8dp spacing, multi-step progress, error recovery, safe-area insets, dark-mode parity and visible focus; rejected its generic Inter/#2563EB/#D97706 default and Google Fonts links because this is an offline Android utility."
+    },
+    {
+      "name": "ui-ux-motion",
+      "applied": "Applied the frequency gate and product-surface dial: feedback-only motion for high-frequency tab/selection taps, short named transitions, interruptible progress sheets, reduced-motion variants and no decorative motion on data."
+    },
+    {
+      "name": "design-motion-principles",
+      "applied": "Used the mobile-app weighting (Jakub primary, Emil secondary) and mandatory reduced-motion/accessibility checklist; rejected AI-slop motion such as hover-scale everywhere, pulsing indicators and fade-slide every section."
+    }
+  ],
+  "sources": [
+    {
+      "role": "visual",
+      "url": "https://www.behance.net/gallery/223211241/Flashsend-File-Transfer-Service-UIUX-Study-Case",
+      "seen": "image",
+      "observation": "Cool neutral-blue screens rely on generous whitespace, a selected-files summary and a bottom-anchored primary button; the UI kit and grid study show a disciplined 4/8 rhythm but also a generic blue-and-white SaaS density.",
+      "decision": "Keep the pre-action selected-items summary and bottom-anchored primary action; reject the blue-white SaaS palette and dense desktop grid in favor of a teal, iris and lime mineral system."
+    },
+    {
+      "role": "visual",
+      "url": "https://dribbble.com/shots/27784363-TransferPro-File-Transfer-Cloud-Storage-Mobile-App-by-Taqwah",
+      "seen": "image",
+      "observation": "The shot puts transfer speed, file selection and recent transfers in immediate status cards, but wraps them in mountain glassmorphism, a rainbow arc and an orange-green gradient CTA that read as cloud-marketing hype.",
+      "decision": "Make live state, progress and recent runs first-class and legible; reject glass blur, glowing gradients and rainbow progress arcs for flat tonal surfaces and solid progress indicators."
+    },
+    {
+      "role": "visual",
+      "url": "https://me.muz.li/taqwah/transferpro-file-transfer-cloud-storage-mobile-app-ui-design-2",
+      "seen": "image",
+      "observation": "This public mirror supplied the same shot frames after Dribbble's bot challenge, confirming the dark glass cards and gradient CTA were the actual submission rather than a caption description.",
+      "decision": "Use only as visual verification of the Dribbble source; do not copy its glass and gradient styling into Geckorium."
+    },
+    {
+      "role": "product",
+      "url": "https://support.google.com/android/answer/9286773?hl=en",
+      "seen": "flow",
+      "observation": "Quick Share's shipped flow goes from Share menu to nearby-device choice, receiver acceptance, background progress with notification cancel/return, and time-bounded receive visibility, making state explicit before data moves.",
+      "decision": "Use explicit preflight, target confirmation, background progress with cancel/retry and time-bounded modes; do not copy cloud/account transfer features or imply non-local sharing."
+    },
+    {
+      "role": "implementation",
+      "url": "https://developer.android.com/develop/ui/views/launch/icon_design_adaptive",
+      "seen": "documentation",
+      "observation": "Adaptive icons require 108dp foreground and background layers with the mark inside a centered 66dp safe zone (minimum 48dp), no masks or shadows, and a separate monochrome layer for Android 13+ themed icons; outer 18dp is reserved for masks and motion.",
+      "decision": "Author all four icons as flat 108dp vector layers with the core mark inside the 66dp safe zone and a separate single-color monochrome layer; use no gradients, glow or baked shadows."
+    }
+  ],
+  "directions": [
+    {
+      "id": "manifest-desk",
+      "experience": "A calm local transfer desk: confirm the browser route and payload summary, start safely, then keep the live transfer and recovery in one place.",
+      "layout": "Single scrolling column with a route header, grouped tonal cards and a docked primary action bar; four-tab bottom navigation on compact and rail on wider windows.",
+      "first": "The From/To browser route header with a swap control.",
+      "focus": "Current route, selected payload summary and the next safe action.",
+      "groups": "Route panel, payload manifest, advanced extension selection, recovery/history cards.",
+      "flow": "Choose route -> review manifest -> preflight/run -> result with backup or retry path."
+    },
+    {
+      "id": "category-wizard",
+      "experience": "A guided checklist that asks what data matters first, then walks through browsers and confirmation one step at a time.",
+      "layout": "Full-screen stepped pages with a top step indicator and one large choice per screen; no persistent local history on the main path.",
+      "first": "A grid of transfer categories with plain-language descriptions.",
+      "focus": "The single decision asked on the current step.",
+      "groups": "One question per step with back/next controls and a summary at the end.",
+      "flow": "Pick categories -> pick source -> pick target -> confirm -> run -> result."
+    },
+    {
+      "id": "browser-tray",
+      "experience": "A browser-first tray where installed browsers are the main objects and categories appear as a bottom-sheet filter.",
+      "layout": "Two-column browser card grid on wider screens, dense filter chips and a floating action button that opens a category sheet.",
+      "first": "A grid of installed browser cards with engine badges.",
+      "focus": "Choosing source and target browser cards.",
+      "groups": "Browser shelf, category bottom sheet, recent transfers drawer.",
+      "flow": "Select browser cards -> open category sheet -> confirm -> run -> result."
+    }
+  ],
+  "chosen": "manifest-desk"
+}

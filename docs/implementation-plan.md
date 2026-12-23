@@ -130,8 +130,20 @@ burnt-orange/sage palette and visual language are rejected.
       GNU GPLv3 text and `NOTICE` carries the exact copyright/o-later notice.
       README overhaul remains pending in R6. Repo rename/default branch switch
       completed under R0.
-- [ ] R2 Fresh design system + four icon concepts (awaiting owner visual
-      approval before locking default icon or Phase 6 UI).
+- [~] R2 Fresh design system + four icon concepts: fresh Mineral Transfer
+      Desk proposal written in `docs/design/design-system.md` with
+      `docs/design/design-system-board.png`, `docs/design/icon-concepts.png`,
+      four SVG layer sets and previews under `docs/design/icons/`, plus
+      `docs/design/research-plan.json` (`design.py check` returned `ready`).
+      Skills installed through Skill Radar discovery after owner approval:
+      official `ui-ux-pro-max` (`96cb393`), `ui-ux`, `ui-ux-motion`, `animate`,
+      `emil-design-eng`, `apple-design`, `make-interfaces-feel-better`
+      (`ea4321e`) and `design-motion-principles` (`4a9ca87`); provenance and
+      path-audit notes are in each installed `SOURCE.md`. No default icon is
+      locked and Phase 6 UI has not started. Awaiting owner visual approval of
+      the palette, typography, spacing, shape, surfaces, motion language and
+      preferred icon concept (recommended initial candidate: Original
+      Geckorium monogram).
 - [ ] R3 Icon picker.
 - [ ] R4 Legacy Trestle read-only root import and backup adoption.
 - [ ] R5 Support Hub.

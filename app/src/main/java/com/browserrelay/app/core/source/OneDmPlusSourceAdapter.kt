@@ -13,7 +13,7 @@ import com.browserrelay.app.core.SourcePlace
  *  - app_webview/.../Cookies: Chromium-format WebView cookie database
  *  - no bookmark database is provided by the app
  */
-class OneDmPlusSourceAdapter : WebViewSourceAdapter {
+internal class OneDmPlusSourceAdapter : WebViewSourceAdapter {
 
     override val id: SourceAdapterId = SourceAdapterId.ONE_DM_PLUS
 

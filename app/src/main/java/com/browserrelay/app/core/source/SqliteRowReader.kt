@@ -9,7 +9,7 @@ import android.database.sqlite.SQLiteDatabase
  * supply an in-memory fake so adapter parsers stay verifiable without a
  * device sqlite3 binary.
  */
-interface SqliteRowReader {
+internal interface SqliteRowReader {
     /**
      * Streams every column of [table] to [onRow] as a column-name map.
      * Returning false from [onRow] stops reading. Returns false when the file
@@ -18,7 +18,7 @@ interface SqliteRowReader {
     fun forEachRow(dbPath: String, table: String, onRow: (Map<String, Any?>) -> Boolean): Boolean
 }
 
-class AndroidSqliteRowReader : SqliteRowReader {
+internal class AndroidSqliteRowReader : SqliteRowReader {
 
     override fun forEachRow(
         dbPath: String,

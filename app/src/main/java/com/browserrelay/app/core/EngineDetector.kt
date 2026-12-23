@@ -97,7 +97,7 @@ object EngineDetector {
         when (BrowserCatalog.detectType(pkg, label.orEmpty())) {
             EngineKind.GECKO -> gecko += WEIGHT_HINT
             EngineKind.CHROMIUM -> chromium += WEIGHT_HINT
-            EngineKind.UNKNOWN -> Unit
+            EngineKind.WEBVIEW, EngineKind.UNKNOWN -> Unit
         }
 
         // A WebView provider ships libwebviewchromium.so without the browser

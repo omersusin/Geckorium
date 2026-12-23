@@ -8,7 +8,7 @@ import com.browserrelay.app.core.CookieReadResult
  * history/bookmark layout. Only the WebView cookie database has a stable
  * Chromium schema, so this adapter transfers readable plaintext cookies only.
  */
-class GenericWebViewSourceAdapter : WebViewSourceAdapter {
+internal class GenericWebViewSourceAdapter : WebViewSourceAdapter {
 
     override val id: SourceAdapterId = SourceAdapterId.GENERIC
 
@@ -48,7 +48,7 @@ class GenericWebViewSourceAdapter : WebViewSourceAdapter {
     }
 }
 
-interface WebViewSourceAdapter {
+internal interface WebViewSourceAdapter {
     val id: SourceAdapterId
 
     /** True only for packages verified by this adapter. */
@@ -76,7 +76,7 @@ interface WebViewSourceAdapter {
     ): WebViewSourceData
 }
 
-object WebViewSourceAdapters {
+internal object WebViewSourceAdapters {
 
     val MAGLEV: WebViewSourceAdapter = MaglevSourceAdapter()
     val ONE_DM_PLUS: WebViewSourceAdapter = OneDmPlusSourceAdapter()

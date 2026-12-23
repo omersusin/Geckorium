@@ -21,7 +21,7 @@ enum class SourceAdapterId(val id: String) {
  * Located files for one WebView source app. Paths may point at app-private
  * files before staging or at private cache copies during reading.
  */
-data class WebViewSourceProfile(
+internal data class WebViewSourceProfile(
     val adapter: SourceAdapterId,
     val packageName: String,
     val dataDir: String,
@@ -32,7 +32,7 @@ data class WebViewSourceProfile(
 )
 
 /** An open tab read from a WebView source. */
-data class SourceTab(
+internal data class SourceTab(
     val url: String,
     val title: String,
     val order: Int = 0,
@@ -40,7 +40,7 @@ data class SourceTab(
     val lastAccessMillis: Long = 0
 )
 
-data class WebViewSourceData(
+internal data class WebViewSourceData(
     val places: List<SourcePlace> = emptyList(),
     val bookmarks: List<SourceBookmark> = emptyList(),
     val tabs: List<SourceTab> = emptyList(),

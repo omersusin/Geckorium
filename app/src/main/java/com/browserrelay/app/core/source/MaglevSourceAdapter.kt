@@ -14,7 +14,7 @@ import org.json.JSONArray
  *    holding maglev.browser.bookmarks.v1 JSON
  *  - app_webview/.../Cookies: Chromium-format WebView cookie database
  */
-class MaglevSourceAdapter : WebViewSourceAdapter {
+internal class MaglevSourceAdapter : WebViewSourceAdapter {
 
     override val id: SourceAdapterId = SourceAdapterId.MAGLEV
 

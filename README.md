@@ -203,8 +203,8 @@ shelling out to `sqlite3`, which is missing on many Android systems.
 
 ## 🏗 Build from Source
 ```bash
-git clone https://github.com/omersusin/browser-relay.git
-cd browser-relay
+git clone https://github.com/omersusin/trestle.git
+cd trestle
 ./gradlew assembleRelease
 ```
 
@@ -220,8 +220,8 @@ installing it. The workflow summary and artifact name (`...-ephemeral`) say
 which mode was used. To make CI APKs updateable:
 
 ```bash
-base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/browser-relay
-printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/browser-relay
+base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/trestle
+printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/trestle
 ```
 
 ---

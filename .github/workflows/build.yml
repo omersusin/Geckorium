@@ -108,8 +108,8 @@ jobs:
             echo ""
             echo "To make future CI builds updateable, add the two repository secrets:"
             echo '```'
-            echo "base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/browser-relay"
-            echo "printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/browser-relay"
+            echo "base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/trestle"
+            echo "printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/trestle"
             echo '```'
             echo "The keystore must use alias \`browsermover\` and the same password for the store and key."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,86 @@
+# Trestle implementation plan and progress ledger
+
+Status: approved by the user on 2026-12-23. Execute phases in order.
+Branch: `feat/route-slip` (PR #5, repository `omersusin/trestle`).
+
+This document is the durable copy of the approved plan. If conversation
+context is lost, resume from the first phase without a `complete` marker and
+trust `git log` over recollection.
+
+## Global constraints
+
+- Keep package id `com.browserrelay.app`, stable signing
+  (`RELEASE_KEYSTORE_B64` / `RELEASE_STORE_PASSWORD`) and the in-place app
+  update path. Never uninstall the app or weaken the permission guard around
+  `/sdcard/Download/BrowserRelay`.
+- No secrets, URLs, cookies, personal data, tokens or raw personal database
+  values in logs, chat, commits or history rows.
+- Root/Shizuku access remains required for app-private profile reads. Shizuku
+  with the ADB backend (UID 2000) must stay blocked and explained.
+- No `QUERY_ALL_PACKAGES`; keep declared package queries and `allowBackup=false`.
+- Preserve user-owned files: `.gitignore` (modified), `.gitattributes`,
+  `.graphifyignore`, `.shots/`, `code-map/`, `graphify-out/`.
+- Verification: GitHub Actions runs unit tests, shell syntax/tests and APK
+  builds because the device has no local Android SDK/Gradle/kotlinc. Final
+  acceptance also requires installing the stable APK over the existing install
+  and exercising it on the authorized device.
+
+## Architecture decisions (approved)
+
+- UI: XML Views + Fragments + Material 3 (no Compose rewrite).
+- Persistence: app-private SQLite via `SQLiteOpenHelper` for settings, history
+  and journal recovery; no new third-party dependency unless CI proves it.
+- Engine model: `EngineKind` / extended capability model. Gecko and Chromium
+  are targets; WebView apps (Maglev, 1DM+) are read-only sources through
+  explicit adapters. Manual generic WebView source is opt-in and limited.
+- Selective transfer: per-category options plus per-extension include/exclude
+  with explicit eligibility reasons. Same-engine copy only where verified;
+  cross-engine surfaces store links and only verified bridges.
+- Script protocol: `EV<TAB>seq<TAB>phase<TAB>code<TAB>itemType<TAB>itemId<TAB>status<TAB>bytes`
+  events on stdout, human log on stderr/private file, deterministic exit codes:
+  0 complete, 10 partial, 20 validation failed before target change, 21 failed
+  and rolled back, 22 failed and rollback incomplete, 30 cancelled and rolled
+  back, 31 cancelled and rollback incomplete.
+- SQLite snapshots: copy DB + `-wal` + `-journal` (not `-shm`) to private temp,
+  open with Android SQLite, checkpoint, `quick_check` (or `integrity_check`
+  in full mode), install one consistent file atomically; never depend on a
+  device `sqlite3` binary.
+- Backup v2: schema id, backup id, timestamp, target package/engine/profile,
+  file count, bytes, optional per-file hashes and COMPLETE marker. Rollback
+  takes a verified pre-rollback safety backup, validates manifest paths
+  against the allowed target root and rejects traversal/symlinks.
+- Transaction journal: append-only `journal.tsv` per transfer; state is
+  persisted so an interrupted run can be detected and recovered on next open.
+- Settings: every setting has a typed key, default, range, consumer and
+  migration rule. No dead toggles. `SettingsConsumerTest` enforces consumers.
+- History: persistent SQLite rows with timestamps, route/mode, selected
+  categories and extension decisions, status, error codes and safe logs.
+  Legacy `recent_history` string is migrated once without dropping unknowns.
+
+## UI specification summary
+
+- Four top-level tabs: Home, Transfer, History, Settings.
+- Compact width: bottom navigation bar; medium/expanded: navigation rail.
+- Material 3 DayNight theme with theme roles, system sans typography, 4/8dp
+  spacing rhythm, minimum 48dp touch targets, visible text labels, status text
+  plus icon (never color alone), localized strings only.
+- Ban: gradients, glow, nested cards, marketing slogans, redundant subtitles,
+  emoji, mixed icon sets, decorative ticket/perforation/rocket motifs, fake
+  metrics and placeholder widgets.
+- Each screen specifies loading, empty, populated, running, partial failure,
+  hard error and permission-missing states.
+
+## Phase ledger
+
+Mark `complete` only after the phase's acceptance checks were actually run.
+
+- [ ] Phase 0: CI gate (`build` needs `test`), baseline green, design gate.
+- [ ] Phase 1: Engine capabilities + WebView source adapters (Maglev, 1DM+,
+      manual generic WebView) and catalog/route integration.
+- [ ] Phase 2: Settings + History SQLite repositories and legacy migration.
+- [ ] Phase 3: Script protocol, SQLite snapshot, backup v2, rollback guards.
+- [ ] Phase 4: Selective category transfer and WebView conversion wiring.
+- [ ] Phase 5: Selective extension pipeline (same/cross engine).
+- [ ] Phase 6: Four-tab shell, Home, History, Settings UI.
+- [ ] Phase 7: Transfer flow, extension selection, preflight, recovery UI.
+- [ ] Phase 8: Cleanup, performance, CI and device verification matrix.

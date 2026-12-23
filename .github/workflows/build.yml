@@ -36,7 +36,8 @@ jobs:
 
     - name: Shell syntax
       run: |
-        for f in app/src/main/assets/scripts/*.sh; do
+        for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh; do
+          [ -f "$f" ] || continue
           sh -n "$f"
         done
 
@@ -47,6 +48,7 @@ jobs:
         done
 
   build:
+    needs: test
     runs-on: ubuntu-latest
 
     steps:

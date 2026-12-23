@@ -25,8 +25,8 @@ import java.util.Locale
  *  2. convert Firefox storage.local values into Chromium's LevelDB format.
  *
  * Installation is opened in the target browser because Chrome Web Store
- * installs require a user gesture. If the target supports "Install CRX", the
- * downloaded package is also copied to Downloads for that flow.
+ * installs require a user gesture. Downloaded packages stay app-private;
+ * sharing or exporting them is an explicit user action.
  */
 internal object ExtensionBridge {
 
@@ -147,8 +147,7 @@ internal object ExtensionBridge {
     suspend fun downloadCrx(
         id: String,
         name: String,
-        cacheDir: File,
-        publicDir: String
+        cacheDir: File
     ): String? {
         val url = "https://clients2.google.com/service/update2/crx" +
             "?response=redirect&prodversion=130.0&acceptformat=crx2,crx3" +
@@ -181,21 +180,14 @@ internal object ExtensionBridge {
                 temp.delete()
                 return null
             }
-            RootHelper.execMultiple(listOf(
-                "mkdir -p ${BrowserPaths.q(publicDir)} 2>/dev/null || true",
-                "cp -f ${BrowserPaths.q(temp.absolutePath)} " +
-                    "${BrowserPaths.q("$publicDir/$safe.crx")} 2>/dev/null || true",
-                // A copy in the shared Download root is easier to pick from
-                // Bare's file chooser and from any generic file manager.
-                "cp -f ${BrowserPaths.q(temp.absolutePath)} " +
-                    "${BrowserPaths.q("/sdcard/Download/$safe.crx")} 2>/dev/null || true",
-                "chmod 644 ${BrowserPaths.q("$publicDir/$safe.crx")} " +
-                    "${BrowserPaths.q("/sdcard/Download/$safe.crx")} 2>/dev/null || true"
-            ))
-            temp.delete()
-            return if (BrowserPaths.exists("$publicDir/$safe.crx")) {
-                "$publicDir/$safe.crx"
-            } else null
+            // Keep the package app-private. Copying it to shared Downloads
+            // is an explicit user action, never part of an automatic run.
+            return if (temp.isFile && temp.length() >= 4L) {
+                temp.absolutePath
+            } else {
+                temp.delete()
+                null
+            }
         } catch (_: Exception) {
             temp.delete()
             return null

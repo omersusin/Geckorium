@@ -3,10 +3,10 @@ package com.browserrelay.app.core
 /**
  * Redaction for files that leave the app's private storage.
  *
- * Trestle mirrors logs and reports to /sdcard/Download so a failed migration
- * can be diagnosed without root. Those files are world-readable, so URLs must
- * lose their query/fragment and credentials before they are copied. The
- * private copy keeps the full text for local debugging.
+ * Redaction for any user-approved log or report share. Trestle itself keeps
+ * logs, backups and reports in root-private storage; a copy only leaves the
+ * app after an explicit user action. URLs must lose their query/fragment and
+ * credentials before they are shown or shared.
  */
 object Privacy {
 

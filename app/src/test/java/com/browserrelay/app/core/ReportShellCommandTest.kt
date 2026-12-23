@@ -8,26 +8,18 @@ import java.io.File
 class ReportShellCommandTest {
 
     @Test
-    fun publicReportCopyUsesResolvedFileName() {
-        val commands = CrossEngineMigrator.publicReportCopyCommands(
-            "/data/user/0/com.browserrelay.app/cache/report.txt",
-            "/data/local/tmp/browser_relay/open_tabs_20261223_064447.txt"
+    fun backupScriptsDoNotWriteSharedStorage() {
+        val script = CrossEngineMigrator.targetBackupScript(
+            backup = "/data/local/tmp/browser_relay/backup_20261223_064447",
+            source = "/data/user/0/org.mozilla.firefox/files",
+            dest = "/data/local/tmp/browser_relay/backup_20261223_064447/target_files",
+            sharedSrc = null,
+            localStorage = null,
+            manifest = "SCHEMA=TRESTLE_BACKUP_V2\n",
+            fullHash = false
         )
-        assertTrue(commands.size == 2)
-        assertTrue(
-            commands[0].contains(
-                "'/sdcard/Download/BrowserRelay/open_tabs_20261223_064447.txt'"
-            )
-        )
-        assertTrue(
-            commands[1].contains(
-                "'/sdcard/Download/BrowserRelay/open_tabs_20261223_064447.txt'"
-            )
-        )
-        commands.forEach { command ->
-            assertFalse("Unexpected shell substitution: $command", command.contains("\$("))
-            assertFalse("Kotlin expression leaked into shell: $command", command.contains("substring"))
-        }
+        assertFalse(script.contains("/sdcard/Download"))
+        assertFalse(script.contains("PUBLIC_REPORT"))
     }
 
     @Test

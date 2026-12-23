@@ -7,9 +7,16 @@ package com.browserrelay.app.core
  * to Gecko -> Gecko transfers. Firefox release/beta keep the account state in
  * the plain-text `fxaAppState.xml` preference file. Nightly/debug builds use a
  * Keystore-bound store which cannot be moved between app UIDs.
+ *
+ * By default an item error is recorded and the rest of the items continue,
+ * ending with a partial result. [failFast] rolls the target back on the first
+ * item error instead. [fullBackupHash] stores and verifies per-file SHA-256
+ * hashes in backup v2 manifests.
  */
 data class MigrationOptions(
     val copyFirefoxAccount: Boolean = true,
     val includeExtensions: Boolean = true,
-    val includeOpenTabs: Boolean = true
+    val includeOpenTabs: Boolean = true,
+    val failFast: Boolean = false,
+    val fullBackupHash: Boolean = false
 )

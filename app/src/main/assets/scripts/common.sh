@@ -7,22 +7,29 @@
 # migration scripts never set these variables, so production paths are kept.
 WORK_DIR="${WORK_DIR:-/data/local/tmp/browser_relay}"
 LOG_FILE="${LOG_FILE:-${WORK_DIR}/migration.log}"
-PUBLIC_LOG_DIR="${PUBLIC_LOG_DIR:-/sdcard/Download/BrowserRelay}"
+JOURNAL_FILE="${JOURNAL_FILE:-${WORK_DIR}/journal.tsv}"
 BACKUP_DIR=""
-SQLITE3_BIN=""
+PRECHANGE_DIR=""
 # Written by the Gecko script, consumed by Kotlin after the script exits.
 # Each line is: kind<TAB>staged-source<TAB>target.
 MERGE_MANIFEST="${MERGE_MANIFEST:-${WORK_DIR}/gecko_merge_pending.tsv}"
 
+# Script protocol state. Stdout carries only EV lines; human logs stay on
+# stderr and in the root-private log file.
+PROTOCOL_ACTIVE=0
+PROTOCOL_ENDED=0
+FINISHING=0
+CURRENT_PHASE=0
+EVENT_SEQ=0
+ITEM_ERRORS=0
+TARGET_CHANGED=0
+FAIL_FAST="${FAIL_FAST:-0}"
+HASH_MODE="${HASH_MODE:-none}"
+ERROR_MARKER="${WORK_DIR}/.protocol_error"
+
 # ============================================================
-#  LOG — ALWAYS write to stderr (don't pollute stdout)
-#  Since it's merged with 2>&1 on the Kotlin side,
-#  the user sees everything.
+#  LOG — stderr + root-private file only (never shared storage)
 # ============================================================
-# The app can show this log, but a normal user cannot copy it out of
-# /data/local/tmp. Mirror a redacted copy to shared storage so a failed
-# migration can be diagnosed without adb or a root file manager.
-# Never leave a world-readable log: URLs may contain session tokens.
 redact_log() {
     sed -E \
         -e 's#https?://[^[:space:]"'"'"']+#[url]#g' \
@@ -30,36 +37,96 @@ redact_log() {
         "$1" 2>/dev/null
 }
 
+# No automatic copy to shared storage. Leaves the log root-private 0600;
+# UI-initiated redacted sharing is an explicit user action in the app.
 export_log() {
-    [ -f "$LOG_FILE" ] || return 0
-    chmod 600 "$LOG_FILE" 2>/dev/null || true
-    local stamp
-    stamp=$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)
-    (
-        umask 077
-        mkdir -p "$PUBLIC_LOG_DIR" 2>/dev/null || exit 0
-        local redacted="${WORK_DIR}/.migration_redacted.$$"
-        rm -f "$redacted" 2>/dev/null
-        if redact_log "$LOG_FILE" > "$redacted" 2>/dev/null; then
-            chmod 600 "$redacted" 2>/dev/null || true
-            cp -f "$redacted" "${PUBLIC_LOG_DIR}/migration-latest.log" 2>/dev/null || true
-            cp -f "$redacted" "${PUBLIC_LOG_DIR}/migration-${stamp}.log" 2>/dev/null || true
-        fi
-        rm -f "$redacted" 2>/dev/null
-    )
-    chmod 600 "${PUBLIC_LOG_DIR}/migration-latest.log" 2>/dev/null || true
-    chmod 600 "${PUBLIC_LOG_DIR}"/migration-*.log 2>/dev/null || true
+    [ -f "$LOG_FILE" ] && chmod 600 "$LOG_FILE" 2>/dev/null || true
+    [ -f "$JOURNAL_FILE" ] && chmod 600 "$JOURNAL_FILE" 2>/dev/null || true
 }
 
+allocate_backup_dir() {
+    local tries=0 stamp dir
+    while [ "$tries" -lt 5 ]; do
+        stamp=$(date +%Y%m%d_%H%M%S 2>/dev/null) || stamp=""
+        case "$stamp" in
+            [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+            *) return 1 ;;
+        esac
+        dir="${WORK_DIR}/backup_${stamp}"
+        # mkdir without -p claims the name atomically so an existing backup is
+        # never reused or overwritten.
+        if mkdir "$dir" 2>/dev/null; then
+            printf '%s' "$dir"
+            return 0
+        fi
+        [ -e "$dir" ] || return 1
+        tries=$((tries + 1))
+        [ "$tries" -lt 5 ] && sleep 1
+    done
+    return 1
+}
+
+# mode "rollback" initializes logging only; standalone rollback must not create
+# an empty transfer backup directory.
 log_init() {
-    mkdir -p "$WORK_DIR" 2>/dev/null
-    BACKUP_DIR="${WORK_DIR}/backup_$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)"
-    mkdir -p "$BACKUP_DIR" 2>/dev/null
-    echo "=== Migration Log — $(date) ===" > "$LOG_FILE" 2>/dev/null
+    local mode="${1:-migration}"
+    umask 077
+    mkdir -p "$WORK_DIR" 2>/dev/null || return 1
+    chmod 700 "$WORK_DIR" 2>/dev/null || true
+    local stamp
+    if [ "$mode" = "rollback" ]; then
+        # Standalone rollback has its own explicit pre-rollback safety backup;
+        # no new transfer backup directory or prechange mirror is allocated.
+        BACKUP_DIR=""
+        PRECHANGE_DIR=""
+    else
+        local allocated
+        if ! allocated=$(allocate_backup_dir); then
+            echo "[ERR] Could not allocate a unique backup directory in $WORK_DIR" >&2
+            return 1
+        fi
+        BACKUP_DIR="$allocated"
+        stamp="${BACKUP_DIR##*/backup_}"
+        PRECHANGE_DIR="${WORK_DIR}/prechange_${stamp}_$$"
+        if ! mkdir -p "$PRECHANGE_DIR" 2>/dev/null; then
+            rmdir "$BACKUP_DIR" 2>/dev/null || true
+            BACKUP_DIR=""
+            PRECHANGE_DIR=""
+            echo "[ERR] Could not create pre-change backup directory in $WORK_DIR" >&2
+            return 1
+        fi
+        chmod 700 "$BACKUP_DIR" 2>/dev/null || true
+        chmod 700 "$PRECHANGE_DIR" 2>/dev/null || true
+    fi
+    echo "=== Migration Log — $(date) ===" > "$LOG_FILE" 2>/dev/null || return 1
+    chmod 600 "$LOG_FILE" 2>/dev/null || true
     trap export_log EXIT
+    return 0
+}
+
+log_update_phase() {
+    case "$*" in
+        PHASE\ [0-9]*:*)
+            local p
+            p=$(printf '%s\n' "$*" | sed -n 's/^PHASE \([0-9][0-9]*\):.*/\1/p')
+            case "$p" in
+                ''|*[!0-9]*) ;;
+                *)
+                    if [ "$p" != "$CURRENT_PHASE" ]; then
+                        CURRENT_PHASE="$p"
+                        if [ "$PROTOCOL_ACTIVE" = "1" ] && \
+                           [ "$FINISHING" != "1" ] && [ "$PROTOCOL_ENDED" != "1" ]; then
+                            emit_event "$p" "PHASE" "PHASE" "$p" "START" 0
+                        fi
+                    fi
+                    ;;
+            esac
+            ;;
+    esac
 }
 
 log_info() {
+    log_update_phase "$*"
     echo "[INFO] $*" >&2
     echo "[INFO] $*" >> "$LOG_FILE" 2>/dev/null
 }
@@ -77,11 +144,201 @@ log_warn() {
 log_error() {
     echo "[ERR]  $*" >&2
     echo "[ERR]  $*" >> "$LOG_FILE" 2>/dev/null
+    if [ "$PROTOCOL_ACTIVE" = "1" ] && \
+       [ "$FINISHING" != "1" ] && [ "$PROTOCOL_ENDED" != "1" ]; then
+        : > "$ERROR_MARKER" 2>/dev/null || true
+        chmod 600 "$ERROR_MARKER" 2>/dev/null || true
+        ITEM_ERRORS=$((ITEM_ERRORS + 1))
+        check_protocol_control
+    fi
 }
 
 log_phase() {
     echo "[PHASE] $*" >&2
     echo "[PHASE] $*" >> "$LOG_FILE" 2>/dev/null
+}
+
+# ============================================================
+#  SCRIPT PROTOCOL + TRANSACTION JOURNAL
+# ============================================================
+sanitize_event_field() {
+    printf '%s' "$1" | tr '\t\r\n' '   ' | LC_ALL=C sed 's/[^ -~]//g' | cut -c1-200
+}
+
+journal_append() {
+    [ -n "$JOURNAL_FILE" ] || return 0
+    umask 077
+    printf '%s\n' "$1" >> "$JOURNAL_FILE" 2>/dev/null || true
+    chmod 600 "$JOURNAL_FILE" 2>/dev/null || true
+}
+
+journal_set_backup() {
+    local path="$1"
+    [ -n "$path" ] || return 0
+    journal_append "$(printf 'BACKUP\t%s\t%s' \
+        "$(date +%s 2>/dev/null || echo 0)" "$path")"
+}
+
+emit_event() {
+    [ "$PROTOCOL_ACTIVE" = "1" ] || return 0
+    local phase="$1" code="$2" item_type="$3" item_id="$4" status="$5" bytes="$6"
+    case "$phase" in ''|*[!0-9]*) phase="$CURRENT_PHASE" ;; esac
+    case "$bytes" in ''|*[!0-9]*) bytes=0 ;; esac
+    code=$(sanitize_event_field "$code"); [ -n "$code" ] || code="EVENT"
+    item_type=$(sanitize_event_field "$item_type"); [ -n "$item_type" ] || item_type="ITEM"
+    item_id=$(sanitize_event_field "$item_id"); [ -n "$item_id" ] || item_id="-"
+    status=$(sanitize_event_field "$status"); [ -n "$status" ] || status="UNKNOWN"
+    EVENT_SEQ=$((EVENT_SEQ + 1))
+    printf 'EV\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$EVENT_SEQ" "$phase" "$code" "$item_type" "$item_id" "$status" "$bytes"
+    local epoch
+    epoch=$(date +%s 2>/dev/null || echo 0)
+    journal_append "$(printf 'EV\t%s\tEV\t%s\t%s\t%s\t%s\t%s\t%s\t%s' \
+        "$epoch" "$EVENT_SEQ" "$phase" "$code" "$item_type" "$item_id" "$status" "$bytes")"
+}
+
+protocol_init() {
+    local engine="${1:-UNKNOWN}"
+    mkdir -p "$WORK_DIR" 2>/dev/null
+    chmod 700 "$WORK_DIR" 2>/dev/null || true
+    JOURNAL_FILE="${JOURNAL_FILE:-${WORK_DIR}/journal.tsv}"
+    if [ -f "$JOURNAL_FILE" ] && [ -s "$JOURNAL_FILE" ]; then
+        if ! grep -q '^END' "$JOURNAL_FILE" 2>/dev/null; then
+            local stamp archive
+            stamp=$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)
+            archive="${JOURNAL_FILE%.tsv}_interrupted_${stamp}_$$.tsv"
+            mv -f "$JOURNAL_FILE" "$archive" 2>/dev/null || true
+        fi
+    fi
+    : > "$JOURNAL_FILE" 2>/dev/null || true
+    chmod 600 "$JOURNAL_FILE" 2>/dev/null || true
+    # Only the stale error marker is reset here. The app clears any stale
+    # cancel_requested file before launch, so a cancel requested while the
+    # script is starting is never deleted by the script itself.
+    rm -f "$ERROR_MARKER" 2>/dev/null || true
+    PROTOCOL_ACTIVE=1
+    PROTOCOL_ENDED=0
+    FINISHING=0
+    CURRENT_PHASE=0
+    EVENT_SEQ=0
+    ITEM_ERRORS=0
+    TARGET_CHANGED=0
+    local epoch stamp id
+    epoch=$(date +%s 2>/dev/null || echo 0)
+    stamp=$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)
+    id="transfer_${stamp}_$$"
+    journal_append "$(printf 'TRESTLE_JOURNAL_V1\t%s\t%s\t%s\t%s\t%s' \
+        "$id" "$epoch" "${SRC:-}" "${DST:-}" "$engine")"
+    emit_event 0 "START" "TRANSFER" "${SRC:-}" "RUNNING" 0
+}
+
+# Protocol events without touching the transfer journal. Used by rollback,
+# which must not overwrite an interrupted transfer journal.
+protocol_init_ephemeral() {
+    local label="${1:-ROLLBACK}"
+    PROTOCOL_ACTIVE=1
+    PROTOCOL_ENDED=0
+    # FINISHING suppresses recursive cancel/fail-fast control handling while
+    # the standalone rollback reports its own outcome.
+    FINISHING=1
+    CURRENT_PHASE=0
+    EVENT_SEQ=0
+    ITEM_ERRORS=0
+    TARGET_CHANGED=0
+    JOURNAL_FILE=""
+    emit_event 0 "START" "TRANSFER" "$label" "RUNNING" 0
+}
+
+protocol_finish() {
+    local code="$1" status="${2:-}"
+    if [ "$PROTOCOL_ENDED" = "1" ]; then
+        exit "$code"
+    fi
+    PROTOCOL_ENDED=1
+    FINISHING=1
+    if [ -z "$status" ]; then
+        case "$code" in
+            0) status="COMPLETE" ;;
+            10) status="PARTIAL" ;;
+            20) status="VALIDATION_FAILED" ;;
+            21) status="ROLLED_BACK" ;;
+            22) status="ROLLBACK_INCOMPLETE" ;;
+            30) status="CANCELLED" ;;
+            31) status="CANCEL_ROLLBACK_INCOMPLETE" ;;
+            *) status="FAILED" ;;
+        esac
+    fi
+    if [ "$PROTOCOL_ACTIVE" = "1" ]; then
+        emit_event "$CURRENT_PHASE" "END" "TRANSFER" "${SRC:-}" "$status" 0
+        journal_append "$(printf 'END\t%s\t%s' \
+            "$(date +%s 2>/dev/null || echo 0)" "$code")"
+    fi
+    export_log
+    exit "$code"
+}
+
+validation_fail() {
+    local msg="${1:-}"
+    FINISHING=1
+    [ -n "$msg" ] && log_error "$msg"
+    if [ "$PROTOCOL_ACTIVE" = "1" ]; then
+        protocol_finish 20 "VALIDATION_FAILED"
+    fi
+    export_log
+    exit 20
+}
+
+check_protocol_control() {
+    [ "$PROTOCOL_ACTIVE" = "1" ] || return 0
+    [ "$FINISHING" = "1" ] && return 0
+    if [ -f "${WORK_DIR}/cancel_requested" ]; then
+        log_warn "Cancellation requested"
+        if [ "$TARGET_CHANGED" = "1" ]; then
+            rollback_and_exit 30 31
+        fi
+        protocol_finish 30 "CANCELLED"
+    fi
+    if [ "$FAIL_FAST" = "1" ] && [ -f "$ERROR_MARKER" ] && [ "$TARGET_CHANGED" = "1" ]; then
+        log_warn "Fail-fast: an item failed; rolling back the target"
+        rollback_and_exit 21 22
+    fi
+}
+
+protocol_item_ok() {
+    local item_type="$1" item_id="$2" code="${3:-OK}" bytes="${4:-0}"
+    emit_event "$CURRENT_PHASE" "$code" "$item_type" "$item_id" "OK" "$bytes"
+}
+
+protocol_item_failed() {
+    local item_type="$1" item_id="$2" bytes="${3:-0}"
+    emit_event "$CURRENT_PHASE" "ERR" "$item_type" "$item_id" "FAILED" "$bytes"
+    check_protocol_control
+}
+
+mark_target_changed() {
+    TARGET_CHANGED=1
+    if [ "$PROTOCOL_ACTIVE" = "1" ]; then
+        journal_append "$(printf 'STATE\t%s\tTARGET_CHANGED' "$(date +%s 2>/dev/null || echo 0)")"
+        emit_event "$CURRENT_PHASE" "TARGET_CHANGED" "STATE" "${DST:-target}" "CHANGING" 0
+    fi
+}
+
+rollback_and_exit() {
+    local rolled_code="$1" incomplete_code="$2" reason="${3:-}"
+    FINISHING=1
+    [ -n "$reason" ] && log_warn "$reason"
+    if [ "$TARGET_CHANGED" != "1" ]; then
+        protocol_finish 20 "VALIDATION_FAILED"
+    fi
+    if [ -z "$BACKUP_DIR" ] || [ ! -d "$BACKUP_DIR" ]; then
+        log_error "Rollback requested but the target backup is unavailable"
+        protocol_finish "$incomplete_code"
+    fi
+    if perform_rollback "$BACKUP_DIR"; then
+        protocol_finish "$rolled_code"
+    else
+        protocol_finish "$incomplete_code"
+    fi
 }
 
 # ============================================================
@@ -135,39 +392,9 @@ find_data_dir() {
 # ============================================================
 check_root() {
     if [ "$(id -u)" -ne 0 ]; then
-        log_error "Root access required!"
-        exit 1
+        validation_fail "Root access required!"
     fi
     log_ok "Root verified"
-}
-
-# ============================================================
-#  SQLITE3
-# ============================================================
-check_sqlite3() {
-    for p in \
-        "${WORK_DIR}/sqlite3" \
-        /system/bin/sqlite3 \
-        /system/xbin/sqlite3 \
-        /data/local/tmp/sqlite3 \
-        /data/adb/magisk/sqlite3 \
-    ; do
-        if [ -x "$p" ] 2>/dev/null; then
-            SQLITE3_BIN="$p"
-            log_ok "sqlite3: $p"
-            return 0
-        fi
-    done
-
-    if command -v sqlite3 >/dev/null 2>&1; then
-        SQLITE3_BIN="sqlite3"
-        log_ok "sqlite3: $(command -v sqlite3)"
-        return 0
-    fi
-
-    log_info "sqlite3 not found — advanced SQLite path rewriting skipped (data is still copied)"
-    SQLITE3_BIN=""
-    return 1
 }
 
 # ============================================================
@@ -240,8 +467,7 @@ check_disk() {
     log_info "Disk: ${avail_mb}MB available, ${need_mb}MB required"
 
     if [ "$avail_mb" -lt "$need_mb" ] 2>/dev/null; then
-        log_error "INSUFFICIENT DISK SPACE!"
-        exit 1
+        validation_fail "INSUFFICIENT DISK SPACE!"
     fi
     return 0
 }
@@ -291,11 +517,26 @@ sed_replace_literal() {
 
 # Copy an existing path into BACKUP_DIR before modifying it. A failed backup
 # must stop the caller before the target is touched.
+ensure_prechange_dir() {
+    if [ -z "$PRECHANGE_DIR" ]; then
+        local stamp
+        stamp=$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)
+        PRECHANGE_DIR="${WORK_DIR}/prechange_${stamp}_$$"
+    fi
+    mkdir -p "$PRECHANGE_DIR" 2>/dev/null || return 1
+    chmod 700 "$PRECHANGE_DIR" 2>/dev/null || true
+    return 0
+}
+
 backup_path_checked() {
     local path="$1" desc="${2:-$1}"
     [ -e "$path" ] || [ -L "$path" ] || return 0
     [ -n "$BACKUP_DIR" ] || return 0
-    local bk="${BACKUP_DIR}/$(printf '%s' "$path" | tr '/' '_')"
+    if ! ensure_prechange_dir; then
+        log_error "Backup directory could not be prepared: $desc"
+        return 1
+    fi
+    local bk="${PRECHANGE_DIR}/$(printf '%s' "$path" | tr '/' '_')"
     rm -rf "$bk" 2>/dev/null
     if [ -d "$path" ]; then
         mkdir -p "$bk" 2>/dev/null || {
@@ -404,6 +645,7 @@ atomic_replace_pairs() {
 safe_cp() {
     local src="$1" dst="$2" desc="$3"
 
+    check_protocol_control
     if [ ! -e "$src" ]; then
         # Optional files are normal to miss (Secure Preferences, Login Data,
         # extension folders, ...). Do not turn every one into a scary warning.
@@ -413,6 +655,7 @@ safe_cp() {
 
     if ! mkdir -p "$(dirname "$dst")" 2>/dev/null; then
         log_error "Copy failed: $desc"
+        protocol_item_failed "FILE" "$desc"
         return 2
     fi
     local staged="${dst}.trestle-new"
@@ -420,6 +663,7 @@ safe_cp() {
     if [ -d "$src" ]; then
         mkdir -p "$staged" 2>/dev/null || {
             log_error "Copy failed: $desc"
+            protocol_item_failed "FILE" "$desc"
             return 2
         }
         if [ -d "$dst" ]; then
@@ -428,31 +672,43 @@ safe_cp() {
             if ! cp -rf "$dst/." "$staged/" 2>/dev/null; then
                 rm -rf "$staged" 2>/dev/null
                 log_error "Copy failed: $desc"
+                protocol_item_failed "FILE" "$desc"
                 return 2
             fi
         fi
         if ! cp -rf "$src/." "$staged/" 2>/dev/null; then
             rm -rf "$staged" 2>/dev/null
             log_error "Copy failed: $desc"
+            protocol_item_failed "FILE" "$desc"
             return 2
         fi
     else
         if ! cp -f "$src" "$staged" 2>/dev/null; then
             rm -f "$staged" 2>/dev/null
             log_error "Copy failed: $desc"
+            protocol_item_failed "FILE" "$desc"
             return 2
         fi
     fi
 
     if ! backup_path_checked "$dst" "$desc"; then
         rm -rf "$staged" 2>/dev/null
+        protocol_item_failed "FILE" "$desc"
         return 2
     fi
     if ! atomic_replace_pairs "$desc" "$staged" "$dst"; then
         rm -rf "$staged" 2>/dev/null
+        protocol_item_failed "FILE" "$desc"
         return 2
     fi
+    local copied_bytes
+    if [ -d "$dst" ]; then
+        copied_bytes=$(find "$dst" -type f -exec stat -c '%s' {} \; 2>/dev/null | awk '{s+=$1} END{print s+0}')
+    else
+        copied_bytes=$(stat -c '%s' "$dst" 2>/dev/null || echo 0)
+    fi
     log_ok "Copied: $desc"
+    protocol_item_ok "FILE" "$desc" "OK" "${copied_bytes:-0}"
     return 0
 }
 
@@ -466,9 +722,11 @@ remove_sidecars() {
 
 # Copy a SQLite database and whichever sidecars actually exist in the source
 # as one transactional set. The target database and its old sidecars stay in
-# place unless every source file was staged successfully.
+# place unless every source file was staged successfully. `-shm` is never
+# copied; it is shared memory rebuilt by SQLite, not durable data.
 copy_db_with_sidecars() {
     local src="$1" dst="$2" desc="$3" sfx
+    check_protocol_control
     if [ ! -e "$src" ]; then
         log_info "Not present, skipped: $desc"
         return 1
@@ -476,6 +734,7 @@ copy_db_with_sidecars() {
 
     if ! mkdir -p "$(dirname "$dst")" 2>/dev/null; then
         log_error "Copy failed: $desc"
+        protocol_item_failed "DB" "$desc"
         return 2
     fi
     local staged="${dst}.trestle-new"
@@ -483,49 +742,58 @@ copy_db_with_sidecars() {
     if ! cp -f "$src" "$staged" 2>/dev/null; then
         rm -f "$staged" 2>/dev/null
         log_error "Copy failed: $desc"
+        protocol_item_failed "DB" "$desc"
         return 2
     fi
-    for sfx in -wal -shm -journal; do
+    for sfx in -wal -journal; do
         if [ -e "${src}${sfx}" ]; then
             if ! cp -f "${src}${sfx}" "${staged}${sfx}" 2>/dev/null; then
                 rm -f "$staged" "${staged}-wal" "${staged}-shm" "${staged}-journal" 2>/dev/null
                 log_error "Copy failed: ${desc}${sfx}"
+                protocol_item_failed "DB" "$desc"
                 return 2
             fi
         fi
     done
 
-    for sfx in "" -wal -shm -journal; do
+    for sfx in "" -wal -journal; do
         if [ -e "${dst}${sfx}" ] || [ -L "${dst}${sfx}" ]; then
             if ! backup_path_checked "${dst}${sfx}" "${desc}${sfx}"; then
                 rm -f "$staged" "${staged}-wal" "${staged}-shm" "${staged}-journal" 2>/dev/null
+                protocol_item_failed "DB" "$desc"
                 return 2
             fi
         fi
     done
 
     set -- "$staged" "$dst"
-    for sfx in -wal -shm -journal; do
+    for sfx in -wal -journal; do
         if [ -e "${staged}${sfx}" ]; then
             set -- "$@" "${staged}${sfx}" "${dst}${sfx}"
         fi
     done
     if ! atomic_replace_pairs "$desc" "$@"; then
         rm -f "$staged" "${staged}-wal" "${staged}-shm" "${staged}-journal" 2>/dev/null
+        protocol_item_failed "DB" "$desc"
         return 2
     fi
 
     # Stale target sidecars from an older layout must not survive next to the
-    # newly installed main database.
-    for sfx in -wal -shm -journal; do
+    # newly installed main database. -shm is always removed.
+    rm -f "${dst}-shm" 2>/dev/null || true
+    for sfx in -wal -journal; do
         if [ ! -e "${src}${sfx}" ]; then
             rm -f "${dst}${sfx}" 2>/dev/null || {
                 log_error "Could not remove stale sidecar: ${desc}${sfx}"
+                protocol_item_failed "DB" "$desc"
                 return 2
             }
         fi
     done
+    local copied_bytes
+    copied_bytes=$(stat -c '%s' "$dst" 2>/dev/null || echo 0)
     log_ok "Copied: $desc"
+    protocol_item_ok "DB" "$desc" "OK" "${copied_bytes:-0}"
     return 0
 }
 
@@ -781,15 +1049,18 @@ gecko_copy_logins_if_safe() {
 
     if gecko_logins_json_has_entries "$dst_logins"; then
         log_warn "Target already has saved passwords; source passwords were not copied (target passwords preserved)"
+        protocol_item_ok "AUTH" "passwords" "SKIPPED" 0
         return 1
     fi
     if [ ! -f "$src_logins" ] || [ ! -f "$src_key4" ]; then
         log_warn "Source password files are incomplete; passwords were not copied"
+        protocol_item_ok "AUTH" "passwords" "SKIPPED" 0
         return 1
     fi
 
     if ! mkdir -p "$(dirname "$dst_logins")" "$(dirname "$dst_key4")" 2>/dev/null; then
         log_error "Password copy failed: could not prepare target shared_prefs"
+        protocol_item_failed "AUTH" "passwords"
         return 2
     fi
     local staged_logins="${dst_logins}.trestle-new"
@@ -913,6 +1184,7 @@ stage_gecko_merge_db() {
 # place. Used for data that is not merged (sessions, extension stores, ...).
 replace_path_transactionally() {
     local src="$1" dst="$2" desc="$3"
+    check_protocol_control
     if [ ! -e "$src" ]; then
         log_info "Not present, skipped: $desc"
         return 1
@@ -955,24 +1227,26 @@ replace_path_transactionally() {
     fi
     if ! atomic_replace_pairs "$desc" "$staged" "$dst"; then
         rm -rf "$staged" 2>/dev/null
+        protocol_item_failed "PATH" "$desc"
         return 2
     fi
+    local copied_bytes
+    if [ -d "$dst" ]; then
+        copied_bytes=$(find "$dst" -type f -exec stat -c '%s' {} \; 2>/dev/null | awk '{s+=$1} END{print s+0}')
+    else
+        copied_bytes=$(stat -c '%s' "$dst" 2>/dev/null || echo 0)
+    fi
     log_ok "Copied: $desc"
+    protocol_item_ok "PATH" "$desc" "OK" "${copied_bytes:-0}"
     return 0
 }
 
-# Post-copy SQLite integrity spot-check. Warn-only: a warning flows into
-# the result screen, but a pre-existing target issue must not fail a copy
-# that itself succeeded. No-op without a sqlite3 binary.
+# SQLite integrity/checkpoint checks are performed by the app's Android
+# SQLite snapshot pass; Android ships no sqlite3 binary and we never depend
+# on one here.
 verify_sqlite() {
-    local path="$1" desc="$2"
-    [ -n "$SQLITE3_BIN" ] && [ -f "$path" ] || return 0
-    local out
-    out=$("$SQLITE3_BIN" "$path" "PRAGMA quick_check;" 2>/dev/null | head -1)
-    case "$out" in
-        ok) log_ok "SQLite quick_check ok: $desc" ;;
-        *) log_warn "SQLite quick_check failed: $desc (${out:-no output})" ;;
-    esac
+    log_info "SQLite verification deferred to Android SQLite snapshot pass: $2"
+    return 0
 }
 
 # ============================================================
@@ -999,42 +1273,727 @@ fix_perms() {
 }
 
 # ============================================================
-#  BACKUP MANIFEST
+#  BACKUP MANIFEST v2 + VERIFICATION
 # ============================================================
+VERIFIED_BACKUP_DIR=""
+VERIFIED_TARGET_PKG=""
+VERIFIED_ENGINE=""
+VERIFIED_TARGET_PROFILE=""
+VERIFIED_TARGET_DATA_DIR=""
+VERIFIED_TARGET_BASE=""
+VERIFIED_BACKUP_KIND=""
+SAFETY_BACKUP_DIR=""
+
+manifest_get() {
+    local manifest="$1" key="$2"
+    awk -v k="$key" '
+        index($0, k "=") == 1 {
+            line = substr($0, length(k) + 2)
+            sub(/\r$/, "", line)
+            print line
+            exit
+        }
+    ' "$manifest" 2>/dev/null
+}
+
+# 0 when the value contains newline, carriage return, tab or any non-printable
+# ASCII byte. A newline inside a path/package could otherwise inject manifest
+# or journal lines that line-oriented greps would accept.
+TAB_CHAR=$(printf '\t')
+CR_CHAR=$(printf '\r')
+NL_CHAR='
+'
+string_has_control_chars() {
+    case "$1" in
+        *"$TAB_CHAR"*|*"$CR_CHAR"*|*"$NL_CHAR"*) return 0 ;;
+    esac
+    printf '%s' "$1" | LC_ALL=C grep -q '[^ -~]'
+}
+
+path_is_safe_absolute() {
+    local p="$1"
+    [ -n "$p" ] || return 1
+    [ "${#p}" -le 512 ] || return 1
+    case "$p" in
+        /*) ;;
+        *) return 1 ;;
+    esac
+    case "$p" in
+        *\\*) return 1 ;;
+    esac
+    if string_has_control_chars "$p"; then
+        return 1
+    fi
+    case "$p/" in
+        */../*|*/./*|*//*) return 1 ;;
+    esac
+    return 0
+}
+
+path_within_root() {
+    local path="$1" root="$2" allow_equal="${3:-0}"
+    path_is_safe_absolute "$path" || return 1
+    path_is_safe_absolute "$root" || return 1
+    if [ "$path" = "$root" ]; then
+        [ "$allow_equal" = "1" ] && return 0
+        return 1
+    fi
+    case "$path" in
+        "$root"/*) return 0 ;;
+    esac
+    return 1
+}
+
+package_name_is_valid() {
+    if string_has_control_chars "$1"; then
+        return 1
+    fi
+    printf '%s' "$1" | grep -Eq '^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$'
+}
+
+target_path_allowed() {
+    local pkg="$1" path="$2" allow_equal="${3:-0}"
+    if [ -n "${TRESTLE_ALLOWED_TARGET_ROOT:-}" ]; then
+        path_within_root "$path" "$TRESTLE_ALLOWED_TARGET_ROOT" "$allow_equal"
+        return $?
+    fi
+    path_within_root "$path" "/data/data/${pkg}" "$allow_equal" || \
+        path_within_root "$path" "/data/user/0/${pkg}" "$allow_equal"
+}
+
+target_root_for_path() {
+    local pkg="$1" path="$2"
+    if [ -n "${TRESTLE_ALLOWED_TARGET_ROOT:-}" ]; then
+        printf '%s' "$TRESTLE_ALLOWED_TARGET_ROOT"
+    elif path_within_root "$path" "/data/data/${pkg}" 1; then
+        printf '%s' "/data/data/${pkg}"
+    else
+        printf '%s' "/data/user/0/${pkg}"
+    fi
+}
+
+# Reject symlinks in existing components below the allowed package root so a
+# crafted manifest cannot redirect a restore through a symlinked directory.
+path_has_symlink_below_root() {
+    local root="$1" path="$2"
+    path_within_root "$path" "$root" 1 || return 0
+    [ -L "$root" ] && return 0
+    local rel="${path#"$root"}"
+    rel="${rel#/}"
+    local cur="$root" comp rest
+    while [ -n "$rel" ]; do
+        case "$rel" in
+            */*) comp="${rel%%/*}"; rest="${rel#*/}" ;;
+            *) comp="$rel"; rest="" ;;
+        esac
+        cur="${cur}/${comp}"
+        if [ -L "$cur" ]; then
+            return 0
+        fi
+        if [ ! -e "$cur" ]; then
+            return 1
+        fi
+        rel="$rest"
+    done
+    return 1
+}
+
+target_path_has_symlink() {
+    local pkg="$1" path="$2" root
+    root=$(target_root_for_path "$pkg" "$path")
+    path_has_symlink_below_root "$root" "$path"
+}
+
+backup_payload_rel_safe() {
+    local rel="$1"
+    [ -n "$rel" ] || return 1
+    [ "${#rel}" -le 512 ] || return 1
+    case "$rel" in
+        /*|*\\*) return 1 ;;
+    esac
+    if string_has_control_chars "$rel"; then
+        return 1
+    fi
+    case "/$rel/" in
+        */../*|*/./*|*//*) return 1 ;;
+    esac
+    case "$rel" in
+        target_original_profile/*|target_files/*|target_shared_prefs/*|target_local_state/*)
+            return 0
+            ;;
+    esac
+    return 1
+}
+
+sha256_of_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" 2>/dev/null | awk '{print $1}'
+    elif command -v toybox >/dev/null 2>&1; then
+        toybox sha256sum "$1" 2>/dev/null | awk '{print $1}'
+    else
+        return 1
+    fi
+}
+
+backup_payload_list() {
+    local dir="$1" f
+    find "$dir" -type f 2>/dev/null | while IFS= read -r f; do
+        [ "$f" = "${dir}/manifest.txt" ] && continue
+        [ "$f" = "${dir}/COMPLETE" ] && continue
+        printf '%s\n' "$f"
+    done | LC_ALL=C sort
+}
+
 save_manifest() {
-    if [ -n "$BACKUP_DIR" ]; then
-        local target="$1"
-        local engine="$2"
-        local profile="$3"
-        local data_dir="${4:-}"
-        local base_dir="${5:-}"
-        local kind="${6:-profile}"
-        local payload_files payload_bytes
-        payload_files=$(find "${BACKUP_DIR}" -type f 2>/dev/null | wc -l)
-        payload_bytes=$(du -sb "${BACKUP_DIR}" 2>/dev/null | awk '{print $1}')
-        if ! cat > "${BACKUP_DIR}/manifest.txt" << MFEOF
-TARGET=$target
-TARGET_PACKAGE=$target
-ENGINE=$engine
-PROFILE=$profile
-TARGET_PROFILE=$profile
-DATA_DIR=$data_dir
-TARGET_DATA_DIR=$data_dir
-BASE_DIR=$base_dir
-TARGET_BASE=$base_dir
-BACKUP_KIND=$kind
-PAYLOAD_FILES=$payload_files
-PAYLOAD_BYTES=$payload_bytes
-DATE=$(date)
-MFEOF
-        then
-            log_error "Could not write backup manifest in $BACKUP_DIR"
+    [ -n "$BACKUP_DIR" ] || return 0
+    local target="$1"
+    local engine="$2"
+    local profile="$3"
+    local data_dir="${4:-}"
+    local base_dir="${5:-}"
+    local kind="${6:-profile}"
+    local backup_id
+    backup_id=$(basename "$BACKUP_DIR")
+    [ -n "$backup_id" ] || backup_id="backup_$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)"
+    local epoch created_ms
+    epoch=$(date +%s 2>/dev/null || echo 0)
+    created_ms=$(awk -v s="$epoch" 'BEGIN { printf "%.0f", s * 1000 }')
+
+    mkdir -p "$WORK_DIR" 2>/dev/null || {
+        log_error "Could not prepare work directory for backup manifest"
+        return 1
+    }
+    local list="${WORK_DIR}/.manifest_payload.$$"
+    backup_payload_list "$BACKUP_DIR" > "$list" 2>/dev/null
+    local payload_files=0 payload_bytes=0 pf size
+    while IFS= read -r pf; do
+        [ -n "$pf" ] || continue
+        size=$(stat -c '%s' "$pf" 2>/dev/null) || {
+            rm -f "$list" 2>/dev/null
+            log_error "Could not measure backup payload in $BACKUP_DIR"
+            return 1
+        }
+        case "$size" in
+            ''|*[!0-9]*)
+                rm -f "$list" 2>/dev/null
+                log_error "Invalid backup payload size in $BACKUP_DIR"
+                return 1
+                ;;
+        esac
+        payload_files=$((payload_files + 1))
+        payload_bytes=$((payload_bytes + size))
+    done < "$list"
+
+    local want_hash=0
+    case "$HASH_MODE" in
+        full|sha256|1) want_hash=1 ;;
+    esac
+
+    local manifest="${BACKUP_DIR}/manifest.txt"
+    local tmp="${manifest}.trestle-tmp.$$"
+    rm -f "$tmp" 2>/dev/null
+    if ! {
+        printf 'SCHEMA=TRESTLE_BACKUP_V2\n'
+        printf 'BACKUP_ID=%s\n' "$backup_id"
+        printf 'CREATED_AT_MS=%s\n' "$created_ms"
+        printf 'TARGET=%s\n' "$target"
+        printf 'TARGET_PACKAGE=%s\n' "$target"
+        printf 'ENGINE=%s\n' "$engine"
+        printf 'PROFILE=%s\n' "$profile"
+        printf 'TARGET_PROFILE=%s\n' "$profile"
+        printf 'DATA_DIR=%s\n' "$data_dir"
+        printf 'TARGET_DATA_DIR=%s\n' "$data_dir"
+        printf 'BASE_DIR=%s\n' "$base_dir"
+        printf 'TARGET_BASE=%s\n' "$base_dir"
+        printf 'BACKUP_KIND=%s\n' "$kind"
+        printf 'FILE_COUNT=%s\n' "$payload_files"
+        printf 'TOTAL_BYTES=%s\n' "$payload_bytes"
+        printf 'PAYLOAD_FILES=%s\n' "$payload_files"
+        printf 'PAYLOAD_BYTES=%s\n' "$payload_bytes"
+        printf 'DATE=%s\n' "$(date 2>/dev/null || echo unknown)"
+    } > "$tmp" 2>/dev/null; then
+        rm -f "$tmp" "$list" 2>/dev/null
+        log_error "Could not write backup manifest in $BACKUP_DIR"
+        return 1
+    fi
+
+    if [ "$want_hash" = "1" ]; then
+        local rc=0 rel hash hash_lc
+        while IFS= read -r pf; do
+            [ -n "$pf" ] || continue
+            rel="${pf#"$BACKUP_DIR"/}"
+            if ! backup_payload_rel_safe "$rel"; then
+                log_error "Unsafe backup payload path: $rel"
+                rc=1
+                break
+            fi
+            size=$(stat -c '%s' "$pf" 2>/dev/null) || {
+                log_error "Could not measure backup payload for hashing: $rel"
+                rc=1
+                break
+            }
+            if ! hash=$(sha256_of_file "$pf"); then
+                log_error "SHA-256 tool unavailable for full backup hash; backup aborted"
+                rc=1
+                break
+            fi
+            hash_lc=$(printf '%s' "$hash" | tr 'A-F' 'a-f')
+            case "$hash_lc" in
+                ''|*[!0-9a-f]*)
+                    log_error "Invalid SHA-256 result for backup payload: $rel"
+                    rc=1
+                    break
+                    ;;
+            esac
+            if [ "${#hash_lc}" -ne 64 ]; then
+                log_error "Invalid SHA-256 length for backup payload: $rel"
+                rc=1
+                break
+            fi
+            if ! printf 'FILE\t%s\t%s\t%s\n' "$rel" "$size" "$hash_lc" >> "$tmp" 2>/dev/null; then
+                log_error "Could not append backup hash line: $rel"
+                rc=1
+                break
+            fi
+        done < "$list"
+        rm -f "$list" 2>/dev/null
+        if [ "$rc" -ne 0 ]; then
+            rm -f "$tmp" 2>/dev/null
             return 1
         fi
-        if ! touch "${BACKUP_DIR}/COMPLETE" 2>/dev/null; then
-            log_error "Could not mark backup complete in $BACKUP_DIR"
+    else
+        rm -f "$list" 2>/dev/null
+    fi
+
+    if ! mv -f "$tmp" "$manifest" 2>/dev/null; then
+        rm -f "$tmp" 2>/dev/null
+        log_error "Could not install backup manifest in $BACKUP_DIR"
+        return 1
+    fi
+    chmod 600 "$manifest" 2>/dev/null || true
+    if ! : > "${BACKUP_DIR}/COMPLETE" 2>/dev/null; then
+        log_error "Could not mark backup complete in $BACKUP_DIR"
+        return 1
+    fi
+    chmod 600 "${BACKUP_DIR}/COMPLETE" 2>/dev/null || true
+    chmod 700 "$BACKUP_DIR" 2>/dev/null || true
+    return 0
+}
+
+verify_manifest_hashes() {
+    local backup_dir="$1" manifest="$2" expected_files="$3"
+    local lines="${WORK_DIR}/.verify_hashes.$$"
+    local seen="${WORK_DIR}/.verify_seen.$$"
+    : > "$lines" 2>/dev/null
+    : > "$seen" 2>/dev/null
+    awk -F '\t' '$1 == "FILE"' "$manifest" 2>/dev/null > "$lines"
+    local count
+    count=$(wc -l < "$lines" 2>/dev/null | tr -d ' ')
+    if [ "${count:-0}" -eq 0 ]; then
+        rm -f "$lines" "$seen" 2>/dev/null
+        return 0
+    fi
+    if [ "$count" -ne "$expected_files" ]; then
+        rm -f "$lines" "$seen" 2>/dev/null
+        log_error "Backup hash count does not match FILE_COUNT"
+        return 1
+    fi
+    local rc=0 tag rel size hash hfile actual_size actual_hash hash_lc actual_lc
+    while IFS="$(printf '\t')" read -r tag rel size hash; do
+        if [ "$tag" != "FILE" ]; then
+            rc=1
+            break
+        fi
+        if ! backup_payload_rel_safe "$rel"; then
+            log_error "Unsafe manifest path: $rel"
+            rc=1
+            break
+        fi
+        if grep -Fqx "$rel" "$seen" 2>/dev/null; then
+            log_error "Duplicate manifest path: $rel"
+            rc=1
+            break
+        fi
+        printf '%s\n' "$rel" >> "$seen"
+        case "$size" in
+            ''|*[!0-9]*)
+                log_error "Invalid manifest size: $rel"
+                rc=1
+                break
+                ;;
+        esac
+        hash_lc=$(printf '%s' "$hash" | tr 'A-F' 'a-f')
+        case "$hash_lc" in
+            ''|*[!0-9a-f]*)
+                log_error "Invalid SHA-256 in manifest: $rel"
+                rc=1
+                break
+                ;;
+        esac
+        if [ "${#hash_lc}" -ne 64 ]; then
+            log_error "Invalid SHA-256 length in manifest: $rel"
+            rc=1
+            break
+        fi
+        hfile="${backup_dir}/${rel}"
+        if [ ! -f "$hfile" ] || [ -L "$hfile" ]; then
+            log_error "Manifest hash path missing or unsafe: $rel"
+            rc=1
+            break
+        fi
+        actual_size=$(stat -c '%s' "$hfile" 2>/dev/null) || {
+            log_error "Could not stat manifest payload: $rel"
+            rc=1
+            break
+        }
+        if [ "$actual_size" != "$size" ]; then
+            log_error "Size mismatch for backup payload: $rel"
+            rc=1
+            break
+        fi
+        if ! actual_hash=$(sha256_of_file "$hfile"); then
+            log_error "SHA-256 tool unavailable for backup verification"
+            rc=1
+            break
+        fi
+        actual_lc=$(printf '%s' "$actual_hash" | tr 'A-F' 'a-f')
+        if [ "$actual_lc" != "$hash_lc" ]; then
+            log_error "SHA-256 mismatch for backup payload: $rel"
+            rc=1
+            break
+        fi
+    done < "$lines"
+    local listed
+    listed=$(wc -l < "$seen" 2>/dev/null | tr -d ' ')
+    rm -f "$lines" "$seen" 2>/dev/null
+    if [ "$rc" -ne 0 ]; then
+        log_error "Backup hash verification failed"
+        return 1
+    fi
+    if [ "${listed:-0}" -ne "$expected_files" ]; then
+        log_error "Backup payload file missing from hash manifest"
+        return 1
+    fi
+    return 0
+}
+
+verify_manifest_values() {
+    local backup_dir="$1" manifest="$2" actual_files="$3" actual_bytes="$4"
+    local schema backup_id created target_pkg engine target_profile target_data_dir
+    local target_base backup_kind expected_files expected_bytes dir_id legacy_files
+    schema=$(manifest_get "$manifest" SCHEMA)
+    target_pkg=$(manifest_get "$manifest" TARGET_PACKAGE)
+    [ -n "$target_pkg" ] || target_pkg=$(manifest_get "$manifest" TARGET)
+    if ! package_name_is_valid "$target_pkg"; then
+        log_error "Rollback manifest has no valid target package"
+        return 1
+    fi
+    engine=$(manifest_get "$manifest" ENGINE)
+    case "$engine" in
+        GECKO|CHROMIUM) ;;
+        *)
+            log_error "Rollback manifest has invalid engine"
+            return 1
+            ;;
+    esac
+    backup_kind=$(manifest_get "$manifest" BACKUP_KIND)
+    case "$backup_kind" in
+        profile|files) ;;
+        *)
+            log_error "Rollback manifest has invalid backup kind"
+            return 1
+            ;;
+    esac
+    if [ "$engine" = "GECKO" ] && [ "$backup_kind" != "files" ]; then
+        log_error "Gecko backup must use files kind"
+        return 1
+    fi
+    if [ "$engine" = "CHROMIUM" ] && [ "$backup_kind" != "profile" ]; then
+        log_error "Chromium backup must use profile kind"
+        return 1
+    fi
+    target_profile=$(manifest_get "$manifest" TARGET_PROFILE)
+    [ -n "$target_profile" ] || target_profile=$(manifest_get "$manifest" PROFILE)
+    target_data_dir=$(manifest_get "$manifest" TARGET_DATA_DIR)
+    [ -n "$target_data_dir" ] || target_data_dir=$(manifest_get "$manifest" DATA_DIR)
+    target_base=$(manifest_get "$manifest" TARGET_BASE)
+    [ -n "$target_base" ] || target_base=$(manifest_get "$manifest" BASE_DIR)
+
+    if ! path_is_safe_absolute "$target_data_dir" || \
+       ! target_path_allowed "$target_pkg" "$target_data_dir" 1; then
+        log_error "Rollback target data dir is outside the allowed target root"
+        return 1
+    fi
+    if ! path_is_safe_absolute "$target_profile" || \
+       ! target_path_allowed "$target_pkg" "$target_profile" 0; then
+        log_error "Rollback target profile is outside the allowed target root"
+        return 1
+    fi
+    if [ -n "$target_base" ]; then
+        if ! path_is_safe_absolute "$target_base" || \
+           ! target_path_allowed "$target_pkg" "$target_base" 1; then
+            log_error "Rollback target base is outside the allowed target root"
             return 1
         fi
+    fi
+    if [ "$engine" = "CHROMIUM" ] && [ -z "$target_base" ]; then
+        log_error "Chromium rollback manifest is missing TARGET_BASE"
+        return 1
+    fi
+
+    if grep -q '^SCHEMA=' "$manifest" 2>/dev/null; then
+        if [ "$schema" != "TRESTLE_BACKUP_V2" ]; then
+            log_error "Unsupported backup schema"
+            return 1
+        fi
+        backup_id=$(manifest_get "$manifest" BACKUP_ID)
+        dir_id=$(basename "$backup_dir")
+        if [ "$backup_id" != "$dir_id" ]; then
+            log_error "Backup id does not match its directory"
+            return 1
+        fi
+        if ! printf '%s' "$backup_id" | \
+            grep -Eq '^backup_[0-9]{8}_[0-9]{6}(_safety)?$'; then
+            log_error "Invalid backup id"
+            return 1
+        fi
+        created=$(manifest_get "$manifest" CREATED_AT_MS)
+        case "$created" in
+            ''|*[!0-9]*)
+                log_error "Backup manifest has invalid creation timestamp"
+                return 1
+                ;;
+        esac
+        if [ "$created" -le 0 ] 2>/dev/null; then
+            log_error "Backup manifest has invalid creation timestamp"
+            return 1
+        fi
+        expected_files=$(manifest_get "$manifest" FILE_COUNT)
+        [ -n "$expected_files" ] || expected_files=$(manifest_get "$manifest" PAYLOAD_FILES)
+        expected_bytes=$(manifest_get "$manifest" TOTAL_BYTES)
+        [ -n "$expected_bytes" ] || expected_bytes=$(manifest_get "$manifest" PAYLOAD_BYTES)
+        case "$expected_files" in
+            ''|*[!0-9]*)
+                log_error "Backup manifest has invalid FILE_COUNT"
+                return 1
+                ;;
+        esac
+        case "$expected_bytes" in
+            ''|*[!0-9]*)
+                log_error "Backup manifest has invalid TOTAL_BYTES"
+                return 1
+                ;;
+        esac
+        if [ "$expected_files" -le 0 ] 2>/dev/null; then
+            log_error "Backup contains no payload files"
+            return 1
+        fi
+        if [ "$expected_files" -ne "$actual_files" ]; then
+            log_error "Backup FILE_COUNT mismatch: manifest=$expected_files actual=$actual_files"
+            return 1
+        fi
+        if [ "$expected_bytes" -ne "$actual_bytes" ]; then
+            log_error "Backup TOTAL_BYTES mismatch: manifest=$expected_bytes actual=$actual_bytes"
+            return 1
+        fi
+        if ! verify_manifest_hashes "$backup_dir" "$manifest" "$expected_files"; then
+            return 1
+        fi
+    else
+        legacy_files=$(manifest_get "$manifest" PAYLOAD_FILES)
+        if [ -n "$legacy_files" ]; then
+            case "$legacy_files" in
+                *[!0-9]*)
+                    log_error "Legacy manifest has invalid PAYLOAD_FILES"
+                    return 1
+                    ;;
+                *)
+                    if [ "$legacy_files" -gt 0 ] 2>/dev/null && \
+                       [ "$legacy_files" -ne "$actual_files" ]; then
+                        log_error "Legacy backup payload count mismatch"
+                        return 1
+                    fi
+                    ;;
+            esac
+        fi
+    fi
+
+    VERIFIED_BACKUP_DIR="$backup_dir"
+    VERIFIED_TARGET_PKG="$target_pkg"
+    VERIFIED_ENGINE="$engine"
+    VERIFIED_TARGET_PROFILE="$target_profile"
+    VERIFIED_TARGET_DATA_DIR="$target_data_dir"
+    VERIFIED_TARGET_BASE="$target_base"
+    VERIFIED_BACKUP_KIND="$backup_kind"
+    return 0
+}
+
+verify_backup_dir() {
+    local backup_dir="${1:-}"
+    [ -n "$backup_dir" ] || {
+        log_error "Backup path is empty"
+        return 1
+    }
+    backup_dir="${backup_dir%/}"
+    if [ -z "$backup_dir" ] || [ ! -d "$backup_dir" ]; then
+        log_error "Backup directory not found: $backup_dir"
+        return 1
+    fi
+    if [ -L "$backup_dir" ]; then
+        log_error "Backup directory must not be a symlink"
+        return 1
+    fi
+    local manifest="${backup_dir}/manifest.txt"
+    if [ ! -f "$manifest" ] || [ -L "$manifest" ]; then
+        log_error "Backup manifest not found or unsafe: $backup_dir"
+        return 1
+    fi
+    if [ ! -f "${backup_dir}/COMPLETE" ] || [ -L "${backup_dir}/COMPLETE" ]; then
+        log_error "Backup COMPLETE marker missing: $backup_dir"
+        return 1
+    fi
+    if [ -n "$(find "$backup_dir" -type l 2>/dev/null | head -1)" ]; then
+        log_error "Backup contains symlinks: $backup_dir"
+        return 1
+    fi
+    if [ -n "$(find "$backup_dir" ! -type f ! -type d 2>/dev/null | head -1)" ]; then
+        log_error "Backup contains non-regular files: $backup_dir"
+        return 1
+    fi
+
+    if ! mkdir -p "$WORK_DIR" 2>/dev/null; then
+        log_error "Work directory unavailable for backup verification"
+        return 1
+    fi
+    local list="${WORK_DIR}/.verify_payload.$$"
+    backup_payload_list "$backup_dir" > "$list" 2>/dev/null
+    local actual_files=0 actual_bytes=0 ok=1 pf rel size
+    while IFS= read -r pf; do
+        [ -n "$pf" ] || continue
+        rel="${pf#"$backup_dir"/}"
+        if ! backup_payload_rel_safe "$rel"; then
+            log_error "Unsafe payload path in backup: $rel"
+            ok=0
+            break
+        fi
+        size=$(stat -c '%s' "$pf" 2>/dev/null) || {
+            log_error "Could not stat backup payload: $rel"
+            ok=0
+            break
+        }
+        case "$size" in
+            ''|*[!0-9]*)
+                log_error "Invalid backup payload size: $rel"
+                ok=0
+                break
+                ;;
+        esac
+        actual_files=$((actual_files + 1))
+        actual_bytes=$((actual_bytes + size))
+    done < "$list"
+    rm -f "$list" 2>/dev/null
+    [ "$ok" = "1" ] || return 1
+    verify_manifest_values "$backup_dir" "$manifest" "$actual_files" "$actual_bytes"
+}
+
+create_safety_backup() {
+    local engine="$1" target_pkg="$2" target_profile="$3"
+    local target_data_dir="$4" target_base="$5" backup_kind="$6"
+    SAFETY_BACKUP_DIR=""
+    local has_payload=0
+    if [ "$engine" = "GECKO" ] || [ "$backup_kind" = "files" ]; then
+        if [ -n "$(find "${target_data_dir}/files" "${target_data_dir}/shared_prefs" \
+            -type f 2>/dev/null | head -1)" ]; then
+            has_payload=1
+        fi
+    else
+        if [ -n "$(find "$target_profile" -type f 2>/dev/null | head -1)" ] || \
+           [ -f "${target_base}/Local State" ]; then
+            has_payload=1
+        fi
+    fi
+    if [ "$has_payload" = "0" ]; then
+        log_info "No existing target payload to preserve in safety backup"
+        return 0
+    fi
+
+    local stamp tries=0 safety_dir
+    stamp=$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)
+    safety_dir="${WORK_DIR}/backup_${stamp}_safety"
+    while [ -e "$safety_dir" ] && [ "$tries" -lt 5 ]; do
+        sleep 1
+        tries=$((tries + 1))
+        stamp=$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)
+        safety_dir="${WORK_DIR}/backup_${stamp}_safety"
+    done
+    if [ -e "$safety_dir" ]; then
+        log_error "Could not allocate a unique safety backup directory"
+        return 1
+    fi
+    if ! mkdir -p "$safety_dir" 2>/dev/null; then
+        log_error "Could not create pre-rollback safety backup directory"
+        return 1
+    fi
+    chmod 700 "$safety_dir" 2>/dev/null || true
+
+    local copy_ok=1
+    if [ "$engine" = "GECKO" ] || [ "$backup_kind" = "files" ]; then
+        if [ -d "${target_data_dir}/files" ]; then
+            mkdir -p "${safety_dir}/target_files" 2>/dev/null || copy_ok=0
+            if [ "$copy_ok" = "1" ]; then
+                cp -rf "${target_data_dir}/files/." \
+                    "${safety_dir}/target_files/" 2>/dev/null || copy_ok=0
+            fi
+        fi
+        if [ "$copy_ok" = "1" ] && [ -d "${target_data_dir}/shared_prefs" ]; then
+            mkdir -p "${safety_dir}/target_shared_prefs" 2>/dev/null || copy_ok=0
+            if [ "$copy_ok" = "1" ]; then
+                cp -rf "${target_data_dir}/shared_prefs/." \
+                    "${safety_dir}/target_shared_prefs/" 2>/dev/null || copy_ok=0
+            fi
+        fi
+    else
+        if [ -d "$target_profile" ]; then
+            mkdir -p "${safety_dir}/target_original_profile" 2>/dev/null || copy_ok=0
+            if [ "$copy_ok" = "1" ]; then
+                cp -rf "${target_profile}/." \
+                    "${safety_dir}/target_original_profile/" 2>/dev/null || copy_ok=0
+            fi
+        fi
+        if [ "$copy_ok" = "1" ] && [ -f "${target_base}/Local State" ]; then
+            mkdir -p "${safety_dir}/target_local_state" 2>/dev/null || copy_ok=0
+            if [ "$copy_ok" = "1" ]; then
+                cp -f "${target_base}/Local State" \
+                    "${safety_dir}/target_local_state/Local State" 2>/dev/null || copy_ok=0
+            fi
+        fi
+    fi
+    if [ "$copy_ok" != "1" ] || \
+       [ -z "$(backup_payload_list "$safety_dir" 2>/dev/null | head -1)" ]; then
+        rm -rf "$safety_dir" 2>/dev/null
+        log_error "Pre-rollback safety backup copy failed; rollback aborted"
+        return 1
+    fi
+
+    local saved_backup_dir="$BACKUP_DIR"
+    BACKUP_DIR="$safety_dir"
+    if ! save_manifest "$target_pkg" "$engine" "$target_profile" \
+        "$target_data_dir" "$target_base" "$backup_kind"; then
+        BACKUP_DIR="$saved_backup_dir"
+        rm -rf "$safety_dir" 2>/dev/null
+        log_error "Pre-rollback safety backup manifest failed; rollback aborted"
+        return 1
+    fi
+    BACKUP_DIR="$saved_backup_dir"
+    if ! verify_backup_dir "$safety_dir"; then
+        rm -rf "$safety_dir" 2>/dev/null
+        log_error "Pre-rollback safety backup verification failed; rollback aborted"
+        return 1
+    fi
+    SAFETY_BACKUP_DIR="$safety_dir"
+    log_ok "Pre-rollback safety backup: $safety_dir"
+    if [ "$PROTOCOL_ACTIVE" = "1" ]; then
+        emit_event "$CURRENT_PHASE" "BACKUP" "BACKUP" "$safety_dir" "OK" 0
     fi
     return 0
 }
@@ -1042,40 +2001,29 @@ MFEOF
 # ============================================================
 #  ROLLBACK
 # ============================================================
+ROLLBACK_VERIFIED=0
+ROLLBACK_TOUCHED=0
+
 perform_rollback() {
-    local backup_dir="$1"
-    local manifest="${backup_dir}/manifest.txt"
-    [ -f "$manifest" ] || manifest="${backup_dir}/rollback_manifest.txt"
-    if [ ! -f "$manifest" ]; then
-        log_error "Rollback manifest not found in $backup_dir"
+    local backup_dir="${1:-}"
+    ROLLBACK_VERIFIED=0
+    ROLLBACK_TOUCHED=0
+    if ! verify_backup_dir "$backup_dir"; then
+        log_error "Rollback refused: backup verification failed"
         return 1
     fi
-
-    local target_pkg engine target_profile target_data_dir backup_kind target_base
-    target_pkg=$(grep -m1 '^TARGET_PACKAGE=' "$manifest" | cut -d'=' -f2-)
-    [ -z "$target_pkg" ] && target_pkg=$(grep -m1 '^TARGET=' "$manifest" | cut -d'=' -f2-)
-    engine=$(grep -m1 '^ENGINE=' "$manifest" | cut -d'=' -f2-)
-    target_profile=$(grep -m1 '^TARGET_PROFILE=' "$manifest" | cut -d'=' -f2-)
-    [ -z "$target_profile" ] && target_profile=$(grep -m1 '^PROFILE=' "$manifest" | cut -d'=' -f2-)
-    target_data_dir=$(grep -m1 '^TARGET_DATA_DIR=' "$manifest" | cut -d'=' -f2-)
-    [ -z "$target_data_dir" ] && target_data_dir=$(grep -m1 '^DATA_DIR=' "$manifest" | cut -d'=' -f2-)
-    target_base=$(grep -m1 '^TARGET_BASE=' "$manifest" | cut -d'=' -f2-)
-    [ -z "$target_base" ] && target_base=$(grep -m1 '^BASE_DIR=' "$manifest" | cut -d'=' -f2-)
-    backup_kind=$(grep -m1 '^BACKUP_KIND=' "$manifest" | cut -d'=' -f2-)
-
-    if [ -z "$target_pkg" ]; then
-        log_error "Rollback manifest has no target package"
-        return 1
-    fi
+    backup_dir="${VERIFIED_BACKUP_DIR}"
+    local target_pkg="$VERIFIED_TARGET_PKG"
+    local engine="$VERIFIED_ENGINE"
+    local target_profile="$VERIFIED_TARGET_PROFILE"
+    local target_data_dir="$VERIFIED_TARGET_DATA_DIR"
+    local target_base="$VERIFIED_TARGET_BASE"
+    local backup_kind="$VERIFIED_BACKUP_KIND"
 
     local restore_from restore_to
     if [ "$engine" = "GECKO" ] || [ "$backup_kind" = "files" ]; then
         restore_from="${backup_dir}/target_files"
         [ -d "$restore_from" ] || restore_from="${backup_dir}/target_original_files"
-        if [ -z "$target_data_dir" ] && [ -n "$target_profile" ]; then
-            # .../files/mozilla/<profile> -> /data/data/<pkg>
-            target_data_dir=$(dirname "$(dirname "$(dirname "$target_profile")")")
-        fi
         restore_to="${target_data_dir}/files"
     else
         restore_from="${backup_dir}/target_original_profile"
@@ -1087,7 +2035,52 @@ perform_rollback() {
         log_error "Backup payload missing for $target_pkg"
         return 1
     fi
+    if [ -L "$restore_from" ] || [ -L "$restore_to" ]; then
+        log_error "Rollback refuses symlinked target or payload path"
+        return 1
+    fi
+    if ! target_path_allowed "$target_pkg" "$restore_to" 0; then
+        log_error "Rollback destination is outside the allowed target root"
+        return 1
+    fi
+    if [ -n "$target_data_dir" ] && \
+       ! target_path_allowed "$target_pkg" "${target_data_dir}/shared_prefs" 0; then
+        log_error "Rollback shared_prefs path is outside the allowed target root"
+        return 1
+    fi
+    if [ -n "$target_base" ] && \
+       ! target_path_allowed "$target_pkg" "${target_base}/Local State" 0; then
+        log_error "Rollback Local State path is outside the allowed target root"
+        return 1
+    fi
+    if target_path_has_symlink "$target_pkg" "$restore_to"; then
+        log_error "Rollback refuses symlinked destination path component"
+        return 1
+    fi
+    if [ -n "$target_data_dir" ] && \
+       target_path_has_symlink "$target_pkg" "${target_data_dir}/shared_prefs"; then
+        log_error "Rollback refuses symlinked shared_prefs path component"
+        return 1
+    fi
+    if [ -n "$target_base" ] && \
+       target_path_has_symlink "$target_pkg" "${target_base}/Local State"; then
+        log_error "Rollback refuses symlinked Local State path component"
+        return 1
+    fi
+    ROLLBACK_VERIFIED=1
+    if [ "$PROTOCOL_ACTIVE" = "1" ]; then
+        emit_event "$CURRENT_PHASE" "ROLLBACK" "ROLLBACK" "$backup_dir" "START" 0
+    fi
 
+    if ! create_safety_backup "$engine" "$target_pkg" "$target_profile" \
+        "$target_data_dir" "$target_base" "$backup_kind"; then
+        return 1
+    fi
+
+    ROLLBACK_TOUCHED=1
+    if [ "$PROTOCOL_ACTIVE" = "1" ] && [ "$TARGET_CHANGED" != "1" ]; then
+        mark_target_changed
+    fi
     log_info "Restoring $target_pkg from $restore_from"
     stop_pkg "$target_pkg"
     # Stage beside the destination and swap only on success, so a failed
@@ -1095,7 +2088,10 @@ perform_rollback() {
     local stage="${restore_to}.trestle-stage"
     local old_dir="${restore_to}.trestle-old"
     rm -rf "$stage" "$old_dir" 2>/dev/null
-    mkdir -p "$stage" 2>/dev/null
+    if ! mkdir -p "$stage" 2>/dev/null; then
+        log_error "Could not create rollback staging directory for $restore_to"
+        return 1
+    fi
     if ! cp -rf "${restore_from}/." "${stage}/" 2>/dev/null; then
         rm -rf "$stage" 2>/dev/null
         log_error "Could not stage backup payload for $restore_to"
@@ -1118,16 +2114,13 @@ perform_rollback() {
 
     local restore_failed=0
     if [ "$engine" = "GECKO" ] || [ "$backup_kind" = "files" ]; then
-        if [ -d "${backup_dir}/target_shared_prefs" ] && [ -n "$target_data_dir" ]; then
+        if [ -d "${backup_dir}/target_shared_prefs" ]; then
             if ! replace_path_transactionally "${backup_dir}/target_shared_prefs" \
                 "${target_data_dir}/shared_prefs" "shared_prefs rollback"; then
                 restore_failed=1
             fi
         fi
     else
-        if [ -z "$target_base" ] && [ -n "$target_profile" ]; then
-            target_base=$(dirname "$target_profile")
-        fi
         if [ -n "$target_base" ] && [ -f "${backup_dir}/target_local_state/Local State" ]; then
             if ! replace_path_transactionally "${backup_dir}/target_local_state/Local State" \
                 "${target_base}/Local State" "Local State rollback"; then

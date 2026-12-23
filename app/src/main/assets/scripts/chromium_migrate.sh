@@ -192,7 +192,11 @@ ensure_chromium_profile() {
 #  MAIN FLOW
 # ============================================================
 main() {
-    log_init
+    if ! log_init; then
+        echo "[ERR] Could not initialize migration workspace" >&2
+        exit 20
+    fi
+    protocol_init "CHROMIUM"
 
     log_info "============================================"
     log_info "  Chromium Migration v4"
@@ -202,8 +206,8 @@ main() {
     log_info "============================================"
 
     check_root
-    check_package "$SRC" || exit 1
-    check_package "$DST" || exit 1
+    check_package "$SRC" || protocol_finish 20 "VALIDATION_FAILED"
+    check_package "$DST" || protocol_finish 20 "VALIDATION_FAILED"
 
     stop_pkg "$DST"
 
@@ -216,52 +220,71 @@ main() {
 
     find_chromium_base "$SRC"
     local src_base="$G_BASE"
-    if [ -z "$src_base" ]; then exit 1; fi
+    if [ -z "$src_base" ]; then
+        protocol_finish 20 "VALIDATION_FAILED"
+    fi
 
     find_chromium_profile "$src_base"
     local src_profile="$G_PROFILE"
     if [ -z "$src_profile" ]; then
         log_error "Source profile not found!"
-        exit 1
+        protocol_finish 20 "VALIDATION_FAILED"
     fi
     log_ok "Source profile: $src_profile"
 
     check_disk "$src_profile"
 
-    ensure_chromium_profile "$DST"
+    if ! ensure_chromium_profile "$DST"; then
+        protocol_finish 20 "VALIDATION_FAILED"
+    fi
     local dst_profile="$G_PROFILE"
     local dst_base="$G_BASE"
     local dst_dd
     dst_dd=$(find_data_dir "$DST")
 
-    if [ -z "$dst_profile" ] || [ -z "$dst_base" ]; then
+    if [ -z "$dst_profile" ] || [ -z "$dst_base" ] || [ -z "$dst_dd" ]; then
         log_error "Target preparation failed!"
-        exit 1
+        protocol_finish 20 "VALIDATION_FAILED"
     fi
     log_ok "Target profile: $dst_profile"
 
     # Backup
-    mkdir -p "${BACKUP_DIR}/target_original_profile" "${BACKUP_DIR}/target_local_state" 2>/dev/null
+    if ! mkdir -p "${BACKUP_DIR}/target_original_profile" \
+        "${BACKUP_DIR}/target_local_state" 2>/dev/null; then
+        log_error "Target backup directory could not be created; migration aborted before changing the target"
+        protocol_finish 20 "VALIDATION_FAILED"
+    fi
     if ! cp -rf "$dst_profile/." "${BACKUP_DIR}/target_original_profile/" 2>/dev/null; then
         log_error "Target backup failed; migration aborted before changing the target"
-        exit 1
+        protocol_finish 20 "VALIDATION_FAILED"
     fi
     if [ -f "${dst_base}/Local State" ]; then
         if ! cp -f "${dst_base}/Local State" "${BACKUP_DIR}/target_local_state/Local State" 2>/dev/null; then
             log_error "Target Local State backup failed; migration aborted before changing the target"
-            exit 1
+            protocol_finish 20 "VALIDATION_FAILED"
         fi
     fi
     if ! save_manifest "$DST" "CHROMIUM" "$dst_profile" "$dst_dd" "$dst_base" "profile"; then
         log_error "Target manifest could not be written; migration aborted before changing the target"
-        exit 1
+        protocol_finish 20 "VALIDATION_FAILED"
     fi
+    if ! verify_backup_dir "$BACKUP_DIR"; then
+        log_error "Target backup verification failed; migration aborted before changing the target"
+        protocol_finish 20 "VALIDATION_FAILED"
+    fi
+    journal_set_backup "$BACKUP_DIR"
+    protocol_item_ok "BACKUP" "$BACKUP_DIR" "OK" \
+        "$(manifest_get "${BACKUP_DIR}/manifest.txt" TOTAL_BYTES)"
+    log_ok "Backup: $BACKUP_DIR"
 
     stop_pkg "$DST"
     sleep 1
+    mark_target_changed
+    check_protocol_control
 
     # ---- PHASE 1 ----
     log_info "PHASE 1: DATABASE MIGRATION"
+    check_protocol_control
 
     # Keep the target's original preference file so the post-copy merge can
     # put back target-only extension registrations (the source file replaces
@@ -332,6 +355,7 @@ main() {
 
     # ---- PHASE 2 ----
     log_info "PHASE 2: OPEN-TAB / SESSION MIGRATION"
+    check_protocol_control
 
     if [ "$MIGRATE_TABS" = "1" ]; then
     # Chromium keeps the live session in Sessions/Session_* (modern) or in
@@ -365,6 +389,7 @@ main() {
 
     # ---- PHASE 3 ----
     log_info "PHASE 3: EXTENSION MIGRATION"
+    check_protocol_control
 
     if [ "$MIGRATE_EXTENSIONS" = "1" ]; then
     safe_cp "${src_profile}/Extensions" "${dst_profile}/Extensions" "Extensions/"
@@ -386,6 +411,7 @@ main() {
 
     # ---- PHASE 4 ----
     log_info "PHASE 4: JSON PATCHING"
+    check_protocol_control
 
     local src_bn dst_bn
     src_bn=$(basename "$src_base")
@@ -404,6 +430,7 @@ main() {
     # Chromium then removes the very extensions we are migrating.
     local json_patch_failed=0
     for jf in "${dst_base}/Local State" "${dst_profile}/Preferences"; do
+        check_protocol_control
         if [ -f "$jf" ] && grep -Fq "$SRC" "$jf" 2>/dev/null; then
             cp -f "$jf" "${jf}.bak" 2>/dev/null || true
             local staged_jf="${jf}.trestle-new"
@@ -448,9 +475,11 @@ main() {
     # post-copy pass (DataMover.patchChromiumPathReferences). Android ships
     # no sqlite3 binary, so the old shell path always skipped this silently.
     log_info "PHASE 5: SQLITE PATCHING (handled by the Kotlin post-copy pass)"
+    check_protocol_control
 
     # ---- PHASE 6 ----
     log_info "PHASE 6: WEB STORAGE"
+    check_protocol_control
 
     safe_cp "${src_profile}/Local Storage" "${dst_profile}/Local Storage" "Local Storage/"
     safe_cp "${src_profile}/IndexedDB" "${dst_profile}/IndexedDB" "IndexedDB/"
@@ -459,6 +488,7 @@ main() {
 
     # ---- PHASE 7 ----
     log_info "PHASE 7: CLEANUP"
+    check_protocol_control
 
     for cd in GPUCache "Code Cache" Cache; do
         rm -rf "${dst_profile}/${cd}" 2>/dev/null
@@ -470,7 +500,9 @@ main() {
 
     local uid=$(get_uid "$DST")
     if [ -n "$uid" ]; then
-        fix_perms "$dst_base" "$uid"
+        if ! fix_perms "$dst_base" "$uid"; then
+            log_error "Permissions could not be fully restored for $dst_base"
+        fi
     else
         log_error "Could not get UID!"
     fi
@@ -480,11 +512,15 @@ main() {
     log_info "============================================"
     log_ok   "CHROMIUM MIGRATION COMPLETED!"
     log_info "============================================"
+    if [ -f "$ERROR_MARKER" ] || [ "$ITEM_ERRORS" -gt 0 ]; then
+        protocol_finish 10 "PARTIAL"
+    fi
+    protocol_finish 0 "COMPLETE"
 }
 
 if [ -z "$SRC" ] || [ -z "$DST" ]; then
     echo "Usage: $0 <source> <target>" >&2
-    exit 1
+    exit 20
 fi
 
 main

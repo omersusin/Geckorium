@@ -162,19 +162,53 @@ object ShizukuShell {
         val svc = service ?: return@withContext null
         try {
             val raw = svc.exec(command) ?: return@withContext null
-            val firstLine = raw.lineSequence().firstOrNull().orEmpty()
-            val exit = firstLine.removePrefix("RELAY_EXIT:").toIntOrNull() ?: -1
-            val output = raw.substringAfter('\n', "")
-            CommandResult(
-                exitCode = exit,
-                stdout = output.trim(),
-                stderr = if (exit == 0) "" else output.trim(),
-                success = exit == 0
-            )
+            parseExecOutput(raw)
         } catch (e: Throwable) {
             lastError = e.message
             null
         }
+    }
+
+    /**
+     * Parse either the framed Shizuku service response or the legacy
+     * `RELAY_EXIT:<code>\n<merged output>` format so an app update never
+     * breaks an already-running service process.
+     */
+    internal fun parseExecOutput(raw: String): CommandResult {
+        val firstBreak = raw.indexOf('\n')
+        val firstLine = if (firstBreak >= 0) raw.substring(0, firstBreak) else raw
+        val exit = firstLine.removePrefix("RELAY_EXIT:").toIntOrNull() ?: -1
+        val rest = if (firstBreak >= 0) raw.substring(firstBreak + 1) else ""
+        if (rest.startsWith("RELAY_FRAMED\n")) {
+            val parsed = parseFramed(rest.removePrefix("RELAY_FRAMED\n"))
+            if (parsed != null) {
+                val (stdout, stderr) = parsed
+                return CommandResult(exit, stdout.trim(), stderr.trim(), exit == 0)
+            }
+        }
+        return CommandResult(
+            exitCode = exit,
+            stdout = rest.trim(),
+            stderr = if (exit == 0) "" else rest.trim(),
+            success = exit == 0
+        )
+    }
+
+    private fun parseFramed(body: String): Pair<String, String>? {
+        val outLenEnd = body.indexOf('\n')
+        if (outLenEnd <= 0) return null
+        val outLen = body.substring(0, outLenEnd).toIntOrNull() ?: return null
+        val outStart = outLenEnd + 1
+        val outEnd = outStart + outLen
+        if (outLen < 0 || outEnd > body.length) return null
+        val stdout = body.substring(outStart, outEnd)
+        val errHeaderEnd = body.indexOf('\n', outEnd)
+        if (errHeaderEnd <= outEnd) return null
+        val errLen = body.substring(outEnd, errHeaderEnd).toIntOrNull() ?: return null
+        val errStart = errHeaderEnd + 1
+        val errEnd = errStart + errLen
+        if (errLen < 0 || errEnd > body.length) return null
+        return stdout to body.substring(errStart, errEnd)
     }
 
     fun lastError(): String? = lastError

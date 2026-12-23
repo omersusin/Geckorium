@@ -150,12 +150,42 @@ object RootHelper {
             }
         }
 
+    /** Compatibility wrapper for callers that only consume human log lines. */
     suspend fun execStreaming(
         scriptPath: String,
         args: List<String> = emptyList(),
         onLine: suspend (String) -> Unit
+    ): Int = execStreaming(
+        scriptPath = scriptPath,
+        args = args,
+        environment = emptyMap(),
+        onProtocolLine = {},
+        onLogLine = onLine
+    )
+
+    /**
+     * Run a script through root and keep the two output streams separated.
+     *
+     * Script stdout is reserved for protocol events (`EV<TAB>...`); stderr
+     * carries human log lines. [environment] values are passed as explicit
+     * shell assignments without exposing them through a shared shell profile.
+     */
+    suspend fun execStreaming(
+        scriptPath: String,
+        args: List<String>,
+        environment: Map<String, String>,
+        onProtocolLine: suspend (String) -> Unit,
+        onLogLine: suspend (String) -> Unit
     ): Int = withContext(Dispatchers.IO) {
         val fullCommand = buildString {
+            environment.toSortedMap().forEach { (key, value) ->
+                if (key.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
+                    append(key)
+                    append('=')
+                    append(shellQuote(value))
+                    append(' ')
+                }
+            }
             append("sh ")
             append(shellQuote(scriptPath))
             args.forEach {
@@ -167,30 +197,43 @@ object RootHelper {
             val result = withTimeoutOrNull(STREAM_TIMEOUT_MS) { ShizukuShell.exec(fullCommand) }
             if (result == null) {
                 withContext(Dispatchers.Main) {
-                    onLine("[EXCEPTION] Shizuku shell timed out")
+                    onLogLine("[EXCEPTION] Shizuku shell timed out")
                 }
                 return@withContext -1
             }
+            // New Shizuku services keep stdout/stderr separate. Older ones
+            // return a merged stream, so classify protocol lines explicitly.
             for (line in result.stdout.lineSequence()) {
-                withContext(Dispatchers.Main) { onLine(line) }
+                val isEvent = ScriptProtocolLike.looksLikeEvent(line)
+                withContext(Dispatchers.Main) {
+                    if (isEvent) onProtocolLine(line) else onLogLine(line)
+                }
             }
             if (result.stderr.isNotBlank()) {
                 result.stderr.lineSequence().forEach { line ->
-                    withContext(Dispatchers.Main) { onLine(line) }
+                    withContext(Dispatchers.Main) { onLogLine(line) }
                 }
             }
             return@withContext result.exitCode
         }
 
         try {
-            runSuStreaming("$fullCommand 2>&1", STREAM_TIMEOUT_MS, onLine)
+            runSuStreaming(fullCommand, STREAM_TIMEOUT_MS, onProtocolLine, onLogLine)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             withContext(Dispatchers.Main) {
-                onLine("[EXCEPTION] ${e.message}")
+                onLogLine("[EXCEPTION] ${e.message}")
             }
             -1
+        }
+    }
+
+    private object ScriptProtocolLike {
+        fun looksLikeEvent(line: String): Boolean {
+            val raw = line.trimEnd('\r', '\n')
+            if (!raw.startsWith("EV\t")) return false
+            return raw.split('\t').size == 8
         }
     }
 
@@ -285,18 +328,17 @@ object RootHelper {
     private suspend fun runSuStreaming(
         command: String,
         timeoutMs: Long,
-        onLine: suspend (String) -> Unit
+        onProtocolLine: suspend (String) -> Unit,
+        onLogLine: suspend (String) -> Unit
     ): Int = coroutineScope {
         var process: Process? = null
         try {
             val p = Runtime.getRuntime().exec("su").also { process = it }
-            val stderr = StringBuilder()
-
-            val errJob = async(Dispatchers.IO) {
+            val outJob = async(Dispatchers.IO) {
                 try {
-                    val reader = BufferedReader(InputStreamReader(p.errorStream))
+                    val reader = BufferedReader(InputStreamReader(p.inputStream))
                     reader.forEachLine { line ->
-                        synchronized(stderr) { stderr.appendLine(line) }
+                        withContext(Dispatchers.Main) { onProtocolLine(line) }
                     }
                     reader.close()
                 } catch (e: CancellationException) {
@@ -304,14 +346,17 @@ object RootHelper {
                 } catch (_: Exception) {
                 }
             }
-
-            val outJob = async(Dispatchers.IO) {
-                val reader = BufferedReader(InputStreamReader(p.inputStream))
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    withContext(Dispatchers.Main) { onLine(line.orEmpty()) }
+            val errJob = async(Dispatchers.IO) {
+                try {
+                    val reader = BufferedReader(InputStreamReader(p.errorStream))
+                    reader.forEachLine { line ->
+                        withContext(Dispatchers.Main) { onLogLine(line) }
+                    }
+                    reader.close()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
                 }
-                reader.close()
             }
 
             val os = DataOutputStream(p.outputStream)
@@ -326,19 +371,13 @@ object RootHelper {
                 outJob.cancel()
                 errJob.cancel()
                 withContext(Dispatchers.Main) {
-                    onLine("[EXCEPTION] Root command timed out after ${timeoutMs / 1000}s")
+                    onLogLine("[EXCEPTION] Root command timed out after ${timeoutMs / 1000}s")
                 }
                 return@coroutineScope -1
             }
 
             outJob.await()
             errJob.await()
-            val errText = synchronized(stderr) { stderr.toString().trim() }
-            if (errText.isNotBlank()) {
-                errText.lineSequence().forEach { line ->
-                    withContext(Dispatchers.Main) { onLine(line) }
-                }
-            }
             p.exitValue()
         } catch (e: CancellationException) {
             process?.destroyForcibly()

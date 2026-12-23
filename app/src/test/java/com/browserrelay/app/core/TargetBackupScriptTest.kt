@@ -3,6 +3,7 @@ package com.browserrelay.app.core
 import com.browserrelay.app.model.BrowserType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -11,20 +12,24 @@ import java.nio.file.Files
 class TargetBackupScriptTest {
 
     @Test
-    fun chromiumBackupIsCompleteAndIncludesLocalState() {
-        withTempDir { root ->
-            val base = File(root, "app_chrome")
+    fun chromiumBackupIsCompleteV2AndIncludesLocalState() {
+        withTempDir { rootFile ->
+            val root = rootFile.absolutePath
+            val base = File(rootFile, "app_chrome")
             val source = File(base, "Default").apply { mkdirs() }
             File(source, "Preferences").writeText("{}")
             File(base, "Local State").writeText("state")
-            val backup = File(root, "backup_20261223_064420")
+            val backup = File(rootFile, "backup_20261223_064420")
             val dest = File(backup, "target_original_profile")
+            val createdAt = 1_798_000_000_000L
             val manifest = CrossEngineMigrator.targetBackupManifest(
                 targetPkg = "org.barebrowser",
                 engine = BrowserType.CHROMIUM,
                 profile = source.absolutePath,
-                dataDir = "/data/data/org.barebrowser",
+                dataDir = base.absolutePath,
                 baseDir = base.absolutePath,
+                backupId = backup.name,
+                createdAtMs = createdAt,
                 date = "Wed Dec 23 06:44:20 UTC 2026"
             )
             val script = CrossEngineMigrator.targetBackupScript(
@@ -33,7 +38,8 @@ class TargetBackupScriptTest {
                 dest = dest.absolutePath,
                 sharedSrc = null,
                 localStorage = File(base, "Local State").absolutePath,
-                manifest = manifest
+                manifest = manifest,
+                fullHash = true
             )
 
             runShell(script)
@@ -46,38 +52,49 @@ class TargetBackupScriptTest {
             assertTrue("COMPLETE marker missing", File(backup, "COMPLETE").isFile)
             val text = File(backup, "manifest.txt").readText()
             listOf(
+                "SCHEMA=TRESTLE_BACKUP_V2",
+                "BACKUP_ID=backup_20261223_064420",
+                "CREATED_AT_MS=$createdAt",
                 "TARGET=org.barebrowser",
                 "TARGET_PACKAGE=org.barebrowser",
                 "ENGINE=CHROMIUM",
                 "PROFILE=${source.absolutePath}",
                 "TARGET_PROFILE=${source.absolutePath}",
-                "DATA_DIR=/data/data/org.barebrowser",
-                "TARGET_DATA_DIR=/data/data/org.barebrowser",
+                "DATA_DIR=${base.absolutePath}",
+                "TARGET_DATA_DIR=${base.absolutePath}",
                 "BASE_DIR=${base.absolutePath}",
                 "TARGET_BASE=${base.absolutePath}",
-                "BACKUP_KIND=profile"
+                "BACKUP_KIND=profile",
+                "FILE_COUNT=2",
+                "TOTAL_BYTES=7",
+                "PAYLOAD_FILES=2",
+                "PAYLOAD_BYTES=7"
             ).forEach { expected ->
                 assertTrue("manifest missing '$expected':\n$text", text.contains(expected))
             }
-            assertTrue(
-                "manifest lacks PAYLOAD_FILES:\n$text",
-                Regex("(?m)^PAYLOAD_FILES=[1-9][0-9]*$").containsMatchIn(text)
+            assertEquals(
+                "expected one FILE hash per payload file",
+                2,
+                Regex("(?m)^FILE\\t").findAll(text).count()
             )
-            assertTrue(
-                "manifest lacks PAYLOAD_BYTES:\n$text",
-                Regex("(?m)^PAYLOAD_BYTES=[1-9][0-9]*$").containsMatchIn(text)
-            )
+            val parsed = BackupManifest.parse(text)
+            assertNotNull(parsed)
+            assertEquals(2L, parsed!!.fileCount)
+            assertEquals(7L, parsed.totalBytes)
+            val errors = BackupManifest.verifyBackupDirectory(backup, root)
+            assertTrue("backup v2 verification failed: $errors", errors.isEmpty())
         }
     }
 
     @Test
     fun geckoBackupSkipsMissingSharedPrefsInsteadOfFailing() {
-        withTempDir { root ->
-            val source = File(root, "files").apply { mkdirs() }
+        withTempDir { rootFile ->
+            val root = rootFile.absolutePath
+            val source = File(rootFile, "files").apply { mkdirs() }
             File(source, "places.sqlite").writeText("db")
-            val backup = File(root, "backup_20261223_064420")
+            val backup = File(rootFile, "backup_20261223_064420")
             val dest = File(backup, "target_files")
-            val sharedSrc = File(root, "shared_prefs")
+            val sharedSrc = File(rootFile, "shared_prefs")
             val script = CrossEngineMigrator.targetBackupScript(
                 backup = backup.absolutePath,
                 source = source.absolutePath,
@@ -88,8 +105,10 @@ class TargetBackupScriptTest {
                     targetPkg = "org.mozilla.firefox",
                     engine = BrowserType.GECKO,
                     profile = source.absolutePath,
-                    dataDir = "/data/data/org.mozilla.firefox",
+                    dataDir = root,
                     baseDir = "",
+                    backupId = backup.name,
+                    createdAtMs = 1_798_000_000_000L,
                     date = "Wed Dec 23 06:44:20 UTC 2026"
                 )
             )
@@ -105,17 +124,23 @@ class TargetBackupScriptTest {
             val text = File(backup, "manifest.txt").readText()
             assertTrue(text.contains("ENGINE=GECKO"))
             assertTrue(text.contains("BACKUP_KIND=files"))
+            assertTrue(text.contains("FILE_COUNT=1"))
+            assertTrue(text.contains("TOTAL_BYTES=2"))
+            assertFalse("non-full backup should not contain hash rows", text.contains("FILE\t"))
+            val errors = BackupManifest.verifyBackupDirectory(backup, root)
+            assertTrue("backup v2 verification failed: $errors", errors.isEmpty())
         }
     }
 
     @Test
     fun geckoBackupIncludesExistingSharedPrefs() {
-        withTempDir { root ->
-            val source = File(root, "files").apply { mkdirs() }
+        withTempDir { rootFile ->
+            val root = rootFile.absolutePath
+            val source = File(rootFile, "files").apply { mkdirs() }
             File(source, "places.sqlite").writeText("db")
-            val sharedSrc = File(root, "shared_prefs").apply { mkdirs() }
+            val sharedSrc = File(rootFile, "shared_prefs").apply { mkdirs() }
             File(sharedSrc, "org.mozilla.firefox_preferences.xml").writeText("<map/>")
-            val backup = File(root, "backup_20261223_064420")
+            val backup = File(rootFile, "backup_20261223_064420")
             val dest = File(backup, "target_files")
             val script = CrossEngineMigrator.targetBackupScript(
                 backup = backup.absolutePath,
@@ -127,8 +152,10 @@ class TargetBackupScriptTest {
                     targetPkg = "org.mozilla.firefox",
                     engine = BrowserType.GECKO,
                     profile = source.absolutePath,
-                    dataDir = "/data/data/org.mozilla.firefox",
+                    dataDir = root,
                     baseDir = "",
+                    backupId = backup.name,
+                    createdAtMs = 1_798_000_000_000L,
                     date = "Wed Dec 23 06:44:20 UTC 2026"
                 )
             )
@@ -142,6 +169,8 @@ class TargetBackupScriptTest {
                     "target_shared_prefs/org.mozilla.firefox_preferences.xml"
                 ).isFile
             )
+            val errors = BackupManifest.verifyBackupDirectory(backup, root)
+            assertTrue("backup v2 verification failed: $errors", errors.isEmpty())
         }
     }
 

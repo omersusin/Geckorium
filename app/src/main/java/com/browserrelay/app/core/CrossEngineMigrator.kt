@@ -25,27 +25,11 @@ class CrossEngineMigrator(private val context: Context) {
 
     companion object {
         private const val WORK_DIR = "/data/local/tmp/browser_relay"
-        private const val PUBLIC_REPORT_DIR = "/sdcard/Download/BrowserRelay"
+        private const val SCRIPTS_DIR = "$WORK_DIR/scripts"
         private const val LOG_FILE = "$WORK_DIR/migration.log"
+        private const val JOURNAL_FILE = "$WORK_DIR/${TransferJournal.FILE_NAME}"
         private const val TAB_VISIT_WAIT_MS = 15_000L
         private const val TAB_VISIT_POLL_MS = 1_000L
-
-        /**
-         * Shell commands that copy a redacted report to shared Downloads.
-         * Kept as a pure function so unit tests catch accidental Kotlin
-         * interpolation where a shell command substitution was intended.
-         */
-        internal fun publicReportCopyCommands(
-            tempPath: String,
-            target: String
-        ): List<String> {
-            val destination = "$PUBLIC_REPORT_DIR/${target.substringAfterLast('/')}"
-            return listOf(
-                "cp -f ${BrowserPaths.q(tempPath)} ${BrowserPaths.q(destination)} " +
-                    "2>/dev/null || true",
-                "chmod 600 ${BrowserPaths.q(destination)} 2>/dev/null || true"
-            )
-        }
 
         internal fun targetBackupManifest(
             targetPkg: String,
@@ -53,8 +37,13 @@ class CrossEngineMigrator(private val context: Context) {
             profile: String,
             dataDir: String,
             baseDir: String,
+            backupId: String,
+            createdAtMs: Long,
             date: String
         ): String = buildString {
+            appendLine("SCHEMA=${BackupManifest.SCHEMA}")
+            appendLine("BACKUP_ID=$backupId")
+            appendLine("CREATED_AT_MS=$createdAtMs")
             appendLine("TARGET=$targetPkg")
             appendLine("TARGET_PACKAGE=$targetPkg")
             appendLine("ENGINE=${engine.name}")
@@ -69,9 +58,10 @@ class CrossEngineMigrator(private val context: Context) {
         }
 
         /**
-         * Backup script shared by live migration and JVM tests. Paths are
-         * explicit so tests can execute the generated script against a temp
-         * directory, including the conditional shared_prefs/Local State copy.
+         * Self-contained backup v2 script shared by live cross-engine migration
+         * and JVM tests. It copies the target payload, writes exact file count
+         * and byte totals (plus optional SHA-256 lines) and only then creates
+         * the COMPLETE marker. Root-private permissions are applied throughout.
          */
         internal fun targetBackupScript(
             backup: String,
@@ -79,11 +69,16 @@ class CrossEngineMigrator(private val context: Context) {
             dest: String,
             sharedSrc: String?,
             localStorage: String?,
-            manifest: String
+            manifest: String,
+            fullHash: Boolean = false
         ): String {
             val q: (String) -> String = { BrowserPaths.q(it) }
             return buildString {
                 append("set -e\n")
+                append("umask 077\n")
+                append("if [ -e ${q(backup)} ]; then echo 'backup directory already exists' >&2; exit 1; fi\n")
+                append("mkdir ${q(backup)}\n")
+                append("chmod 700 ${q(backup)}\n")
                 append("mkdir -p ${q(dest)}\n")
                 append(
                     "cp -a ${q(source)}/. ${q(dest)}/ 2>/dev/null || " +
@@ -108,28 +103,99 @@ class CrossEngineMigrator(private val context: Context) {
                     )
                     append("fi\n")
                 }
-                append(
-                    "payload_files=\$(find ${q(backup)} -type f " +
-                        "2>/dev/null | wc -l | tr -d ' ')\n"
-                )
-                append(
-                    "payload_bytes=\$(du -sb ${q(backup)} " +
-                        "2>/dev/null | awk '{print \$1}')\n"
-                )
+                append("payload_files=\$(find ${q(backup)} -type f ! -name manifest.txt ! -name COMPLETE 2>/dev/null | wc -l | tr -d ' ')\n")
+                append("payload_bytes=\$(find ${q(backup)} -type f ! -name manifest.txt ! -name COMPLETE -exec stat -c '%s' {} \\; 2>/dev/null | awk '{s+=\$1} END {printf \"%d\", s+0}')\n")
+                append("if [ \"\${payload_files:-0}\" -le 0 ]; then echo 'backup has no payload files' >&2; exit 1; fi\n")
                 append("cat > ${q("$backup/manifest.txt")} <<'EOF'\n")
                 append(manifest)
                 append("EOF\n")
-                append(
-                    "printf 'PAYLOAD_FILES=%s\\n' \"\${payload_files:-0}\" >> " +
-                        "${q("$backup/manifest.txt")}\n"
-                )
-                append(
-                    "printf 'PAYLOAD_BYTES=%s\\n' \"\${payload_bytes:-0}\" >> " +
-                        "${q("$backup/manifest.txt")}\n"
-                )
+                append("printf 'FILE_COUNT=%s\\n' \"\$payload_files\" >> ${q("$backup/manifest.txt")}\n")
+                append("printf 'TOTAL_BYTES=%s\\n' \"\$payload_bytes\" >> ${q("$backup/manifest.txt")}\n")
+                append("printf 'PAYLOAD_FILES=%s\\n' \"\$payload_files\" >> ${q("$backup/manifest.txt")}\n")
+                append("printf 'PAYLOAD_BYTES=%s\\n' \"\$payload_bytes\" >> ${q("$backup/manifest.txt")}\n")
+                if (fullHash) {
+                    append("find ${q(backup)} -type f ! -name manifest.txt ! -name COMPLETE 2>/dev/null | LC_ALL=C sort | while IFS= read -r pf; do\n")
+                    append("  rel=\"\${pf#${backup}/}\"\n")
+                    append("  size=\$(stat -c '%s' \"\$pf\" 2>/dev/null)\n")
+                    append("  if command -v sha256sum >/dev/null 2>&1; then hash=\$(sha256sum \"\$pf\" 2>/dev/null | awk '{print \$1}')\n")
+                    append("  elif command -v toybox >/dev/null 2>&1; then hash=\$(toybox sha256sum \"\$pf\" 2>/dev/null | awk '{print \$1}')\n")
+                    append("  else echo 'SHA-256 tool unavailable for full backup hash' >&2; exit 1; fi\n")
+                    append("  case \"\$hash\" in ''|*[!0-9a-fA-F]*) echo 'invalid SHA-256 result' >&2; exit 1;; esac\n")
+                    append("  if [ \"\${#hash}\" -ne 64 ]; then echo 'invalid SHA-256 length' >&2; exit 1; fi\n")
+                    append("  hash=\$(printf '%s' \"\$hash\" | tr 'A-F' 'a-f')\n")
+                    append("  printf 'FILE\\t%s\\t%s\\t%s\\n' \"\$rel\" \"\$size\" \"\$hash\" >> ${q("$backup/manifest.txt")}\n")
+                    append("done\n")
+                }
+                append("chmod 600 ${q("$backup/manifest.txt")}\n")
                 append("touch ${q("$backup/COMPLETE")}\n")
+                append("chmod 600 ${q("$backup/COMPLETE")}\n")
             }
         }
+    }
+
+    private class JournalSession(
+        private val workDir: String,
+        private val journalFile: String
+    ) {
+        var started = false
+            private set
+        var ended = false
+            private set
+        var targetChanged = false
+            private set
+
+        suspend fun start(
+            sourcePkg: String,
+            targetPkg: String,
+            engineLabel: String
+        ) {
+            val now = System.currentTimeMillis()
+            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))
+            val archive = "journal_interrupted_${stamp}_${now % 100000}.tsv"
+            val header = TransferJournal.formatHeader(
+                transferId = "transfer_${stamp}_app",
+                startedAt = now / 1000,
+                sourcePackage = sourcePkg,
+                targetPackage = targetPkg,
+                engine = engineLabel
+            )
+            val q: (String) -> String = { BrowserPaths.q(it) }
+            val command = buildString {
+                append("mkdir -p ${q(workDir)} && chmod 700 ${q(workDir)} 2>/dev/null || true; ")
+                append("if [ -s ${q(journalFile)} ] && ! grep -q '^END' ${q(journalFile)} 2>/dev/null; then ")
+                append("mv -f ${q(journalFile)} ${q("$workDir/$archive")} 2>/dev/null || true; fi; ")
+                append(": > ${q(journalFile)} && chmod 600 ${q(journalFile)} 2>/dev/null || true; ")
+                append("printf '%s\\n' ${q(header)} >> ${q(journalFile)}; ")
+                append("chmod 600 ${q(journalFile)} 2>/dev/null || true")
+            }
+            RootHelper.exec(command)
+            started = true
+        }
+
+        suspend fun backup(path: String) {
+            append(TransferJournal.formatBackup(nowSeconds(), path))
+        }
+
+        suspend fun markTargetChanged() {
+            targetChanged = true
+            append(TransferJournal.formatTargetChanged(nowSeconds()))
+        }
+
+        suspend fun end(code: Int) {
+            if (!started || ended) return
+            ended = true
+            append(TransferJournal.formatEnd(nowSeconds(), code))
+        }
+
+        private suspend fun append(line: String) {
+            val q: (String) -> String = { BrowserPaths.q(it) }
+            RootHelper.exec(
+                "printf '%s\\n' ${q(line)} >> ${q(journalFile)}; " +
+                    "chmod 600 ${q(journalFile)} 2>/dev/null || true"
+            )
+        }
+
+        private fun nowSeconds(): Long = System.currentTimeMillis() / 1000
     }
 
     private val cacheRoot = File(context.cacheDir, "cross_engine")
@@ -144,6 +210,7 @@ class CrossEngineMigrator(private val context: Context) {
     ): MigrationResult = withContext(Dispatchers.IO) {
         val warnings = mutableListOf<String>()
         var backupPath: String? = null
+        val journal = JournalSession(WORK_DIR, JOURNAL_FILE)
         try {
             emit(onProgress, 0, "Cross-engine", "Preparing ${sourceEngine.name} -> ${targetEngine.name} migration...", 4)
 
@@ -153,7 +220,15 @@ class CrossEngineMigrator(private val context: Context) {
                 )
             }
             RootHelper.exec(
-                "mkdir -p ${BrowserPaths.q(WORK_DIR)}; : > ${BrowserPaths.q(LOG_FILE)}"
+                "mkdir -p ${BrowserPaths.q(WORK_DIR)}; " +
+                    "chmod 700 ${BrowserPaths.q(WORK_DIR)} 2>/dev/null || true; " +
+                    ": > ${BrowserPaths.q(LOG_FILE)}; " +
+                    "chmod 600 ${BrowserPaths.q(LOG_FILE)} 2>/dev/null || true"
+            )
+            journal.start(
+                sourcePkg,
+                targetPkg,
+                "${sourceEngine.name}_TO_${targetEngine.name}"
             )
             appendLog("=== Cross-engine migration: $sourcePkg ($sourceEngine) -> $targetPkg ($targetEngine) ===")
 
@@ -180,6 +255,7 @@ class CrossEngineMigrator(private val context: Context) {
             }
 
             if (sourceEngine == BrowserType.CHROMIUM && sourceChromium == null) {
+                journal.end(20)
                 return@withContext failWithLog(
                     "Chrome profile not found for $sourcePkg. Open the source browser once, then retry."
                 )
@@ -187,6 +263,7 @@ class CrossEngineMigrator(private val context: Context) {
             if (sourceEngine == BrowserType.GECKO &&
                 (sourceGecko == null || !BrowserPaths.exists(sourceGecko.placesDb))
             ) {
+                journal.end(20)
                 return@withContext failWithLog(
                     "Firefox places.sqlite not found for $sourcePkg. Open the source browser once, then retry."
                 )
@@ -227,6 +304,7 @@ class CrossEngineMigrator(private val context: Context) {
             if (targetEngine == BrowserType.CHROMIUM &&
                 (targetChromium == null || !BrowserPaths.exists(targetChromium.history))
             ) {
+                journal.end(20)
                 return@withContext failWithLog(
                     "Chromium target History not found for $targetPkg. Open the target browser " +
                         "once, finish its first-run/setup screen, browse a page, close it, then retry."
@@ -235,6 +313,7 @@ class CrossEngineMigrator(private val context: Context) {
             if (targetEngine == BrowserType.GECKO &&
                 (targetGecko == null || !BrowserPaths.exists(targetGecko.placesDb))
             ) {
+                journal.end(20)
                 return@withContext failWithLog(
                     "Target profile is not ready for $targetPkg. Open the target browser once, " +
                         "complete any first-run/setup screen, close it, then retry. " +
@@ -256,15 +335,18 @@ class CrossEngineMigrator(private val context: Context) {
 
             emit(onProgress, 0, "Cross-engine", "Backing up target data...", 12)
             val backup = backupTarget(
-                targetPkg, targetEngine, targetChromium, targetGecko
+                targetPkg, targetEngine, targetChromium, targetGecko,
+                options.fullBackupHash
             )
             if (backup == null) {
+                journal.end(20)
                 val message = "Could not create a target backup. Migration stopped " +
                     "before changing $targetPkg."
                 appendLog("FAILED: $message")
                 return@withContext MigrationResult.Failure(message, "", LOG_FILE)
             }
             backupPath = backup
+            journal.backup(backup)
 
             cacheRoot.mkdirs()
             warnings.add(
@@ -273,6 +355,7 @@ class CrossEngineMigrator(private val context: Context) {
                     "Google account is managed by Android and is never copied."
             )
 
+            journal.markTargetChanged()
             val result = when {
                 sourceEngine == BrowserType.CHROMIUM && targetEngine == BrowserType.GECKO ->
                     chromiumToGecko(
@@ -301,8 +384,12 @@ class CrossEngineMigrator(private val context: Context) {
             if (!result.success) {
                 appendLog("FAILED: ${result.message}")
                 android.util.Log.e("BrowserRelay", "Cross-engine failed: ${result.message}")
-                val detail = if (!backupPath.isNullOrBlank()) {
-                    "${result.message}\nTarget backup: $backupPath"
+                val rolledBack = backupPath?.let { rollbackCrossEngineBackup(it) } ?: false
+                journal.end(if (rolledBack) 21 else 22)
+                val detail = if (rolledBack) {
+                    "${result.message}\nThe target was restored from backup: $backupPath"
+                } else if (!backupPath.isNullOrBlank()) {
+                    "${result.message}\nRollback incomplete; target backup: $backupPath"
                 } else {
                     result.message
                 }
@@ -387,6 +474,7 @@ class CrossEngineMigrator(private val context: Context) {
             }
             appendLog(summary)
             for (warning in warnings) appendLog("WARN: $warning")
+            journal.end(0)
             android.util.Log.i("BrowserRelay", "Cross-engine completed: ${result.message}")
             MigrationResult.Success(
                 summary,
@@ -396,6 +484,20 @@ class CrossEngineMigrator(private val context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (journal.started) {
+                val rolledBack = if (journal.targetChanged && !backupPath.isNullOrBlank()) {
+                    rollbackCrossEngineBackup(backupPath!!)
+                } else {
+                    true
+                }
+                journal.end(
+                    when {
+                        !journal.targetChanged -> 20
+                        rolledBack -> 21
+                        else -> 22
+                    }
+                )
+            }
             appendLog("ERROR: ${e.message}")
             android.util.Log.e("BrowserRelay", "Cross-engine error: ${e.message}", e)
             MigrationResult.Failure(
@@ -404,7 +506,6 @@ class CrossEngineMigrator(private val context: Context) {
                 LOG_FILE
             )
         } finally {
-            exportLogToPublic()
             cleanupCache()
         }
     }
@@ -751,9 +852,7 @@ class CrossEngineMigrator(private val context: Context) {
             }
             val path = htmlPath ?: jsonPath
             if (path != null) {
-                warnings.add(
-                    "Extension report: $path (also copied to $PUBLIC_REPORT_DIR when writable)"
-                )
+                warnings.add("Extension report: $path")
                 if (bridge.isNotEmpty()) {
                     val lines = bridge.joinToString("\n") { it.describe() }
                     val bridgePath = writeWorkText(
@@ -828,7 +927,6 @@ class CrossEngineMigrator(private val context: Context) {
         val candidates = source.filter { it.enabled }.distinctBy { it.id }
         if (candidates.isEmpty()) return emptyList()
         val outcomes = mutableListOf<BridgeOutcome>()
-        val publicDir = "$PUBLIC_REPORT_DIR/extensions"
 
         // Every importData() writes a LevelDB under the target profile. The
         // target was stopped before the migration, but be defensive: a prior
@@ -846,7 +944,7 @@ class CrossEngineMigrator(private val context: Context) {
             val outcome = try {
                 withTimeoutOrNull(90_000) {
                     bridgeOneGeckoExtension(
-                        sourceGecko, targetChromium, targetPkg, ext, target, publicDir, warnings
+                        sourceGecko, targetChromium, targetPkg, ext, target, warnings
                     )
                 }
             } catch (e: CancellationException) {
@@ -885,7 +983,6 @@ class CrossEngineMigrator(private val context: Context) {
         targetPkg: String,
         ext: ExtensionMigrator.Extension,
         target: List<ExtensionMigrator.Extension>,
-        publicDir: String,
         warnings: MutableList<String>
     ): BridgeOutcome {
         // The exact same add-on may already be installed (same ID or name).
@@ -932,10 +1029,10 @@ class CrossEngineMigrator(private val context: Context) {
         )
         var warning = storageWarning
 
-        // Download the signed package for Bare's Install CRX flow. If the
-        // store install succeeds, Chrome ignores the extra file.
+        // Keep the downloaded package in app-private storage only. Users can
+        // export it explicitly if a target build offers an Install CRX flow.
         val crx = try {
-            ExtensionBridge.downloadCrx(store.id, store.name, cacheRoot, publicDir)
+            ExtensionBridge.downloadCrx(store.id, store.name, cacheRoot)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -945,7 +1042,7 @@ class CrossEngineMigrator(private val context: Context) {
         if (crx != null) {
             warning = listOfNotNull(
                 warning,
-                "CRX is in $publicDir and /sdcard/Download for Bare's Install CRX flow"
+                "CRX downloaded to app-private cache; no shared-storage copy was made"
             ).joinToString("; ")
         }
 
@@ -1067,18 +1164,13 @@ class CrossEngineMigrator(private val context: Context) {
     private suspend fun writeWorkText(content: String, target: String): String? {
         cacheRoot.mkdirs()
         val temp = File(cacheRoot, "report_${System.currentTimeMillis()}.txt")
-        val publicTemp = File(cacheRoot, "report_public_${System.currentTimeMillis()}.txt")
         return try {
             temp.writeText(content, Charsets.UTF_8)
-            publicTemp.writeText(Privacy.redact(content), Charsets.UTF_8)
-            val publicCommands = publicReportCopyCommands(publicTemp.absolutePath, target)
             val result = RootHelper.execMultiple(
                 listOf(
                     "mkdir -p ${BrowserPaths.q(WORK_DIR)}",
                     "cp -f ${BrowserPaths.q(temp.absolutePath)} ${BrowserPaths.q(target)}",
                     "chmod 600 ${BrowserPaths.q(target)}",
-                    "mkdir -p ${BrowserPaths.q(PUBLIC_REPORT_DIR)} 2>/dev/null || true"
-                ) + publicCommands + listOf(
                     "command -v restorecon >/dev/null 2>&1 && " +
                         "restorecon -F ${BrowserPaths.q(target)} 2>/dev/null || true"
                 )
@@ -1096,7 +1188,6 @@ class CrossEngineMigrator(private val context: Context) {
             null
         } finally {
             temp.delete()
-            publicTemp.delete()
         }
     }
 
@@ -1379,19 +1470,22 @@ class CrossEngineMigrator(private val context: Context) {
         targetPkg: String,
         engine: BrowserType,
         chromium: ChromiumProfile?,
-        gecko: GeckoProfile?
+        gecko: GeckoProfile?,
+        fullHash: Boolean
     ): String? {
         val source = if (engine == BrowserType.CHROMIUM) chromium?.profileDir else gecko?.filesDir
         if (source == null) return null
 
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val backup = "$WORK_DIR/backup_$stamp"
+        val now = System.currentTimeMillis()
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))
+        val backupId = "backup_$stamp"
+        val backup = "$WORK_DIR/$backupId"
         val dest = if (engine == BrowserType.CHROMIUM) {
             "$backup/target_original_profile"
         } else {
             "$backup/target_files"
         }
-        val profile = chromium?.profileDir ?: gecko?.profileDir.orEmpty()
+        val profile = chromium?.profileDir ?: gecko?.profileDir ?: gecko?.filesDir.orEmpty()
         val dataDir = chromium?.dataDir ?: gecko?.dataDir.orEmpty()
         val baseDir = if (engine == BrowserType.CHROMIUM) chromium?.baseDir.orEmpty() else ""
         val manifest = targetBackupManifest(
@@ -1400,7 +1494,9 @@ class CrossEngineMigrator(private val context: Context) {
             profile = profile,
             dataDir = dataDir,
             baseDir = baseDir,
-            date = Date().toString()
+            backupId = backupId,
+            createdAtMs = now,
+            date = Date(now).toString()
         )
 
         val sharedSrc = if (engine == BrowserType.GECKO) {
@@ -1419,17 +1515,42 @@ class CrossEngineMigrator(private val context: Context) {
             dest = dest,
             sharedSrc = sharedSrc,
             localStorage = localStorage,
-            manifest = manifest
+            manifest = manifest,
+            fullHash = fullHash
         )
         val result = RootHelper.exec(backupCmd)
         if (!result.success) return null
         val verify = RootHelper.exec(
             "test -f ${BrowserPaths.q("$backup/manifest.txt")} && " +
                 "test -f ${BrowserPaths.q("$backup/COMPLETE")} && " +
+                "grep -qx 'SCHEMA=TRESTLE_BACKUP_V2' ${BrowserPaths.q("$backup/manifest.txt")} && " +
+                "grep -qx ${BrowserPaths.q("BACKUP_ID=$backupId")} ${BrowserPaths.q("$backup/manifest.txt")} && " +
+                "grep -q '^FILE_COUNT=' ${BrowserPaths.q("$backup/manifest.txt")} && " +
+                "grep -q '^TOTAL_BYTES=' ${BrowserPaths.q("$backup/manifest.txt")} && " +
                 "test -n \"\$(find ${BrowserPaths.q(dest)} -type f 2>/dev/null | head -1)\" && " +
                 "echo BACKUP_OK"
         )
         return if (verify.success && verify.stdout.contains("BACKUP_OK")) backup else null
+    }
+
+    /**
+     * Restore a verified cross-engine backup through the same rollback script
+     * users invoke manually. The script verifies backup v2, keeps a safety
+     * backup of the current target and reports deterministic exit codes.
+     */
+    private suspend fun rollbackCrossEngineBackup(backupPath: String): Boolean {
+        if (backupPath.isBlank()) return false
+        return try {
+            val result = RootHelper.exec(
+                "sh ${BrowserPaths.q("$SCRIPTS_DIR/rollback.sh")} " +
+                    "${BrowserPaths.q(backupPath)} >/dev/null 2>&1"
+            )
+            result.exitCode == 0
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /**
@@ -1447,7 +1568,8 @@ class CrossEngineMigrator(private val context: Context) {
                 "${BrowserPaths.q("$path-shm")} ${BrowserPaths.q("$path-journal")}",
             "cp -f ${BrowserPaths.q(source)} ${BrowserPaths.q(path)} 2>/dev/null"
         )
-        for (suffix in listOf("-wal", "-shm", "-journal")) {
+        // Never copy -shm: it is shared memory rebuilt by SQLite, not data.
+        for (suffix in listOf("-wal", "-journal")) {
             commands.add(
                 "[ -f ${BrowserPaths.q(source + suffix)} ] && " +
                     "cp -f ${BrowserPaths.q(source + suffix)} ${BrowserPaths.q(path + suffix)} " +
@@ -1456,7 +1578,7 @@ class CrossEngineMigrator(private val context: Context) {
         }
         commands.add("chown $uid:$uid ${BrowserPaths.q(path)} 2>/dev/null || true")
         commands.add("chmod 600 ${BrowserPaths.q(path)}")
-        for (suffix in listOf("-wal", "-shm", "-journal")) {
+        for (suffix in listOf("-wal", "-journal")) {
             commands.add(
                 "[ -f ${BrowserPaths.q(path + suffix)} ] && " +
                     "chown $uid:$uid ${BrowserPaths.q(path + suffix)} 2>/dev/null || true"
@@ -1468,7 +1590,27 @@ class CrossEngineMigrator(private val context: Context) {
         }
 
         RootHelper.execMultiple(commands)
-        return if (dest.isFile && dest.length() > 0) path else null
+        if (!dest.isFile || dest.length() <= 0) return null
+        if (looksLikeSqlite(dest)) {
+            val snapshot = SqliteSnapshot.checkpointAndCheck(path, fullIntegrity = false)
+            if (!snapshot.ok) return null
+        }
+        return path
+    }
+
+    private fun looksLikeSqlite(file: File): Boolean {
+        if (!file.isFile || file.length() < 16L) return false
+        val header = ByteArray(16)
+        return try {
+            file.inputStream().use { input ->
+                if (input.read(header) != header.size) return false
+            }
+            String(header, Charsets.US_ASCII).startsWith("SQLite format 3")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private suspend fun writeToTarget(local: String, target: String, pkg: String): Boolean {
@@ -1643,38 +1785,6 @@ class CrossEngineMigrator(private val context: Context) {
             "mkdir -p ${BrowserPaths.q(WORK_DIR)}; " +
                 "cat >> ${BrowserPaths.q(LOG_FILE)} <<'CE_LOG'\n$safe\nCE_LOG"
         )
-    }
-
-    /**
-     * Same-engine runs export their log through DataMover; cross-engine runs
-     * used to leave it only in /data/local/tmp. Keep a copy next to the
-     * extension reports so the user can send one file after a failed bridge.
-     */
-    private suspend fun exportLogToPublic() {
-        try {
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-            val raw = try {
-                RootHelper.exec("cat ${BrowserPaths.q(LOG_FILE)} 2>/dev/null").stdout
-            } catch (_: Exception) { "" }
-            val redacted = Privacy.redact(raw)
-            val tmp = File(context.cacheDir, "cross_engine_log_${System.currentTimeMillis()}.txt")
-            tmp.writeText(redacted, Charsets.UTF_8)
-            RootHelper.exec(
-                "mkdir -p ${BrowserPaths.q(PUBLIC_REPORT_DIR)} 2>/dev/null || true; " +
-                    "cp -f ${BrowserPaths.q(tmp.absolutePath)} " +
-                    "${BrowserPaths.q("$PUBLIC_REPORT_DIR/cross-engine-$stamp.log")} " +
-                    "2>/dev/null || true; " +
-                    "cp -f ${BrowserPaths.q(tmp.absolutePath)} " +
-                    "${BrowserPaths.q("$PUBLIC_REPORT_DIR/cross-engine-latest.log")} " +
-                    "2>/dev/null || true; " +
-                    "chmod 600 ${BrowserPaths.q("$PUBLIC_REPORT_DIR/cross-engine-latest.log")} " +
-                    "2>/dev/null || true"
-            )
-            tmp.delete()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
     }
 
     private fun cleanupCache() {

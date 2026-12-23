@@ -15,7 +15,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.util.Locale
 
 class DataMover(private val context: Context) {
@@ -24,7 +23,7 @@ class DataMover(private val context: Context) {
         private const val WORK_DIR = "/data/local/tmp/browser_relay"
         private const val SCRIPTS_DIR = "$WORK_DIR/scripts"
         private const val LOG_FILE = "$WORK_DIR/migration.log"
-        private const val PUBLIC_LOG_DIR = "/sdcard/Download/BrowserRelay"
+        private const val JOURNAL_FILE = "$WORK_DIR/${TransferJournal.FILE_NAME}"
         private const val MERGE_MANIFEST = "$WORK_DIR/gecko_merge_pending.tsv"
 
         private val SCRIPT_FILES = listOf(
@@ -35,6 +34,7 @@ class DataMover(private val context: Context) {
         )
 
         private val DATABASE_SIDECARS = listOf("-wal", "-shm", "-journal")
+        private val DATABASE_COPY_SIDECARS = listOf("-wal", "-journal")
         private val DATABASE_SIDECARS_WITH_MAIN = listOf("", "-wal", "-shm", "-journal")
         private val BACKUP_PATH_RE =
             Regex("""^/data/local/tmp/browser_relay/backup_\d{8}_\d{6}$""")
@@ -138,6 +138,11 @@ class DataMover(private val context: Context) {
                         "Open both browsers once and retry."
                 )
             }
+            emitProgress(onProgress, 0, "Preparation", "Extracting scripts...", 5)
+            if (!extractScripts()) {
+                return@withContext MigrationResult.Failure("Script extraction failed!")
+            }
+
             if (srcType != dstType) {
                 emitProgress(
                     onProgress, 0, "Cross-engine",
@@ -156,13 +161,6 @@ class DataMover(private val context: Context) {
             val engine = TransferCapabilities.toBrowserType(engineKind)
                 ?: return@withContext MigrationResult.Failure("Engine selection failed")
 
-            emitProgress(onProgress, 0, "Preparation", "Extracting scripts...", 5)
-            if (!extractScripts()) {
-                return@withContext MigrationResult.Failure("Script extraction failed!")
-            }
-
-            extractSqlite3Binary()
-
             val scriptName = when (engine) {
                 BrowserType.GECKO -> "gecko_migrate.sh"
                 BrowserType.CHROMIUM -> "chromium_migrate.sh"
@@ -173,6 +171,7 @@ class DataMover(private val context: Context) {
             val logLines = mutableListOf<String>()
             val warnings = mutableListOf<String>()
             val errors = mutableListOf<String>()
+            val protocolEvents = mutableListOf<ScriptProtocol.Event>()
 
             if (options.includeExtensions &&
                 dstType == BrowserType.CHROMIUM &&
@@ -187,18 +186,14 @@ class DataMover(private val context: Context) {
             var phase = 0
             var phaseName = ""
 
-            val exitCode = RootHelper.execStreaming(
-                scriptPath = "$SCRIPTS_DIR/$scriptName",
-                args = listOf(
-                    sourcePkg,
-                    targetPkg,
-                    if (options.copyFirefoxAccount) "1" else "0",
-                    if (options.includeExtensions) "1" else "0",
-                    if (options.includeOpenTabs) "1" else "0",
-                    context.packageName,
-                    context.applicationInfo.sourceDir
-                )
-            ) { line ->
+            // A cancel marker left by an earlier transfer must not cancel this
+            // run. The script itself preserves markers created while it runs.
+            RootHelper.exec(
+                "rm -f ${BrowserPaths.q("$WORK_DIR/cancel_requested")} " +
+                    "${BrowserPaths.q("$WORK_DIR/.protocol_error")} 2>/dev/null || true"
+            )
+
+            val handleLogLine: suspend (String) -> Unit = { line ->
                 logLines.add(line)
                 if (logLines.size > 10_000) logLines.subList(0, 2_000).clear()
                 val phaseMatch = Regex("""PHASE\s+(\d+):\s*(.*)""").find(line)
@@ -211,9 +206,40 @@ class DataMover(private val context: Context) {
                 if ("[ERR]" in line) errors.add(line.substringAfter("[ERR]").trim())
             }
 
+            val exitCode = RootHelper.execStreaming(
+                scriptPath = "$SCRIPTS_DIR/$scriptName",
+                args = listOf(
+                    sourcePkg,
+                    targetPkg,
+                    if (options.copyFirefoxAccount) "1" else "0",
+                    if (options.includeExtensions) "1" else "0",
+                    if (options.includeOpenTabs) "1" else "0",
+                    context.packageName,
+                    context.applicationInfo.sourceDir
+                ),
+                environment = mapOf(
+                    "FAIL_FAST" to if (options.failFast) "1" else "0",
+                    "HASH_MODE" to if (options.fullBackupHash) "full" else "none"
+                ),
+                onProtocolLine = { line ->
+                    val event = ScriptProtocol.parse(line)
+                    if (event == null) {
+                        handleLogLine(line)
+                    } else {
+                        protocolEvents.add(event)
+                        if (event.code == "PHASE") {
+                            phase = event.phase
+                        }
+                    }
+                },
+                onLogLine = handleLogLine
+            )
+
             val patchFailures = mutableListOf<String>()
             val mergeReports = mutableListOf<String>()
-            if (exitCode == 0) {
+            if (exitCode == ScriptProtocol.EXIT_COMPLETE ||
+                exitCode == ScriptProtocol.EXIT_PARTIAL
+            ) {
                 emitProgress(onProgress, 6, "Finishing", "Finishing: patching and verifying the target profile...", 96)
                 if (engine == BrowserType.CHROMIUM) {
                     kotlinPatchChromium(sourcePkg, targetPkg).forEach {
@@ -237,8 +263,6 @@ class DataMover(private val context: Context) {
                         verifyFirefoxAccount(sourcePkg, targetPkg)?.let { patchFailures.add(it) }
                     }
                 }
-            } else {
-                warnings.add("Post-copy patching was skipped because the migration script failed.")
             }
 
             val finalErrors = errors.map { it.trim() }.filter { it.isNotBlank() }.distinct()
@@ -247,21 +271,27 @@ class DataMover(private val context: Context) {
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .distinct()
-            exportDiagnostics(
-                sourcePkg, targetPkg, exitCode, finalErrors,
-                (finalWarnings + finalPatchFailures).distinct(),
-                logLines, mergeReports
+            val scriptFailedItems = protocolEvents
+                .filter {
+                    it.status.equals("FAILED", ignoreCase = true) ||
+                        it.status.equals("ERROR", ignoreCase = true)
+                }
+                .map { "${it.itemType}: ${it.itemId}" }
+                .distinct()
+            buildResult(
+                exit = exitCode,
+                errs = finalErrors,
+                warns = finalWarnings,
+                patchFailures = finalPatchFailures,
+                lines = logLines,
+                mergeReports = mergeReports,
+                scriptFailedItems = scriptFailedItems,
+                journal = readJournalSnapshot()
             )
-            buildResult(exitCode, finalErrors, finalWarnings, finalPatchFailures, logLines, mergeReports)
 
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            exportDiagnostics(
-                sourcePkg, targetPkg, -1,
-                listOf(e.message ?: e.javaClass.simpleName),
-                emptyList(), emptyList()
-            )
             MigrationResult.Failure("Error: ${e.message}", e.stackTraceToString().take(1000), LOG_FILE)
         }
     }
@@ -313,11 +343,44 @@ class DataMover(private val context: Context) {
     }
 
     suspend fun rollback(backupPath: String, onLine: suspend (String) -> Unit): Boolean = withContext(Dispatchers.IO) {
-        extractScripts()
-        val code = RootHelper.execStreaming("$SCRIPTS_DIR/rollback.sh", listOf(backupPath)) { line ->
-            withContext(Dispatchers.Main) { onLine(line) }
+        if (!extractScripts()) return@withContext false
+        val code = RootHelper.execStreaming(
+            scriptPath = "$SCRIPTS_DIR/rollback.sh",
+            args = listOf(backupPath),
+            environment = emptyMap(),
+            onProtocolLine = {},
+            onLogLine = { line ->
+                withContext(Dispatchers.Main) { onLine(line) }
+            }
+        )
+        code == ScriptProtocol.EXIT_COMPLETE
+    }
+
+    /**
+     * Read the last transfer journal. A snapshot in INTERRUPTED or CORRUPT
+     * state with a verified backup path tells the recovery UI to offer a
+     * restore before the next transfer overwrites the workspace.
+     */
+    suspend fun inspectJournal(): TransferJournal.Snapshot? = withContext(Dispatchers.IO) {
+        readJournalSnapshot()
+    }
+
+    /** Request cooperative cancellation of the running script. */
+    suspend fun requestCancel(): Boolean = withContext(Dispatchers.IO) {
+        RootHelper.exec(
+            "mkdir -p ${BrowserPaths.q(WORK_DIR)} && " +
+                "touch ${BrowserPaths.q("$WORK_DIR/cancel_requested")}"
+        ).success
+    }
+
+    private suspend fun readJournalSnapshot(): TransferJournal.Snapshot? {
+        val result = try {
+            RootHelper.exec("cat ${BrowserPaths.q(JOURNAL_FILE)} 2>/dev/null")
+        } catch (_: Exception) {
+            return null
         }
-        code == 0
+        if (!result.success || result.stdout.isBlank()) return null
+        return TransferJournal.inspectText(result.stdout)
     }
 
     private suspend fun extractScripts(): Boolean = withContext(Dispatchers.IO) {
@@ -337,20 +400,6 @@ class DataMover(private val context: Context) {
             }
             true
         } catch (_: Exception) { false }
-    }
-
-    private suspend fun extractSqlite3Binary() = withContext(Dispatchers.IO) {
-        try {
-            val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
-            val input = try { context.assets.open("bin/$abi/sqlite3") } catch (e: Exception) { return@withContext }
-            val tmp = File(context.cacheDir, "sqlite3")
-            tmp.outputStream().use { input.copyTo(it) }
-            RootHelper.exec(
-                "cp -f ${BrowserPaths.q(tmp.absolutePath)} ${BrowserPaths.q("$WORK_DIR/sqlite3")} && " +
-                    "chmod 755 ${BrowserPaths.q("$WORK_DIR/sqlite3")}"
-            )
-            tmp.delete()
-        } catch (_: Exception) { }
     }
 
     private suspend fun kotlinPatchChromium(srcPkg: String, dstPkg: String): List<JsonPatcher.PatchResult> {
@@ -866,14 +915,16 @@ class DataMover(private val context: Context) {
                 DATABASE_SIDECARS.joinToString(" ") { BrowserPaths.q("$dest$it") }
         )
         commands.add("cp -f ${BrowserPaths.q(source)} ${BrowserPaths.q(dest)} 2>/dev/null")
-        for (suffix in DATABASE_SIDECARS) {
+        // Snapshot only the durable sidecars; -shm is shared memory and must
+        // never be transferred. Android SQLite replays -wal/-journal below.
+        for (suffix in DATABASE_COPY_SIDECARS) {
             commands.add(
                 "[ -f ${BrowserPaths.q("$source$suffix")} ] && " +
                     "cp -f ${BrowserPaths.q("$source$suffix")} " +
                     "${BrowserPaths.q("$dest$suffix")} 2>/dev/null || true"
             )
         }
-        for (path in listOf(dest) + DATABASE_SIDECARS.map { "$dest$it" }) {
+        for (path in listOf(dest) + DATABASE_COPY_SIDECARS.map { "$dest$it" }) {
             commands.add(
                 "[ -f ${BrowserPaths.q(path)} ] && " +
                     "chown $ownerUid:$ownerUid ${BrowserPaths.q(path)} 2>/dev/null || true"
@@ -887,7 +938,18 @@ class DataMover(private val context: Context) {
         RootHelper.execMultiple(commands)
 
         val file = File(dest)
-        return file.isFile && file.length() > 0
+        if (!file.isFile || file.length() <= 0) return false
+        // Checkpoint WAL content into the main database and verify integrity
+        // with Android's SQLite before any merge or write-back touches the
+        // target. A failed snapshot never reaches installMergedDb.
+        val snapshot = SqliteSnapshot.checkpointAndCheck(dest, fullIntegrity = false)
+        if (!snapshot.ok) {
+            snapshot.errors.take(2).forEach {
+                android.util.Log.w("BrowserRelay", "SQLite snapshot rejected: $it")
+            }
+            return false
+        }
+        return true
     }
 
     private suspend fun installMergedDb(
@@ -1007,80 +1069,6 @@ class DataMover(private val context: Context) {
         )
     }
 
-    /**
-     * 2.1.3 could only show the log in a dialog, which is hard to copy from a
-     * phone. Write the same information to shared storage, together with the
-     * profile paths and source/target file sizes needed to tell "copied to an
-     * inactive profile" apart from "the migration did not run at all".
-     */
-    private suspend fun exportDiagnostics(
-        srcPkg: String,
-        dstPkg: String,
-        exit: Int,
-        errs: List<String>,
-        warns: List<String>,
-        lines: List<String>,
-        mergeReports: List<String> = emptyList()
-    ) {
-        val access = try { RootHelper.accessLabel() } catch (_: Exception) { "unknown" }
-        val srcData = try { BrowserPaths.dataDir(srcPkg) } catch (_: Exception) { null }
-        val dstData = try { BrowserPaths.dataDir(dstPkg) } catch (_: Exception) { null }
-        val srcGecko = try { BrowserPaths.geckoProfile(srcPkg) } catch (_: Exception) { null }
-        val dstGecko = try { BrowserPaths.geckoProfile(dstPkg) } catch (_: Exception) { null }
-        val srcAccount = try { FirefoxAccountInspector.inspect(srcPkg) } catch (_: Exception) { null }
-        val dstAccount = try { FirefoxAccountInspector.inspect(dstPkg) } catch (_: Exception) { null }
-
-        val text = buildString {
-            appendLine("=== Trestle diagnostics ===")
-            appendLine("time=${System.currentTimeMillis()}")
-            appendLine("source=$srcPkg")
-            appendLine("target=$dstPkg")
-            appendLine("exit=$exit")
-            appendLine("access=$access")
-            appendLine("sourceData=$srcData")
-            appendLine("targetData=$dstData")
-            appendLine("sourceProfile=${srcGecko?.profileDir}")
-            appendLine("targetProfile=${dstGecko?.profileDir}")
-            appendLine("sourcePlaces=${srcGecko?.placesDb}")
-            appendLine("targetPlaces=${dstGecko?.placesDb}")
-            appendLine("sourceAccountFound=${srcAccount?.found} secureOnly=${srcAccount?.secureOnly}")
-            appendLine("targetAccountFound=${dstAccount?.found} secureOnly=${dstAccount?.secureOnly}")
-            appendLine("errors=${errs.size} warnings=${warns.size} lines=${lines.size}")
-            if (mergeReports.isNotEmpty()) {
-                appendLine("--- merge reports ---")
-                mergeReports.forEach { appendLine(it.take(500)) }
-            }
-            appendLine("--- warnings ---")
-            warns.take(40).forEach { appendLine(it.take(500)) }
-            appendLine("--- log tail ---")
-            lines.takeLast(120).forEach { appendLine(it.take(500)) }
-        }
-        val tmp = File(context.cacheDir, "browser_relay_diagnostic.txt")
-        val logTmp = File(context.cacheDir, "browser_relay_log.txt")
-        try { tmp.writeText(Privacy.redact(text)) } catch (_: Exception) { }
-        try {
-            // Read the private log through root and write a redacted copy for
-            // shared storage; never cp the raw log (it can contain URLs).
-            val rawLog = try {
-                RootHelper.exec("cat ${BrowserPaths.q(LOG_FILE)} 2>/dev/null").stdout
-            } catch (_: Exception) { "" }
-            logTmp.writeText(Privacy.redact(rawLog))
-        } catch (_: Exception) { }
-        try {
-            RootHelper.execMultiple(
-                listOf(
-                    "mkdir -p ${BrowserPaths.q(PUBLIC_LOG_DIR)} 2>/dev/null || true",
-                    "cp -f ${BrowserPaths.q(tmp.absolutePath)} ${BrowserPaths.q("$PUBLIC_LOG_DIR/diagnostic-latest.txt")} 2>/dev/null || true",
-                    "cp -f ${BrowserPaths.q(logTmp.absolutePath)} ${BrowserPaths.q("$PUBLIC_LOG_DIR/migration-latest.log")} 2>/dev/null || true",
-                    "chmod 600 ${BrowserPaths.q("$PUBLIC_LOG_DIR/diagnostic-latest.txt")} " +
-                        "${BrowserPaths.q("$PUBLIC_LOG_DIR/migration-latest.log")} 2>/dev/null || true"
-                )
-            )
-        } catch (_: Exception) { }
-        try { tmp.delete() } catch (_: Exception) { }
-        try { logTmp.delete() } catch (_: Exception) { }
-    }
-
     private fun progressPct(p: Int, e: BrowserType) = if (e == BrowserType.GECKO) intArrayOf(12,22,45,70,85,92).getOrElse(p){92} else intArrayOf(8,22,38,52,62,75,85,92).getOrElse(p){95}
     private suspend fun emitProgress(cb: suspend (MigrationResult.Progress) -> Unit, ph: Int, nm: String, d: String, pct: Int) = withContext(Dispatchers.Main) { cb(MigrationResult.Progress(ph, nm, d, pct)) }
     private fun isBenignDiscoveryError(error: String): Boolean =
@@ -1092,25 +1080,77 @@ class DataMover(private val context: Context) {
         warns: List<String>,
         patchFailures: List<String>,
         lines: List<String>,
-        mergeReports: List<String> = emptyList()
+        mergeReports: List<String> = emptyList(),
+        scriptFailedItems: List<String> = emptyList(),
+        journal: TransferJournal.Snapshot? = null
     ): MigrationResult {
         val hardScriptErrors = errs.filterNot { isBenignDiscoveryError(it) }
-        return when {
-            exit != 0 -> {
-                val detail = (hardScriptErrors.take(6) + errs.take(2) + lines.takeLast(10))
-                    .distinct().joinToString("\n")
-                MigrationResult.Failure("Failed (exit=$exit)", detail, LOG_FILE)
+        val detailParts = mutableListOf<String>()
+        detailParts.addAll(hardScriptErrors.take(6))
+        detailParts.addAll(scriptFailedItems.take(6))
+        if (journal != null && journal.state != TransferJournal.State.COMPLETE) {
+            detailParts.add("Journal state: ${journal.state.name}")
+        }
+        detailParts.addAll(lines.takeLast(10))
+        val detail = detailParts.distinct().joinToString("\n")
+        val state = ScriptProtocol.exitState(exit)
+        return when (state) {
+            ScriptProtocol.ExitState.COMPLETE -> {
+                if (patchFailures.isNotEmpty() || hardScriptErrors.isNotEmpty()) {
+                    MigrationResult.Partial(
+                        message = "The main data was copied, but some items need attention.",
+                        successItems = (listOf("Profile data copied to the target.") + mergeReports).distinct(),
+                        failedItems = (patchFailures + hardScriptErrors + scriptFailedItems).distinct(),
+                        warnings = warns.distinct(),
+                        logPath = LOG_FILE
+                    )
+                } else {
+                    MigrationResult.Success(
+                        mergeReports.joinToString("\n"),
+                        warns.distinct(),
+                        LOG_FILE
+                    )
+                }
             }
-            patchFailures.isNotEmpty() || hardScriptErrors.isNotEmpty() -> MigrationResult.Partial(
-                message = "The main data was copied, but some items need attention.",
-                successItems = (listOf("Profile data copied to the target.") + mergeReports).distinct(),
-                failedItems = (patchFailures + hardScriptErrors).distinct(),
+            ScriptProtocol.ExitState.PARTIAL -> MigrationResult.Partial(
+                message = "The transfer finished with item errors. The target backup can be restored.",
+                successItems = (listOf("Profile data was copied to the target.") + mergeReports).distinct(),
+                failedItems = (patchFailures + hardScriptErrors + scriptFailedItems)
+                    .distinct()
+                    .ifEmpty { listOf("One or more items were skipped; see the migration log.") },
                 warnings = warns.distinct(),
                 logPath = LOG_FILE
             )
-            else -> MigrationResult.Success(
-                mergeReports.joinToString("\n"),
-                warns.distinct(),
+            ScriptProtocol.ExitState.VALIDATION_FAILED -> MigrationResult.Failure(
+                "Migration stopped before changing the target (exit=20).",
+                detail,
+                LOG_FILE
+            )
+            ScriptProtocol.ExitState.FAILED_ROLLED_BACK -> MigrationResult.Failure(
+                "Migration failed; the target was restored from its backup (exit=21).",
+                detail,
+                LOG_FILE
+            )
+            ScriptProtocol.ExitState.FAILED_ROLLBACK_INCOMPLETE -> MigrationResult.Failure(
+                "Migration failed and the rollback is incomplete (exit=22). " +
+                    "Restore the backup before using the target.",
+                detail,
+                LOG_FILE
+            )
+            ScriptProtocol.ExitState.CANCELLED_ROLLED_BACK -> MigrationResult.Failure(
+                "Migration cancelled; the target was restored from its backup (exit=30).",
+                detail,
+                LOG_FILE
+            )
+            ScriptProtocol.ExitState.CANCELLED_ROLLBACK_INCOMPLETE -> MigrationResult.Failure(
+                "Migration cancelled and the rollback is incomplete (exit=31). " +
+                    "Restore the backup before using the target.",
+                detail,
+                LOG_FILE
+            )
+            ScriptProtocol.ExitState.UNKNOWN -> MigrationResult.Failure(
+                "Failed (exit=$exit)",
+                detail,
                 LOG_FILE
             )
         }

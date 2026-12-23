@@ -133,11 +133,13 @@ is_fenix_settings_target() {
 
 merge_target_shared_pref() {
     local src="$1" dst="$2" label="$3" skip="$4"
+    check_protocol_control
     local staged="${dst}.trestle-new"
     rm -f "$staged" 2>/dev/null
     if gecko_merge_prefs_xml "$src" "$dst" "$staged" "$skip"; then
         if mv -f "$staged" "$dst" 2>/dev/null; then
             log_ok "Merged settings: $label"
+            protocol_item_ok "PREF" "$label" "OK" 0
             return 0
         fi
     fi
@@ -588,12 +590,18 @@ prepare_clint_target() {
 #  MAIN FLOW
 # ============================================================
 main() {
-    log_init
+    if ! log_init; then
+        echo "[ERR] Could not initialize migration workspace" >&2
+        exit 20
+    fi
+    protocol_init "GECKO"
     : > "$MERGE_MANIFEST" 2>/dev/null || true
     chmod 600 "$MERGE_MANIFEST" 2>/dev/null || true
     # Keep decrypted account material from lingering if the script is
-    # interrupted between the bridge and the target copy.
+    # interrupted between the bridge and the target copy. Signals clean up
+    # without writing an END marker so the journal stays recoverable.
     trap 'export_log; cleanup_fxa_temp' EXIT
+    trap 'cleanup_fxa_temp; export_log; exit 1' HUP INT TERM
 
     log_info "============================================"
     log_info "  Gecko Migration v9 (Fenix compatible)"
@@ -606,8 +614,8 @@ main() {
     log_info "============================================"
 
     check_root
-    check_package "$SRC" || exit 1
-    check_package "$DST" || exit 1
+    check_package "$SRC" || protocol_finish 20 "VALIDATION_FAILED"
+    check_package "$DST" || protocol_finish 20 "VALIDATION_FAILED"
 
     stop_pkg "$DST"
 
@@ -623,9 +631,9 @@ main() {
     local src_dd="$G_DATA_DIR"
     local src_files="$src_dd/files"
 
-    if [ -z "$src_profile" ]; then
+    if [ -z "$src_profile" ] || [ -z "$src_dd" ]; then
         log_error "SOURCE PROFILE NOT FOUND!"
-        exit 1
+        protocol_finish 20 "VALIDATION_FAILED"
     fi
     log_ok "Source profile: $src_profile"
     log_ok "Source files: $src_files"
@@ -655,16 +663,15 @@ main() {
     log_info "PHASE 1: TARGET PROFILE"
 
     if ! ensure_dst_profile "$DST"; then
-        log_error "TARGET PROFILE NOT READY: no usable profile was created by $DST."
-        exit 1
+        protocol_finish 20 "VALIDATION_FAILED"
     fi
     local dst_profile="$G_PROFILE"
     local dst_dd="$G_DATA_DIR"
     local dst_files="$dst_dd/files"
 
-    if [ -z "$dst_profile" ]; then
+    if [ -z "$dst_profile" ] || [ -z "$dst_dd" ]; then
         log_error "TARGET PROFILE NOT READY!"
-        exit 1
+        protocol_finish 20 "VALIDATION_FAILED"
     fi
     log_ok "Target profile: $dst_profile"
     log_ok "Target files: $dst_files"
@@ -705,28 +712,42 @@ main() {
 
     # Backup
     log_info "Backing up target..."
-    mkdir -p "${BACKUP_DIR}/target_files" "${BACKUP_DIR}/target_shared_prefs" 2>/dev/null
+    if ! mkdir -p "${BACKUP_DIR}/target_files" 2>/dev/null; then
+        log_error "Target backup directory could not be created; migration aborted before changing the target"
+        protocol_finish 20 "VALIDATION_FAILED"
+    fi
     if ! cp -rf "$dst_files/." "${BACKUP_DIR}/target_files/" 2>/dev/null; then
         log_error "Target backup failed; migration aborted before changing the target"
-        exit 1
+        protocol_finish 20 "VALIDATION_FAILED"
     fi
     if [ -d "${dst_dd}/shared_prefs" ]; then
-        if ! cp -rf "${dst_dd}/shared_prefs/." "${BACKUP_DIR}/target_shared_prefs/" 2>/dev/null; then
+        if ! mkdir -p "${BACKUP_DIR}/target_shared_prefs" 2>/dev/null || \
+           ! cp -rf "${dst_dd}/shared_prefs/." "${BACKUP_DIR}/target_shared_prefs/" 2>/dev/null; then
             log_error "Target shared_prefs backup failed; migration aborted before changing the target"
-            exit 1
+            protocol_finish 20 "VALIDATION_FAILED"
         fi
     fi
     if ! save_manifest "$DST" "GECKO" "$dst_profile" "$dst_dd" "" "files"; then
         log_error "Target manifest could not be written; migration aborted before changing the target"
-        exit 1
+        protocol_finish 20 "VALIDATION_FAILED"
     fi
+    if ! verify_backup_dir "$BACKUP_DIR"; then
+        log_error "Target backup verification failed; migration aborted before changing the target"
+        protocol_finish 20 "VALIDATION_FAILED"
+    fi
+    journal_set_backup "$BACKUP_DIR"
+    protocol_item_ok "BACKUP" "$BACKUP_DIR" "OK" \
+        "$(manifest_get "${BACKUP_DIR}/manifest.txt" TOTAL_BYTES)"
     log_ok "Backup: $BACKUP_DIR"
 
     stop_pkg "$DST"
     sleep 1
+    mark_target_changed
+    check_protocol_control
 
     # ==== PHASE 2: Fenix files/ Level DBs ====
     log_info "PHASE 2: FILES-LEVEL DATA"
+    check_protocol_control
 
     # --- places.sqlite (History + Bookmarks) ---
     # Merge instead of replace: the target's own history and bookmarks must
@@ -779,7 +800,8 @@ main() {
     local src_session="${src_files}/mozilla_components_session_storage_gecko.json"
     [ -f "$src_session" ] || src_session="${src_profile}/mozilla_components_session_storage_gecko.json"
     local dst_session="${dst_files}/mozilla_components_session_storage_gecko.json"
-    local session_backup="${BACKUP_DIR}/target_session"
+    ensure_prechange_dir || true
+    local session_backup="${PRECHANGE_DIR}/target_session"
     local installed=0
 
     if [ -f "$src_session" ] && [ -s "$src_session" ]; then
@@ -887,6 +909,7 @@ main() {
 
     # ==== PHASE 3: Profile-Level Data ====
     log_info "PHASE 3: PROFILE-LEVEL DATA"
+    check_protocol_control
 
     # Database-like files that cannot be merged safely yet are still replaced;
     # the pre-migration backup keeps the old copy. places/cookies/formhistory
@@ -944,6 +967,7 @@ main() {
 
     # ==== PHASE 4: Extensions ====
     log_info "PHASE 4: EXTENSION MIGRATION"
+    check_protocol_control
 
     if [ "$MIGRATE_EXTENSIONS" = "1" ]; then
     # Most Fenix builds keep extensions in the active profile. A few builds
@@ -1125,6 +1149,7 @@ main() {
 
     # ==== PHASE 5: Firefox Account / Sync ====
     log_info "PHASE 5: FIREFOX ACCOUNT AND SYNC"
+    check_protocol_control
 
     local src_sp="${src_dd}/shared_prefs"
     local dst_sp="${dst_dd}/shared_prefs"
@@ -1330,10 +1355,12 @@ PREFEOF
     safe_cp "${src_files}/datastore" "${dst_files}/datastore" "datastore/"
     safe_cp "${src_files}/mozac.feature.recentlyclosed" "${dst_files}/mozac.feature.recentlyclosed" "recently closed"
 
+    check_protocol_control
     prepare_clint_target
 
     # ==== PHASE 6: Package Name Patching ====
     log_info "PHASE 6: PACKAGE NAME PATCHING"
+    check_protocol_control
     if [ -d "$dst_sp" ] && [ "$SRC" != "$DST" ]; then
         local phase6_failed=0
         for f in "$dst_sp"/*.xml; do
@@ -1354,6 +1381,7 @@ PREFEOF
 
     # ==== PHASE 7: Cleanup ====
     log_info "PHASE 7: CLEANUP"
+    check_protocol_control
     log_info "Post-copy target files:"
     for n in places.sqlite cookies.sqlite tabs.sqlite prefs.js extensions.json; do
         for d in "$dst_files" "$dst_profile"; do
@@ -1373,17 +1401,29 @@ PREFEOF
 
     local uid=$(get_uid "$DST")
     if [ -n "$uid" ]; then
-        fix_perms "${dst_dd}/files" "$uid"
-        [ -d "${dst_dd}/shared_prefs" ] && fix_perms "${dst_dd}/shared_prefs" "$uid"
+        if ! fix_perms "${dst_dd}/files" "$uid"; then
+            log_error "Permissions could not be fully restored for ${dst_dd}/files"
+        fi
+        if [ -d "${dst_dd}/shared_prefs" ]; then
+            if ! fix_perms "${dst_dd}/shared_prefs" "$uid"; then
+                log_error "Permissions could not be fully restored for ${dst_dd}/shared_prefs"
+            fi
+        fi
+    else
+        log_error "Could not get UID for $DST!"
     fi
 
     stop_pkg "$DST"
     log_ok "GECKO MIGRATION COMPLETED! (v9)"
+    if [ -f "$ERROR_MARKER" ] || [ "$ITEM_ERRORS" -gt 0 ]; then
+        protocol_finish 10 "PARTIAL"
+    fi
+    protocol_finish 0 "COMPLETE"
 }
 
 if [ -z "$SRC" ] || [ -z "$DST" ]; then
     echo "Usage: $0 <source> <target>" >&2
-    exit 1
+    exit 20
 fi
 
 main

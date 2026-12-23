@@ -796,6 +796,7 @@ main() {
                     dst_sver=$(gecko_session_version "$dst_session" 2>/dev/null || true)
                 log_warn "Open-tab session schema v${src_sver} differs from target v${dst_sver:-unknown}; target tabs preserved"
             else
+                mkdir -p "$session_backup" 2>/dev/null
                 local session_ready=1
                 if [ -f "$dst_session" ]; then
                     if ! cp -f "$dst_session" "${session_backup}/mozilla_components_session_storage_gecko.json" 2>/dev/null; then

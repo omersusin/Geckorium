@@ -230,6 +230,63 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
+            android:text="@string/settings_trestle_import"
+            android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
+            android:textColor="@color/md_on_surface_variant" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_switch_row"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:id="@+id/txtTrestleStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/trestle_status_checking"
+                android:textAppearance="@style/TextAppearance.Geckorium.Label"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/txtTrestleDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/trestle_import_desc"
+                android:textAppearance="@style/TextAppearance.Geckorium.Body"
+                android:textSize="12sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnImportTrestle"
+                style="@style/Widget.Geckorium.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:minHeight="48dp"
+                android:text="@string/trestle_import_button"
+                android:visibility="gone"
+                app:icon="@drawable/ic_restore"
+                app:iconGravity="textStart" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSkipTrestle"
+                style="@style/Widget.Geckorium.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:layout_marginTop="2dp"
+                android:minHeight="48dp"
+                android:text="@string/trestle_skip_button"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
             android:text="@string/settings_access"
             android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
             android:textColor="@color/md_on_surface_variant" />

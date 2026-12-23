@@ -48,6 +48,8 @@ import com.omersusin.geckorium.core.InstalledBrowser
 import com.omersusin.geckorium.core.LauncherIcon
 import com.omersusin.geckorium.core.MigrationOptions
 import com.omersusin.geckorium.core.PackageValidator
+import com.omersusin.geckorium.core.TrestleImportState
+import com.omersusin.geckorium.core.TrestleImporter
 import com.omersusin.geckorium.core.capability.EngineKind
 import com.omersusin.geckorium.core.capability.TransferCapabilities
 import com.omersusin.geckorium.core.capability.TransferCategory
@@ -2246,6 +2248,29 @@ class MainActivity : AppCompatActivity() {
         }
         updateBackups()
 
+        renderTrestleImport(binding, TrestleImportState.Checking)
+        binding.btnImportTrestle.setOnClickListener {
+            renderTrestleImport(binding, TrestleImportState.Importing)
+            lifecycleScope.launch {
+                val state = TrestleImporter.importNow(this@MainActivity)
+                if (dialog.isShowing) renderTrestleImport(binding, state)
+                if (state is TrestleImportState.Success) {
+                    toast(getString(R.string.trestle_import_done_toast))
+                    updateBackups()
+                } else if (state is TrestleImportState.Failed) {
+                    toast(getString(R.string.trestle_import_failed_toast))
+                }
+            }
+        }
+        binding.btnSkipTrestle.setOnClickListener {
+            lifecycleScope.launch {
+                TrestleImporter.markSkipped(this@MainActivity)
+                if (dialog.isShowing) {
+                    renderTrestleImport(binding, TrestleImportState.Skipped)
+                }
+            }
+        }
+
         binding.btnDeleteBackups.setOnClickListener {
             confirmDeleteBackups { updateBackups() }
         }
@@ -2255,6 +2280,79 @@ class MainActivity : AppCompatActivity() {
 
         dialog.show()
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        lifecycleScope.launch {
+            val state = TrestleImporter.inspect(this@MainActivity)
+            if (dialog.isShowing) renderTrestleImport(binding, state)
+        }
+    }
+
+    private fun renderTrestleImport(
+        binding: SheetSettingsBinding,
+        state: TrestleImportState
+    ) {
+        val button = binding.btnImportTrestle
+        val skip = binding.btnSkipTrestle
+        fun showButton(textRes: Int, enabled: Boolean = true) {
+            button.visibility = View.VISIBLE
+            button.isEnabled = enabled
+            button.setText(textRes)
+            skip.visibility = View.GONE
+        }
+        fun hideButtons() {
+            button.visibility = View.GONE
+            skip.visibility = View.GONE
+        }
+        when (state) {
+            TrestleImportState.Checking -> {
+                binding.txtTrestleStatus.setText(R.string.trestle_status_checking)
+                hideButtons()
+            }
+            TrestleImportState.OldAppMissing -> {
+                binding.txtTrestleStatus.setText(R.string.trestle_status_missing)
+                hideButtons()
+            }
+            TrestleImportState.RootRequired -> {
+                binding.txtTrestleStatus.setText(R.string.trestle_status_root)
+                hideButtons()
+            }
+            TrestleImportState.Ready -> {
+                binding.txtTrestleStatus.setText(R.string.trestle_status_ready)
+                showButton(R.string.trestle_import_button)
+                skip.visibility = View.VISIBLE
+            }
+            TrestleImportState.Importing -> {
+                binding.txtTrestleStatus.setText(R.string.trestle_status_importing)
+                showButton(R.string.trestle_import_button, enabled = false)
+            }
+            is TrestleImportState.Success -> {
+                val s = state.summary
+                val status = getString(
+                    if (state.alreadyImported) {
+                        R.string.trestle_status_success_repeat
+                    } else {
+                        R.string.trestle_status_success
+                    },
+                    s.settings,
+                    s.history,
+                    s.prefsHistory,
+                    s.backupsAdopted
+                ) + if (s.backupsSkipped > 0) {
+                    getString(R.string.trestle_status_backups_skipped, s.backupsSkipped)
+                } else {
+                    ""
+                }
+                binding.txtTrestleStatus.text = status
+                showButton(R.string.trestle_reimport_button)
+            }
+            is TrestleImportState.Failed -> {
+                binding.txtTrestleStatus.setText(R.string.trestle_status_failed)
+                showButton(R.string.trestle_retry_button)
+            }
+            TrestleImportState.Skipped -> {
+                binding.txtTrestleStatus.setText(R.string.trestle_status_skipped)
+                showButton(R.string.trestle_import_button)
+            }
+        }
     }
 
     private fun themeLabel(): String = when (

@@ -3,7 +3,6 @@ package com.omersusin.geckorium.core
 import org.w3c.dom.Element
 import org.xml.sax.InputSource
 import java.io.StringReader
-import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 
 data class TrestleImportSummary(
@@ -73,8 +72,8 @@ object TrestleImportPrefs {
             runCatching { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) }
             runCatching { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
             runCatching { factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
-            runCatching { factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "") }
-            runCatching { factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "") }
+            runCatching { factory.setAttribute("http://javax.xml.XMLConstants/property/accessExternalDTD", "") }
+            runCatching { factory.setAttribute("http://javax.xml.XMLConstants/property/accessExternalSchema", "") }
             val doc = factory.newDocumentBuilder().parse(InputSource(StringReader(xml)))
             val root = doc.documentElement ?: return emptyMap()
             if (root.tagName != "map") return emptyMap()

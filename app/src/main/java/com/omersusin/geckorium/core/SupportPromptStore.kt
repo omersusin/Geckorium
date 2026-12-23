@@ -75,7 +75,7 @@ object SupportPromptStore {
                 "WHERE ${AppDatabase.COL_META_KEY} = ?",
             arrayOf(key)
         ).use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) orelse "" else ""
+            if (cursor.moveToFirst()) cursor.getString(0) ?: "" else ""
         }
 
     private fun readLong(db: SQLiteDatabase, key: String): Long =

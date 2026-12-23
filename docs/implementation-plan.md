@@ -78,7 +78,8 @@ Mark `complete` only after the phase's acceptance checks were actually run.
 - [x] Phase 1: Engine capabilities + WebView source adapters (Maglev, 1DM+,
       manual generic WebView) and catalog/route integration.
       (run 51273938219 green on 06bb270)
-- [ ] Phase 2: Settings + History SQLite repositories and legacy migration.
+- [x] Phase 2: Settings + History SQLite repositories and legacy migration.
+      (run 51278408108 green on 1e41268)
 - [ ] Phase 3: Script protocol, SQLite snapshot, backup v2, rollback guards.
 - [ ] Phase 4: Selective category transfer and WebView conversion wiring.
 - [ ] Phase 5: Selective extension pipeline (same/cross engine).

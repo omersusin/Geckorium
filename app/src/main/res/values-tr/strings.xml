@@ -172,8 +172,10 @@
     <string name="confirm_delete_backups">Tüm yedekler silinsin mi?</string>
     <string name="confirm_delete_backups_msg">Önceki taşımaları geri alamayacaksınız.</string>
     <string name="settings_prune_backups">En yeni 5 kalsın</string>
+    <string name="settings_prune_backups_keep">En yeni %1$d kalsın</string>
     <string name="confirm_prune_backups">Eski yedekler silinsin mi?</string>
     <string name="confirm_prune_backups_msg">Yalnızca en yeni 5 yedek kalır. Daha eski geri dönüş noktaları kalıcı olarak silinir.</string>
+    <string name="confirm_prune_backups_msg_keep">Yalnızca en yeni %1$d yedek kalır. Daha eski geri dönüş noktaları kalıcı olarak silinir.</string>
     <string name="prune_backups">Eskileri sil</string>
     <string name="pruned_backups">%1$d eski yedek silindi.</string>
     <string name="restore_title">En son yedek geri yüklensin mi?</string>
@@ -252,6 +254,8 @@
     <string name="history_complete">Tamamlandı</string>
     <string name="history_partial">Kısmi</string>
     <string name="history_failed">Başarısız</string>
+    <string name="history_cancelled">İptal edildi</string>
+    <string name="history_unknown">Bilinmiyor</string>
     <string name="browser_selected">seçili</string>
     <string name="search_browsers">Tarayıcı ara</string>
     <string name="no_browsers_match">Aramanızla eşleşen tarayıcı yok.</string>

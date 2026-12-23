@@ -172,8 +172,10 @@
     <string name="confirm_delete_backups">Delete all backups?</string>
     <string name="confirm_delete_backups_msg">You will not be able to roll back previous migrations.</string>
     <string name="settings_prune_backups">Keep newest 5</string>
+    <string name="settings_prune_backups_keep">Keep newest %1$d</string>
     <string name="confirm_prune_backups">Remove older backups?</string>
     <string name="confirm_prune_backups_msg">Only the 5 newest backups stay. Older rollback points are deleted permanently.</string>
+    <string name="confirm_prune_backups_msg_keep">Only the %1$d newest backups stay. Older rollback points are deleted permanently.</string>
     <string name="prune_backups">Remove old</string>
     <string name="pruned_backups">Deleted %1$d old backup(s).</string>
     <string name="restore_title">Restore latest backup?</string>
@@ -252,6 +254,8 @@
     <string name="history_complete">Complete</string>
     <string name="history_partial">Partial</string>
     <string name="history_failed">Failed</string>
+    <string name="history_cancelled">Cancelled</string>
+    <string name="history_unknown">Unknown</string>
     <string name="browser_selected">selected</string>
     <string name="search_browsers">Search browsers</string>
     <string name="no_browsers_match">No browsers match your search.</string>

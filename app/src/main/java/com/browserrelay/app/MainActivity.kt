@@ -49,6 +49,17 @@ import com.browserrelay.app.core.MigrationOptions
 import com.browserrelay.app.core.PackageValidator
 import com.browserrelay.app.core.capability.EngineKind
 import com.browserrelay.app.core.capability.TransferCapabilities
+import com.browserrelay.app.core.capability.TransferCategory
+import com.browserrelay.app.core.capability.TransferRouter
+import com.browserrelay.app.core.storage.AppDatabase
+import com.browserrelay.app.core.storage.HistoryRecord
+import com.browserrelay.app.core.storage.HistoryRepository
+import com.browserrelay.app.core.storage.HistoryStatus
+import com.browserrelay.app.core.storage.LegacyPrefsMigrator
+import com.browserrelay.app.core.storage.SettingSpec
+import com.browserrelay.app.core.storage.SettingsRepository
+import com.browserrelay.app.core.storage.SettingsSchema
+import com.browserrelay.app.core.storage.TransferMode
 import com.browserrelay.app.databinding.ActivityMainBinding
 import com.browserrelay.app.databinding.ItemBrowserBinding
 import com.browserrelay.app.databinding.ItemExtensionBinding
@@ -84,12 +95,6 @@ class MainActivity : AppCompatActivity() {
         const val SCREEN_RESULT = 3
         const val SCREEN_EXTENSIONS = 4
 
-        const val PREFS = "browser_relay_ui"
-        const val KEY_SOURCE = "source_package"
-        const val KEY_TARGET = "target_package"
-        const val KEY_HISTORY = "recent_history"
-        const val KEY_THEME = "theme_mode"
-        const val BACKUP_KEEP = 5
         const val EXTENSION_PAGE_SIZE = 30
         const val EXTENSIONS_MAX = 200
 
@@ -105,6 +110,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
     private lateinit var mover: DataMover
     private lateinit var migrationViewModel: MigrationViewModel
+    private lateinit var appDatabase: AppDatabase
+    private lateinit var settingsRepository: SettingsRepository
+    private lateinit var historyRepository: HistoryRepository
     private var pendingSavedState: Bundle? = null
     private var observersStarted = false
     private var selectionRestored = false
@@ -170,13 +178,25 @@ class MainActivity : AppCompatActivity() {
     private val cOnPrimary by lazy { ContextCompat.getColor(this, R.color.md_on_primary) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        appDatabase = AppDatabase.getInstance(applicationContext)
+        settingsRepository = SettingsRepository(appDatabase)
+        historyRepository = HistoryRepository(appDatabase)
+        val legacyPrefs = getSharedPreferences(
+            LegacyPrefsMigrator.LEGACY_PREFS_NAME,
+            MODE_PRIVATE
+        )
         AppCompatDelegate.setDefaultNightMode(
-            getSharedPreferences(PREFS, MODE_PRIVATE).getInt(
-                KEY_THEME,
-                AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            )
+            LegacyPrefsMigrator.themeForStartup(appDatabase, legacyPrefs)
         )
         super.onCreate(savedInstanceState)
+        val migrated = runCatching {
+            LegacyPrefsMigrator.migrateIfNeeded(
+                appDatabase,
+                legacyPrefs,
+                frameworkLanguageTag()
+            )
+        }.getOrNull()
+        if (migrated != null) syncStoredLanguage()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -420,18 +440,32 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHistory() {
-        val raw = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getString(KEY_HISTORY, "").orEmpty().trim()
-        val message = if (raw.isBlank()) {
+        val entries = runCatching { historyRepository.recent(5) }.getOrDefault(emptyList())
+        val message = if (entries.isEmpty()) {
             getString(R.string.history_empty)
         } else {
-            raw.lines().joinToString("\n\n") { line ->
-                val parts = line.split('|')
-                if (parts.size >= 4) {
-                    getString(R.string.history_item, parts[1], parts[2], parts[3]) +
-                        "\n" + parts[0]
+            entries.joinToString("\n\n") { record ->
+                val raw = record.rawLegacy
+                if (raw != null) {
+                    raw
                 } else {
-                    line
+                    val source = record.sourceLabel.ifBlank { record.sourcePackage }
+                    val target = record.targetLabel.ifBlank { record.targetPackage }
+                    val header = if (source.isBlank() && target.isBlank()) {
+                        record.summary
+                    } else {
+                        getString(
+                            R.string.history_item,
+                            source.ifBlank { getString(R.string.not_available) },
+                            target.ifBlank { getString(R.string.not_available) },
+                            historyStatusLabel(record.status)
+                        )
+                    }
+                    val stamp = record.legacyStamp.ifBlank {
+                        SimpleDateFormat("d MMM · HH:mm", Locale.getDefault())
+                            .format(Date(record.createdAt))
+                    }
+                    "$header\n$stamp"
                 }
             }
         }
@@ -442,21 +476,80 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun saveHistory(result: MigrationResult) {
+    private fun historyStatusLabel(status: HistoryStatus): String = when (status) {
+        HistoryStatus.COMPLETE -> getString(R.string.history_complete)
+        HistoryStatus.PARTIAL -> getString(R.string.history_partial)
+        HistoryStatus.FAILED -> getString(R.string.history_failed)
+        HistoryStatus.CANCELLED -> getString(R.string.history_cancelled)
+        HistoryStatus.UNKNOWN -> getString(R.string.history_unknown)
+    }
+
+    private fun saveHistory(
+        result: MigrationResult,
+        options: MigrationOptions,
+        log: List<String>,
+        createdAt: Long
+    ) {
         val source = migratedSource ?: return
         val target = migratedTarget ?: return
+        val sourceEngine = source.engine
+        val targetEngine = target.engine
+        val mode = TransferMode.forEngines(sourceEngine, targetEngine)
+        val route = TransferRouter.route(
+            sourceEngine,
+            targetEngine,
+            sourceAdapterId = BrowserCatalog.adapterIdFor(source.packageName)
+        ).route.name
         val status = when (result) {
-            is MigrationResult.Success -> getString(R.string.history_complete)
-            is MigrationResult.Partial -> getString(R.string.history_partial)
-            else -> getString(R.string.history_failed)
+            is MigrationResult.Success -> HistoryStatus.COMPLETE
+            is MigrationResult.Partial -> HistoryStatus.PARTIAL
+            else -> HistoryStatus.FAILED
         }
-        val stamp = SimpleDateFormat("d MMM · HH:mm", Locale.getDefault()).format(Date())
-        val entry = "$stamp|${source.label}|${target.label}|$status"
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val old = prefs.getString(KEY_HISTORY, "").orEmpty().lines()
-            .filter { it.isNotBlank() }
-        val updated = (listOf(entry) + old).take(5).joinToString("\n")
-        prefs.edit().putString(KEY_HISTORY, updated).apply()
+        val errorCode = when (result) {
+            is MigrationResult.Success -> "OK"
+            is MigrationResult.Partial -> "PARTIAL"
+            else -> "FAILED"
+        }
+        val summary = when (result) {
+            is MigrationResult.Success -> result.summary
+            is MigrationResult.Partial -> result.message
+            is MigrationResult.Failure -> result.error
+            is MigrationResult.Progress -> ""
+        }
+        val selectedCategories = buildList {
+            add(TransferCategory.HISTORY.name)
+            add(TransferCategory.BOOKMARKS.name)
+            add(TransferCategory.PASSWORDS.name)
+            add(TransferCategory.COOKIES.name)
+            if (options.includeOpenTabs) add(TransferCategory.OPEN_TABS.name)
+            if (options.includeExtensions) add(TransferCategory.EXTENSIONS.name)
+            if (options.copyFirefoxAccount &&
+                sourceEngine == EngineKind.GECKO &&
+                targetEngine == EngineKind.GECKO
+            ) {
+                add(TransferCategory.FIREFOX_ACCOUNT.name)
+            }
+        }
+        runCatching {
+            historyRepository.insert(
+                HistoryRecord(
+                    createdAt = createdAt,
+                    sourcePackage = source.packageName,
+                    sourceLabel = source.label,
+                    sourceEngine = sourceEngine.name,
+                    targetPackage = target.packageName,
+                    targetLabel = target.label,
+                    targetEngine = targetEngine.name,
+                    route = route,
+                    mode = mode.name,
+                    selectedCategories = selectedCategories,
+                    status = status,
+                    errorCode = errorCode,
+                    summary = summary,
+                    safeLog = log.joinToString("\n")
+                )
+            )
+        }
     }
 
     private fun showHelp() {
@@ -690,14 +783,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyRestoredSelection() {
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val savedSource = prefs.getString(KEY_SOURCE, null)
-        val savedTarget = prefs.getString(KEY_TARGET, null)
+        val savedSource = readSetting(SettingsSchema.SOURCE_PACKAGE)
+        val savedTarget = readSetting(SettingsSchema.TARGET_PACKAGE)
 
-        sourceBrowser = savedSource?.let { pkg ->
+        sourceBrowser = savedSource.takeIf { it.isNotBlank() }?.let { pkg ->
             installedBrowsers.firstOrNull { it.packageName == pkg && it.canBeSource }
         }
-        targetBrowser = savedTarget?.let { pkg ->
+        targetBrowser = savedTarget.takeIf { it.isNotBlank() }?.let { pkg ->
             installedBrowsers.firstOrNull { it.packageName == pkg && it.canBeTarget }
         }
 
@@ -711,10 +803,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun saveSelection() {
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-            .putString(KEY_SOURCE, sourceBrowser?.packageName)
-            .putString(KEY_TARGET, targetBrowser?.packageName)
-            .apply()
+        writeSetting(SettingsSchema.SOURCE_PACKAGE, sourceBrowser?.packageName.orEmpty())
+        writeSetting(SettingsSchema.TARGET_PACKAGE, targetBrowser?.packageName.orEmpty())
+    }
+
+    private fun <T> readSetting(spec: SettingSpec<T>): T =
+        runCatching { settingsRepository.get(spec) }.getOrDefault(spec.defaultValue)
+
+    private fun <T> writeSetting(spec: SettingSpec<T>, value: T) {
+        runCatching { settingsRepository.put(spec, value) }
     }
 
     private fun selectBrowser(isSource: Boolean, browser: InstalledBrowser): Boolean {
@@ -1670,7 +1767,9 @@ class MainActivity : AppCompatActivity() {
         appendNewLogLines(state.log)
         if (lastFinishedShownAt == state.finishedAt) return
         lastFinishedShownAt = state.finishedAt
-        if (migrationViewModel.claimHistorySave()) saveHistory(state.result)
+        if (migrationViewModel.claimHistorySave()) {
+            saveHistory(state.result, state.options, state.log, state.finishedAt)
+        }
         showResult(state.result, (state.finishedAt - state.startedAt).coerceAtLeast(0L))
         if (lastResultHapticAt != state.finishedAt) {
             lastResultHapticAt = state.finishedAt
@@ -2110,12 +2209,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         fun updateBackups() {
+            val keep = backupKeep()
+            binding.btnPruneBackups.text = getString(R.string.settings_prune_backups_keep, keep)
             lifecycleScope.launch {
                 val backups = mover.listBackups()
                 binding.txtSettingsBackups.text =
                     getString(R.string.settings_backups_count, backups.size)
                 binding.btnDeleteBackups.isEnabled = backups.isNotEmpty()
-                binding.btnPruneBackups.isEnabled = backups.size > BACKUP_KEEP
+                binding.btnPruneBackups.isEnabled = backups.size > keep
             }
         }
         updateBackups()
@@ -2156,8 +2257,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.settings_appearance)
             .setSingleChoiceItems(labels, checked) { dialog, which ->
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putInt(KEY_THEME, modes[which]).apply()
+                writeSetting(SettingsSchema.THEME_MODE, modes[which])
                 AppCompatDelegate.setDefaultNightMode(modes[which])
                 dialog.dismiss()
             }
@@ -2186,19 +2286,39 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyLanguage(tag: String?) {
-        val locales = if (tag == null) {
+        writeSetting(SettingsSchema.LANGUAGE_TAG, tag.orEmpty())
+        AppCompatDelegate.setApplicationLocales(localesFor(tag))
+    }
+
+    private fun localesFor(tag: String?): LocaleListCompat =
+        if (tag.isNullOrBlank()) {
             LocaleListCompat.getEmptyLocaleList()
         } else {
             LocaleListCompat.forLanguageTags(tag)
         }
-        AppCompatDelegate.setApplicationLocales(locales)
+
+    private fun syncStoredLanguage() {
+        val stored = readSetting(SettingsSchema.LANGUAGE_TAG)
+        val current = frameworkLanguageTag().orEmpty()
+        if (stored != current) {
+            AppCompatDelegate.setApplicationLocales(
+                localesFor(stored.ifBlank { null })
+            )
+        }
     }
 
-    private fun currentLanguageTag(): String? {
+    private fun frameworkLanguageTag(): String? {
         val locales = AppCompatDelegate.getApplicationLocales()
         if (locales.isEmpty) return null
-        return locales.toLanguageTags().substringBefore(',').substringBefore('-').ifBlank { null }
+        return locales.toLanguageTags().substringBefore(',').substringBefore('-')
+            .ifBlank { null }
     }
+
+    private fun currentLanguageTag(): String? =
+        readSetting(SettingsSchema.LANGUAGE_TAG)
+            .lowercase()
+            .substringBefore('-')
+            .ifBlank { null }
 
     private fun languageLabel(): String = when (currentLanguageTag()) {
         "tr" -> getString(R.string.settings_language_tr)
@@ -2238,13 +2358,21 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun backupKeep(): Int =
+        readSetting(SettingsSchema.BACKUP_RETENTION)
+            .coerceIn(
+                SettingsSchema.BACKUP_RETENTION_MIN,
+                SettingsSchema.BACKUP_RETENTION_MAX
+            )
+
     private fun confirmPruneBackups(onDone: (() -> Unit)? = null) {
+        val keep = backupKeep()
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.confirm_prune_backups)
-            .setMessage(R.string.confirm_prune_backups_msg)
+            .setMessage(getString(R.string.confirm_prune_backups_msg_keep, keep))
             .setPositiveButton(R.string.prune_backups) { _, _ ->
                 lifecycleScope.launch {
-                    val count = mover.pruneBackups(BACKUP_KEEP)
+                    val count = mover.pruneBackups(backupKeep())
                     toast(
                         if (count > 0) getString(R.string.pruned_backups, count)
                         else getString(R.string.no_backup)

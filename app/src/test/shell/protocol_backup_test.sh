@@ -176,7 +176,7 @@ verify_backup_dir "$SAFETY_BACKUP_DIR" >/dev/null 2>&1 \
 # --- 4. Protocol lifecycle, journal and exit codes -------------------------
 HELPER="${TMP}/protocol_helper.sh"
 cat > "$HELPER" <<'HELPER_EOF'
-#!/system/bin/sh
+#!/bin/sh
 . "$COMMON_SH"
 stop_pkg() { return 0; }
 get_uid() { [ "${FAIL_PERMS:-0}" = "1" ] && return 0; echo 12345; }
@@ -393,40 +393,40 @@ fi
 STUB_BIN="${TMP}/bin"
 mkdir -p "$STUB_BIN"
 cat > "${STUB_BIN}/id" <<'STUB'
-#!/system/bin/sh
+#!/bin/sh
 case "${1:-}" in
     -u) echo 0 ;;
     *) echo "uid=0(root) gid=0(root)" ;;
 esac
 STUB
 cat > "${STUB_BIN}/dumpsys" <<'STUB'
-#!/system/bin/sh
+#!/bin/sh
 if [ -n "${TRESTLE_TEST_DATA_DIR:-}" ]; then
     printf '  dataDir=%s\n' "$TRESTLE_TEST_DATA_DIR"
 fi
 STUB
 cat > "${STUB_BIN}/pm" <<'STUB'
-#!/system/bin/sh
+#!/bin/sh
 exit 0
 STUB
 cat > "${STUB_BIN}/chown" <<'STUB'
-#!/system/bin/sh
+#!/bin/sh
 exit 0
 STUB
 cat > "${STUB_BIN}/am" <<'STUB'
-#!/system/bin/sh
+#!/bin/sh
 exit 0
 STUB
 cat > "${STUB_BIN}/input" <<'STUB'
-#!/system/bin/sh
+#!/bin/sh
 exit 0
 STUB
 cat > "${STUB_BIN}/sleep" <<'STUB'
-#!/system/bin/sh
+#!/bin/sh
 exit 0
 STUB
 cat > "${STUB_BIN}/pidof" <<'STUB'
-#!/system/bin/sh
+#!/bin/sh
 exit 1
 STUB
 chmod 755 "$STUB_BIN"/*

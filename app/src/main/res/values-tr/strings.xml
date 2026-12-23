@@ -159,7 +159,7 @@
     <string name="icon_switch_failed">Uygulama simgesi değiştirilemedi. Mevcut simge korundu.</string>
     <string name="icon_switch_pending">Bazı başlatıcılar simgeyi birkaç saniye sonra veya ana ekrana dönünce günceller.</string>
     <string name="icon_switch_blocked">Simgeyi değiştirmeden önce etkin aktarımı veya geri yüklemeyi bitirin.</string>
-    <string name="settings_trestle_import">Trestle'dan içe aktar</string>
+    <string name="settings_trestle_import">Trestle\'dan içe aktar</string>
     <string name="trestle_import_desc">Eski Trestle uygulamasındaki ayarları, geçmişi ve yedekleri oku. Eski uygulama verisi asla değiştirilmez.</string>
     <string name="trestle_status_checking">Trestle verileri denetleniyor…</string>
     <string name="trestle_status_missing">Bu cihazda eski Trestle verisi bulunamadı.</string>
@@ -171,7 +171,7 @@
     <string name="trestle_status_success_repeat">Daha önce içe aktarıldı: %1$d ayar, %2$d geçmiş satırı, %3$d eski geçmiş satırı ve %4$d yedek.</string>
     <string name="trestle_status_failed">İçe aktarma başarısız. Eski Trestle verisi değişmedi; root erişimi ve depolama hazır olduğunda yeniden dene.</string>
     <string name="trestle_status_backups_skipped"> %1$d eksik veya güvensiz yedek atlandı.</string>
-    <string name="trestle_import_button">Trestle'dan içe aktar</string>
+    <string name="trestle_import_button">Trestle\'dan içe aktar</string>
     <string name="trestle_retry_button">İçe aktarmayı yeniden dene</string>
     <string name="trestle_reimport_button">Yeniden içe aktar</string>
     <string name="trestle_skip_button">Şimdi değil</string>

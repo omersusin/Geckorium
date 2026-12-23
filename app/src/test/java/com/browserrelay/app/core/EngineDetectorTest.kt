@@ -8,6 +8,18 @@ import org.junit.Test
 class EngineDetectorTest {
 
     @Test
+    fun sideravenForkIsClassifiedFromNativeMarkers() {
+        assertEquals(
+            BrowserType.GECKO,
+            EngineDetector.score(
+                "app.sideraven.browser",
+                "Sideraven",
+                setOf(ApkMarker.XUL)
+            )
+        )
+    }
+
+    @Test
     fun strongNativeLibraryDecidesEngine() {
         assertEquals(
             BrowserType.GECKO,

@@ -162,14 +162,20 @@ object BrowserCatalog {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$scheme://example.com"))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
             val resolved = runCatching {
+                // Plain web-link queries are filtered by the platform down to
+                // the current default browser. MATCH_ALL prevents that filter
+                // so the picker also surfaces newly installed browser forks
+                // that are already visible through the <queries> declaration.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     pm.queryIntentActivities(
                         intent,
-                        PackageManager.ResolveInfoFlags.of(0)
+                        PackageManager.ResolveInfoFlags.of(
+                            PackageManager.MATCH_ALL.toLong()
+                        )
                     )
                 } else {
                     @Suppress("DEPRECATION")
-                    pm.queryIntentActivities(intent, 0)
+                    pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
                 }
             }.getOrDefault(emptyList())
             resolved.forEach { info ->

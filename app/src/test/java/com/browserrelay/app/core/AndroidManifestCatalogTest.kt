@@ -27,6 +27,35 @@ class AndroidManifestCatalogTest {
     }
 
     @Test
+    fun manifestQueriesMatchWebBrowserIntentShape() {
+        val manifest = manifestFile().readText()
+        val queries = manifest.substringAfter("<queries>", "").substringBefore("</queries>")
+        val webIntents = queries.split("<intent>")
+            .drop(1)
+            .map { it.substringBefore("</intent>") }
+            .filter { it.contains("android.intent.category.BROWSABLE") }
+        assertEquals("Expected http and https web queries", 2, webIntents.size)
+        listOf("https", "http").forEach { scheme ->
+            val match = webIntents.firstOrNull {
+                it.contains("""android:scheme="$scheme"""")
+            }
+            assertTrue("Missing <queries> intent for $scheme", match != null)
+            assertTrue(
+                "Web query for $scheme missing VIEW action",
+                match!!.contains("android.intent.action.VIEW")
+            )
+            assertTrue(
+                "Web query for $scheme missing BROWSABLE category",
+                match.contains("android.intent.category.BROWSABLE")
+            )
+            assertTrue(
+                "Web query for $scheme must not add a MIME type that hides browsers",
+                !match.contains("android:mimeType")
+            )
+        }
+    }
+
+    @Test
     fun waterfoxAndForkPackagesAreDeclared() {
         val manifest = manifestFile().readText()
         listOf(

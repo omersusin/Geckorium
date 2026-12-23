@@ -1,4 +1,4 @@
-#  Browser Relay — ProGuard / R8 Rules
+#  Geckorium — ProGuard / R8 Rules
 # ============================================================
 
 # JSON support
@@ -9,20 +9,20 @@
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
 
 # ---- Model classes ----
--keepclassmembers class com.browserrelay.app.model.** { *; }
--keep class com.browserrelay.app.model.** { *; }
+-keepclassmembers class com.omersusin.geckorium.model.** { *; }
+-keep class com.omersusin.geckorium.model.** { *; }
 
 # ViewBinding
--keep class com.browserrelay.app.databinding.** { *; }
+-keep class com.omersusin.geckorium.databinding.** { *; }
 
 # The Firefox Account bridge is launched by name with app_process. R8 must keep
 # its class name and static main() even though no Java code calls it directly.
--keep class com.browserrelay.app.core.FxaKeystoreBridge { *; }
+-keep class com.omersusin.geckorium.core.FxaKeystoreBridge { *; }
 
 # Shizuku UserService classes are loaded by name from a different process.
--keep class com.browserrelay.app.root.ShellUserService { *; }
--keep class com.browserrelay.app.IShellService { *; }
--keep class com.browserrelay.app.IShellService$* { *; }
+-keep class com.omersusin.geckorium.root.ShellUserService { *; }
+-keep class com.omersusin.geckorium.IShellService { *; }
+-keep class com.omersusin.geckorium.IShellService$* { *; }
 -keep class rikka.shizuku.** { *; }
 
 # Pure-Java LevelDB/Snappy used for extension storage conversion.

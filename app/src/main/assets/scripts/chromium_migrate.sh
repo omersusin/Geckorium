@@ -4,14 +4,14 @@
 # ============================================================
 SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
 if [ -z "$SCRIPT_DIR" ]; then
-    SCRIPT_DIR="/data/local/tmp/browser_relay/scripts"
+    SCRIPT_DIR="/data/local/tmp/geckorium/scripts"
 fi
 . "${SCRIPT_DIR}/common.sh"
 
 SRC="$1"
 DST="$2"
 # $3 = account (unused for Chromium), $4 = extensions, $5 = open tabs,
-# $6 = Trestle package, $7 = Trestle APK, $8 = history, $9 = bookmarks,
+# $6 = Geckorium package, $7 = Geckorium APK, $8 = history, $9 = bookmarks,
 # $10 = cookies, $11 = passwords
 MIGRATE_ACCOUNT="${3:-1}"
 MIGRATE_EXTENSIONS="${4:-1}"
@@ -189,7 +189,7 @@ ensure_chromium_profile() {
     # failure mode as Gecko's old migrator.* profiles.
     log_error "TARGET PROFILE NOT INITIALIZED: $pkg"
     log_error "Open $pkg once and finish its first-run/setup screen, then run this migration again."
-    log_error "Trestle stopped before copying data into an unused profile."
+    log_error "Geckorium stopped before copying data into an unused profile."
     G_PROFILE=""
     return 1
 }
@@ -313,7 +313,7 @@ main() {
     # transplanted file makes Chromium drop protected settings.
     local pref_backup_ok=1
     if [ -f "${dst_profile}/Preferences" ]; then
-        if ! cp -f "${dst_profile}/Preferences" "${dst_profile}/Preferences.trestle-target" 2>/dev/null; then
+        if ! cp -f "${dst_profile}/Preferences" "${dst_profile}/Preferences.geckorium-target" 2>/dev/null; then
             pref_backup_ok=0
         fi
     fi
@@ -475,7 +475,7 @@ main() {
         check_protocol_control
         if [ -f "$jf" ] && grep -Fq "$SRC" "$jf" 2>/dev/null; then
             cp -f "$jf" "${jf}.bak" 2>/dev/null || true
-            local staged_jf="${jf}.trestle-new"
+            local staged_jf="${jf}.geckorium-new"
             rm -f "$staged_jf" 2>/dev/null
             if ! cp -f "$jf" "$staged_jf" 2>/dev/null; then
                 json_patch_failed=1

@@ -5,7 +5,7 @@
 
 # Allow tests to source this file with an isolated work/log directory. The
 # migration scripts never set these variables, so production paths are kept.
-WORK_DIR="${WORK_DIR:-/data/local/tmp/browser_relay}"
+WORK_DIR="${WORK_DIR:-/data/local/tmp/geckorium}"
 LOG_FILE="${LOG_FILE:-${WORK_DIR}/migration.log}"
 JOURNAL_FILE="${JOURNAL_FILE:-${WORK_DIR}/journal.tsv}"
 EXTENSION_SELECTION_FILE="${EXTENSION_SELECTION_FILE:-${WORK_DIR}/extension_selection.tsv}"
@@ -241,7 +241,7 @@ protocol_init() {
     epoch=$(date +%s 2>/dev/null || echo 0)
     stamp=$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown)
     id="transfer_${stamp}_$$"
-    journal_append "$(printf 'TRESTLE_JOURNAL_V1\t%s\t%s\t%s\t%s\t%s' \
+    journal_append "$(printf 'GECKORIUM_JOURNAL_V1\t%s\t%s\t%s\t%s\t%s' \
         "$id" "$epoch" "${SRC:-}" "${DST:-}" "$engine")"
     emit_event 0 "START" "TRANSFER" "${SRC:-}" "RUNNING" 0
 }
@@ -516,7 +516,7 @@ sed_replace_literal() {
     pattern=$(sed_regex_escape "$from") || return 1
     replacement=$(sed_replacement_escape "$to") || return 1
     [ -n "$pattern" ] || return 0
-    tmp="${file}.trestle-sed.$$"
+    tmp="${file}.geckorium-sed.$$"
     rm -f "$tmp" 2>/dev/null
     if ! sed "s#${pattern}#${replacement}#g" "$file" > "$tmp" 2>/dev/null; then
         rm -f "$tmp" 2>/dev/null
@@ -588,7 +588,7 @@ atomic_replace_pairs() {
         return 2
     fi
     mkdir -p "$WORK_DIR" 2>/dev/null || true
-    local list="${WORK_DIR}/.trestle_swap.$$"
+    local list="${WORK_DIR}/.geckorium_swap.$$"
     : > "$list" 2>/dev/null || {
         log_error "Could not prepare swap: $desc"
         return 2
@@ -609,7 +609,7 @@ atomic_replace_pairs() {
     local old failed=0
     while IFS="$(printf '\t')" read -r stage dst; do
         [ -n "$dst" ] || continue
-        old="${dst}.trestle-old"
+        old="${dst}.geckorium-old"
         rm -rf "$old" 2>/dev/null
         if [ -e "$dst" ] || [ -L "$dst" ]; then
             if ! mv -f "$dst" "$old" 2>/dev/null; then
@@ -634,7 +634,7 @@ atomic_replace_pairs() {
     if [ "$failed" -ne 0 ]; then
         while IFS="$(printf '\t')" read -r stage dst; do
             [ -n "$dst" ] || continue
-            old="${dst}.trestle-old"
+            old="${dst}.geckorium-old"
             if [ -e "$old" ] || [ -L "$old" ]; then
                 rm -rf "$dst" 2>/dev/null
                 mv -f "$old" "$dst" 2>/dev/null || \
@@ -650,7 +650,7 @@ atomic_replace_pairs() {
 
     while IFS="$(printf '\t')" read -r stage dst; do
         [ -n "$dst" ] || continue
-        rm -rf "${dst}.trestle-old" 2>/dev/null
+        rm -rf "${dst}.geckorium-old" 2>/dev/null
     done < "$list"
     rm -f "$list" 2>/dev/null
     return 0
@@ -672,7 +672,7 @@ safe_cp() {
         protocol_item_failed "FILE" "$desc"
         return 2
     fi
-    local staged="${dst}.trestle-new"
+    local staged="${dst}.geckorium-new"
     rm -rf "$staged" 2>/dev/null
     if [ -d "$src" ]; then
         mkdir -p "$staged" 2>/dev/null || {
@@ -751,7 +751,7 @@ copy_db_with_sidecars() {
         protocol_item_failed "DB" "$desc"
         return 2
     fi
-    local staged="${dst}.trestle-new"
+    local staged="${dst}.geckorium-new"
     rm -f "$staged" "${staged}-wal" "${staged}-shm" "${staged}-journal" 2>/dev/null
     if ! cp -f "$src" "$staged" 2>/dev/null; then
         rm -f "$staged" 2>/dev/null
@@ -881,7 +881,7 @@ gecko_merge_prefs_xml() {
     grep -q '<map' "$src" 2>/dev/null || return 1
     grep -q '</map>' "$src" 2>/dev/null || return 1
     local header="<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"
-    local tmp="${out}.trestle-tmp.$$"
+    local tmp="${out}.geckorium-tmp.$$"
     rm -f "$tmp" 2>/dev/null
     awk -v skip="$skip" -v srcfile="$src" -v dstfile="$dst" -v header="$header" '
         function store(key, block, is_src) {
@@ -975,7 +975,7 @@ gecko_merge_prefs_xml() {
 gecko_merge_prefs_js() {
     local src="$1" dst="$2" out="$3"
     [ -f "$src" ] || return 1
-    local tmp="${out}.trestle-tmp.$$"
+    local tmp="${out}.geckorium-tmp.$$"
     rm -f "$tmp" 2>/dev/null
     awk -v srcfile="$src" -v dstfile="$dst" '
         function wanted(k) {
@@ -1077,8 +1077,8 @@ gecko_copy_logins_if_safe() {
         protocol_item_failed "AUTH" "passwords"
         return 2
     fi
-    local staged_logins="${dst_logins}.trestle-new"
-    local staged_key4="${dst_key4}.trestle-new"
+    local staged_logins="${dst_logins}.geckorium-new"
+    local staged_key4="${dst_key4}.geckorium-new"
     local sfx
     rm -f "$staged_logins" "$staged_key4" "${staged_key4}-wal" \
         "${staged_key4}-shm" "${staged_key4}-journal" 2>/dev/null
@@ -1159,37 +1159,37 @@ stage_gecko_merge_db() {
     fi
 
     for sfx in "" "-wal" "-shm" "-journal"; do
-        rm -f "${dst}.trestle-src${sfx}" 2>/dev/null
+        rm -f "${dst}.geckorium-src${sfx}" 2>/dev/null
     done
 
-    if ! cp -f "$src" "${dst}.trestle-src" 2>/dev/null; then
+    if ! cp -f "$src" "${dst}.geckorium-src" 2>/dev/null; then
         log_error "Could not stage $kind for merge; target database preserved"
         return 1
     fi
     for sfx in "-wal" "-shm" "-journal"; do
         if [ -e "${src}${sfx}" ]; then
-            if ! cp -f "${src}${sfx}" "${dst}.trestle-src${sfx}" 2>/dev/null; then
-                rm -f "${dst}.trestle-src" "${dst}.trestle-src-wal" \
-                    "${dst}.trestle-src-shm" "${dst}.trestle-src-journal" 2>/dev/null
+            if ! cp -f "${src}${sfx}" "${dst}.geckorium-src${sfx}" 2>/dev/null; then
+                rm -f "${dst}.geckorium-src" "${dst}.geckorium-src-wal" \
+                    "${dst}.geckorium-src-shm" "${dst}.geckorium-src-journal" 2>/dev/null
                 log_error "Could not stage $kind${sfx} for merge; target database preserved"
                 return 1
             fi
         fi
     done
 
-    if [ ! -s "${dst}.trestle-src" ]; then
-        rm -f "${dst}.trestle-src" 2>/dev/null
+    if [ ! -s "${dst}.geckorium-src" ]; then
+        rm -f "${dst}.geckorium-src" 2>/dev/null
         log_error "Staged $kind is empty; target database preserved"
         return 1
     fi
 
-    if ! printf '%s\t%s\t%s\n' "$kind" "${dst}.trestle-src" "$dst" >> "$MERGE_MANIFEST" 2>/dev/null; then
-        rm -f "${dst}.trestle-src" "${dst}.trestle-src-wal" \
-            "${dst}.trestle-src-shm" "${dst}.trestle-src-journal" 2>/dev/null
+    if ! printf '%s\t%s\t%s\n' "$kind" "${dst}.geckorium-src" "$dst" >> "$MERGE_MANIFEST" 2>/dev/null; then
+        rm -f "${dst}.geckorium-src" "${dst}.geckorium-src-wal" \
+            "${dst}.geckorium-src-shm" "${dst}.geckorium-src-journal" 2>/dev/null
         log_error "Could not record $kind for merge; target database preserved"
         return 1
     fi
-    log_info "Staged for merge: $kind ($(stat -c %s "${dst}.trestle-src" 2>/dev/null || echo '?') bytes)"
+    log_info "Staged for merge: $kind ($(stat -c %s "${dst}.geckorium-src" 2>/dev/null || echo '?') bytes)"
     return 0
 }
 
@@ -1208,7 +1208,7 @@ replace_path_transactionally() {
         log_error "Staging failed: $desc (target preserved)"
         return 2
     fi
-    local staged="${dst}.trestle-new"
+    local staged="${dst}.geckorium-new"
     rm -rf "$staged" 2>/dev/null
     if [ -d "$src" ]; then
         # Check cp directly. mkdir creates $staged even when the copy fails,
@@ -1367,8 +1367,8 @@ package_name_is_valid() {
 
 target_path_allowed() {
     local pkg="$1" path="$2" allow_equal="${3:-0}"
-    if [ -n "${TRESTLE_ALLOWED_TARGET_ROOT:-}" ]; then
-        path_within_root "$path" "$TRESTLE_ALLOWED_TARGET_ROOT" "$allow_equal"
+    if [ -n "${GECKORIUM_ALLOWED_TARGET_ROOT:-}" ]; then
+        path_within_root "$path" "$GECKORIUM_ALLOWED_TARGET_ROOT" "$allow_equal"
         return $?
     fi
     path_within_root "$path" "/data/data/${pkg}" "$allow_equal" || \
@@ -1377,8 +1377,8 @@ target_path_allowed() {
 
 target_root_for_path() {
     local pkg="$1" path="$2"
-    if [ -n "${TRESTLE_ALLOWED_TARGET_ROOT:-}" ]; then
-        printf '%s' "$TRESTLE_ALLOWED_TARGET_ROOT"
+    if [ -n "${GECKORIUM_ALLOWED_TARGET_ROOT:-}" ]; then
+        printf '%s' "$GECKORIUM_ALLOWED_TARGET_ROOT"
     elif path_within_root "$path" "/data/data/${pkg}" 1; then
         printf '%s' "/data/data/${pkg}"
     else
@@ -1504,10 +1504,10 @@ save_manifest() {
     esac
 
     local manifest="${BACKUP_DIR}/manifest.txt"
-    local tmp="${manifest}.trestle-tmp.$$"
+    local tmp="${manifest}.geckorium-tmp.$$"
     rm -f "$tmp" 2>/dev/null
     if ! {
-        printf 'SCHEMA=TRESTLE_BACKUP_V2\n'
+        printf 'SCHEMA=GECKORIUM_BACKUP_V2\n'
         printf 'BACKUP_ID=%s\n' "$backup_id"
         printf 'CREATED_AT_MS=%s\n' "$created_ms"
         printf 'TARGET=%s\n' "$target"
@@ -1756,7 +1756,8 @@ verify_manifest_values() {
     fi
 
     if grep -q '^SCHEMA=' "$manifest" 2>/dev/null; then
-        if [ "$schema" != "TRESTLE_BACKUP_V2" ]; then
+        if [ "$schema" != "GECKORIUM_BACKUP_V2" ] && \
+           [ "$schema" != "TRESTLE_BACKUP_V2" ]; then
             log_error "Unsupported backup schema"
             return 1
         fi
@@ -2099,8 +2100,8 @@ perform_rollback() {
     stop_pkg "$target_pkg"
     # Stage beside the destination and swap only on success, so a failed
     # or interrupted copy never leaves the target gutted.
-    local stage="${restore_to}.trestle-stage"
-    local old_dir="${restore_to}.trestle-old"
+    local stage="${restore_to}.geckorium-stage"
+    local old_dir="${restore_to}.geckorium-old"
     rm -rf "$stage" "$old_dir" 2>/dev/null
     if ! mkdir -p "$stage" 2>/dev/null; then
         log_error "Could not create rollback staging directory for $restore_to"

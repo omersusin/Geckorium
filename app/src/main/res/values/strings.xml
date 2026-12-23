@@ -1,9 +1,9 @@
 <resources>
-    <string name="app_name">Trestle</string>
+    <string name="app_name">Geckorium</string>
     <string name="app_description">Move your browser. Keep your rhythm.</string>
 
     <!-- Home -->
-    <string name="brand">TRESTLE</string>
+    <string name="brand">GECKORIUM</string>
     <string name="home_title">Move everything.\nKeep the feel.</string>
     <string name="home_subtitle">Bookmarks, history, open tabs, extensions and site sessions move with you. On this device only.</string>
     <string name="home_lede">Choose a source and a target browser.</string>
@@ -64,8 +64,8 @@
     <string name="account_secure">Firefox Account found · Keystore-protected, will be unlocked during migration</string>
     <string name="account_disabled">Turn on to keep the target signed in</string>
     <string name="account_note_release">Release and Beta store the account in a plain-text preference, so it can be moved.</string>
-    <string name="account_note_fallback">Nightly keeps a plain-text account backup. Trestle prefers the live Keystore account and falls back to this copy only if unlocking fails.</string>
-    <string name="account_note_secure">Trestle reads this account under Nightly’s app identity during migration. Keep the device unlocked; no key or token leaves the device.</string>
+    <string name="account_note_fallback">Nightly keeps a plain-text account backup. Geckorium prefers the live Keystore account and falls back to this copy only if unlocking fails.</string>
+    <string name="account_note_secure">Geckorium reads this account under Nightly’s app identity during migration. Keep the device unlocked; no key or token leaves the device.</string>
     <string name="account_toggle">Copy account state</string>
     <string name="account_not_applicable">Account transfer only works between Firefox-engine browsers.</string>
     <string name="review">Review migration</string>
@@ -158,7 +158,7 @@
     <string name="settings_backups">Backups</string>
     <string name="settings_backups_count">%1$d backup(s) found</string>
     <string name="settings_delete_backups">Delete all backups</string>
-    <string name="settings_delete_backups_desc">This only removes copies made by Trestle.</string>
+    <string name="settings_delete_backups_desc">This only removes copies made by Geckorium.</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_root_ready">Root ready</string>
@@ -187,7 +187,7 @@
     <string name="no_backup">No backup found.</string>
     <string name="deleted_backups">Deleted %1$d backup(s).</string>
     <string name="report_not_found">Report not found.</string>
-    <string name="share_report_subject">Trestle extension report</string>
+    <string name="share_report_subject">Geckorium extension report</string>
     <string name="share_report_text">Extension migration report</string>
 
     <!-- Errors and status -->
@@ -203,7 +203,7 @@
     <string name="shizuku_not_installed">Shizuku is not installed or not running.</string>
     <string name="shizuku_permission_denied">Shizuku permission was not granted.</string>
     <string name="shizuku_adb_warning">Shizuku is running in ADB mode (UID 2000). It cannot read app-private browser data. Use root or start Shizuku with root.</string>
-    <string name="root_request_hint">Grant root permission to Trestle when prompted.</string>
+    <string name="root_request_hint">Grant root permission to Geckorium when prompted.</string>
     <string name="access_uid">UID %1$d</string>
     <string name="route_summary">%1$s → %2$s</string>
     <string name="not_available">Not available</string>
@@ -233,12 +233,12 @@
     <string name="account_help_open">Open Firefox Beta</string>
     <string name="account_help_open_app">Open %1$s</string>
     <string name="account_help_learn">How this works</string>
-    <string name="account_help_title">How Trestle moves a protected account</string>
-    <string name="account_help_body">Nightly stores the signed-in Firefox Account in Android Keystore, encrypted with a key bound to Nightly’s app identity. During migration Trestle briefly runs a small reader under that identity, decrypts the account in place, and writes it to the target browser. The key never leaves the device, and Trestle never writes the account token to its log.</string>
+    <string name="account_help_title">How Geckorium moves a protected account</string>
+    <string name="account_help_body">Nightly stores the signed-in Firefox Account in Android Keystore, encrypted with a key bound to Nightly’s app identity. During migration Geckorium briefly runs a small reader under that identity, decrypts the account in place, and writes it to the target browser. The key never leaves the device, and Geckorium never writes the account token to its log.</string>
     <string name="account_help_ok">Got it</string>
     <string name="help_title">A quiet, local transfer</string>
-    <string name="help_body">Trestle copies browser data directly between installed apps. It never uploads anything. Use the options on the review screen to choose tabs, extensions and account state. If a transfer goes wrong, the target profile backup stays private on this device and can be restored from the result screen or Settings.</string>
-    <string name="about_version">Trestle %1$s</string>
+    <string name="help_body">Geckorium copies browser data directly between installed apps. It never uploads anything. Use the options on the review screen to choose tabs, extensions and account state. If a transfer goes wrong, the target profile backup stays private on this device and can be restored from the result screen or Settings.</string>
+    <string name="about_version">Geckorium %1$s</string>
 
 
     <string name="settings_appearance">Appearance</string>
@@ -274,7 +274,7 @@
     <!-- Ongoing transfer notification -->
     <string name="notification_channel_name">Profile transfer</string>
     <string name="notification_channel_description">Keeps a transfer running while you switch apps.</string>
-    <string name="notification_work_title">Trestle is working</string>
+    <string name="notification_work_title">Geckorium is working</string>
     <string name="notification_work_migrating">Migrating browser data on this device</string>
     <string name="notification_work_restoring">Restoring a browser backup on this device</string>
 </resources>

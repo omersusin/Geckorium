@@ -6,7 +6,7 @@
     android:background="@color/md_background"
     android:orientation="vertical">
 
-    <!-- Quiet masthead: trestle mark, serif wordmark, secondary actions. -->
+    <!-- Quiet masthead: geckorium mark, serif wordmark, secondary actions. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -20,7 +20,7 @@
             android:layout_width="21dp"
             android:layout_height="21dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_trestle"
+            android:src="@drawable/ic_geckorium"
             app:tint="@color/md_primary" />
 
         <TextView
@@ -40,7 +40,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnHistory"
-            style="@style/Widget.BrowserRelay.IconButton"
+            style="@style/Widget.Geckorium.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/history_title"
@@ -50,7 +50,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnHomeSettings"
-            style="@style/Widget.BrowserRelay.IconButton"
+            style="@style/Widget.Geckorium.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/menu"
@@ -80,7 +80,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/hero_eyebrow"
-                android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow" />
+                android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -151,7 +151,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnAccess"
-                    style="@style/Widget.BrowserRelay.Button.Text"
+                    style="@style/Widget.Geckorium.Button.Text"
                     android:layout_width="wrap_content"
                     android:layout_height="48dp"
                     android:minWidth="0dp"
@@ -216,7 +216,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/source"
-                                android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+                                android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
                                 android:textColor="@color/md_on_surface_variant" />
 
                             <TextView
@@ -266,7 +266,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSwap"
-                            style="@style/Widget.BrowserRelay.IconButton"
+                            style="@style/Widget.Geckorium.IconButton"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:layout_gravity="end|center_vertical"
@@ -323,7 +323,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/target"
-                                android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+                                android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
                                 android:textColor="@color/md_on_surface_variant" />
 
                             <TextView
@@ -813,7 +813,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnReview"
-            style="@style/Widget.BrowserRelay.Button"
+            style="@style/Widget.Geckorium.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="54dp"

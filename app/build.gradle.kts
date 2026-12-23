@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.browserrelay.app"
+    namespace = "com.omersusin.geckorium"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.browserrelay.app"
+        applicationId = "com.omersusin.geckorium"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "2.6.0"
+        versionCode = 26
+        versionName = "3.0.0"
     }
 
     // Release signing material never lives in the repository. CI generates an

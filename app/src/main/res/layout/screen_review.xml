@@ -17,7 +17,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnReviewBack"
-            style="@style/Widget.BrowserRelay.IconButton"
+            style="@style/Widget.Geckorium.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/back"
@@ -73,7 +73,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/route_slip"
-                android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow" />
+                android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -148,7 +148,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/source"
-                                android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+                                android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
                                 android:textColor="@color/md_on_surface_variant" />
 
                             <TextView
@@ -240,7 +240,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/target"
-                                android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+                                android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
                                 android:textColor="@color/md_on_surface_variant" />
 
                             <TextView
@@ -333,7 +333,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/manifest_eyebrow"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow" />
+                    android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow" />
 
                 <View
                     android:layout_width="0dp"
@@ -711,7 +711,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAccountHelp"
-                        style="@style/Widget.BrowserRelay.Button.Text"
+                        style="@style/Widget.Geckorium.Button.Text"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
@@ -790,7 +790,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnStart"
-                style="@style/Widget.BrowserRelay.Button"
+                style="@style/Widget.Geckorium.Button"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -801,7 +801,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnReviewCancel"
-                style="@style/Widget.BrowserRelay.IconButton"
+                style="@style/Widget.Geckorium.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:layout_marginStart="6dp"

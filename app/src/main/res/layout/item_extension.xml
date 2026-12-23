@@ -54,7 +54,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="2"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Label"
                     android:textSize="14sp" />
 
                 <TextView
@@ -63,7 +63,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:fontFamily="monospace"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Body"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -87,13 +87,13 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="52dp"
             android:layout_marginTop="8dp"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Mono"
+            android:textAppearance="@style/TextAppearance.Geckorium.Mono"
             android:textSize="11sp"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnExtStore"
-            style="@style/Widget.BrowserRelay.Button.Text"
+            style="@style/Widget.Geckorium.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="40dp"

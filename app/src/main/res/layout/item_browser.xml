@@ -52,7 +52,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
+                android:textAppearance="@style/TextAppearance.Geckorium.Label"
                 android:textSize="14sp" />
 
             <TextView
@@ -63,7 +63,7 @@
                 android:ellipsize="end"
                 android:fontFamily="monospace"
                 android:maxLines="1"
-                android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+                android:textAppearance="@style/TextAppearance.Geckorium.Body"
                 android:textSize="11sp" />
 
             <TextView

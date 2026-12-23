@@ -26,7 +26,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/pick_browser"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Headline"
+            android:textAppearance="@style/TextAppearance.Geckorium.Headline"
             android:textSize="26sp" />
 
         <TextView
@@ -34,7 +34,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
             android:text="@string/installed_browsers"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
             android:textSize="12sp" />
 
         <com.google.android.material.textfield.TextInputLayout
@@ -92,7 +92,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/other_package"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+            android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
             android:textColor="@color/md_on_surface_variant" />
 
         <com.google.android.material.textfield.TextInputLayout
@@ -116,7 +116,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAddCustom"
-            style="@style/Widget.BrowserRelay.Button.Outlined"
+            style="@style/Widget.Geckorium.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
@@ -127,7 +127,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCancelPicker"
-            style="@style/Widget.BrowserRelay.Button.Text"
+            style="@style/Widget.Geckorium.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"

@@ -20,14 +20,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/brand"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow" />
+            android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="@string/progress_title"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Title"
+            android:textAppearance="@style/TextAppearance.Geckorium.Title"
             android:textSize="24sp" />
 
         <TextView
@@ -35,7 +35,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:text="@string/progress_subtitle"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
             android:textSize="13sp" />
 
         <com.google.android.material.loadingindicator.LoadingIndicator
@@ -59,7 +59,7 @@
             android:layout_marginTop="14dp"
             android:gravity="center"
             android:text="@string/progress_percent"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Display"
+            android:textAppearance="@style/TextAppearance.Geckorium.Display"
             android:textColor="@color/md_on_background"
             android:textSize="40sp" />
 
@@ -70,7 +70,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="@string/progress_preparing"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Title"
+            android:textAppearance="@style/TextAppearance.Geckorium.Title"
             android:textSize="16sp" />
 
         <TextView
@@ -80,7 +80,7 @@
             android:layout_marginTop="4dp"
             android:gravity="center"
             android:text="@string/progress_step"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
             android:textSize="12sp" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -102,7 +102,7 @@
             android:layout_marginTop="14dp"
             android:gravity="center"
             android:text="@string/do_not_close"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
             android:textSize="12sp" />
 
         <com.google.android.material.card.MaterialCardView
@@ -140,12 +140,12 @@
                         android:layout_marginStart="10dp"
                         android:layout_weight="1"
                         android:text="@string/log_title"
-                        android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
+                        android:textAppearance="@style/TextAppearance.Geckorium.Label"
                         android:textSize="13sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnToggleLog"
-                        style="@style/Widget.BrowserRelay.Button.Text"
+                        style="@style/Widget.Geckorium.Button.Text"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"
@@ -165,7 +165,7 @@
                         android:id="@+id/txtLog"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textAppearance="@style/TextAppearance.BrowserRelay.Mono"
+                        android:textAppearance="@style/TextAppearance.Geckorium.Mono"
                         android:textIsSelectable="true" />
                 </ScrollView>
             </LinearLayout>

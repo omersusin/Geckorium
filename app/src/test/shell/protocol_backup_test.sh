@@ -14,8 +14,8 @@ trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 WORK_DIR="${TMP}/work"
 LOG_FILE="${WORK_DIR}/migration.log"
 mkdir -p "$WORK_DIR"
-TRESTLE_ALLOWED_TARGET_ROOT="$TMP"
-export TRESTLE_ALLOWED_TARGET_ROOT
+GECKORIUM_ALLOWED_TARGET_ROOT="$TMP"
+export GECKORIUM_ALLOWED_TARGET_ROOT
 
 # shellcheck disable=SC1090
 . "$COMMON" >/dev/null 2>&1 || true
@@ -65,7 +65,7 @@ if ( BACKUP_DIR="$B1"; HASH_MODE=full; save_manifest \
     mkbackup_ok=1
 fi
 if [ "$mkbackup_ok" = "1" ]; then pass "v2 manifest saved"; else fail "v2 manifest saved"; fi
-if grep -qx 'SCHEMA=TRESTLE_BACKUP_V2' "${B1}/manifest.txt" &&
+if grep -qx 'SCHEMA=GECKORIUM_BACKUP_V2' "${B1}/manifest.txt" &&
     grep -qx 'BACKUP_ID=backup_20200101_010101' "${B1}/manifest.txt" &&
     grep -qx 'FILE_COUNT=2' "${B1}/manifest.txt" &&
     grep -qx 'TOTAL_BYTES=8' "${B1}/manifest.txt" &&
@@ -120,8 +120,13 @@ expect_fail "manifest traversal path rejected" verify_backup_dir "$B1_TRAV"
 
 B1_SCHEMA="${WORK_DIR}/backup_20200101_010110"
 clone_backup "$B1" "$B1_SCHEMA"
-sed -i "s/^SCHEMA=.*/SCHEMA=TRESTLE_BACKUP_V1/" "${B1_SCHEMA}/manifest.txt"
+sed -i "s/^SCHEMA=.*/SCHEMA=GECKORIUM_BACKUP_V1/" "${B1_SCHEMA}/manifest.txt"
 expect_fail "unsupported schema rejected" verify_backup_dir "$B1_SCHEMA"
+
+B1_LEGACY="${WORK_DIR}/backup_20200101_010111"
+clone_backup "$B1" "$B1_LEGACY"
+sed -i "s/^SCHEMA=GECKORIUM_BACKUP_V2$/SCHEMA=TRESTLE_BACKUP_V2/" "${B1_LEGACY}/manifest.txt"
+expect_ok "legacy Trestle v2 manifest verifies" verify_backup_dir "$B1_LEGACY"
 
 # --- 2. Verified rollback creates a pre-rollback safety backup -------------
 SAFE_DATA="${TMP}/safe_data"
@@ -273,7 +278,7 @@ run_case() {
     out="${base}/stdout.txt"
     err="${base}/stderr.txt"
     COMMON_SH="$COMMON" WORK_DIR="$work" LOG_FILE="$work/migration.log" \
-        TRESTLE_ALLOWED_TARGET_ROOT="$TMP" FIXTURE_BACKUP="$bk" \
+        GECKORIUM_ALLOWED_TARGET_ROOT="$TMP" FIXTURE_BACKUP="$bk" \
         SCENARIO="$scenario" FAIL_FAST="$failfast" FAIL_PERMS="$failperms" \
         sh "$HELPER" >"$out" 2>"$err"
     RC=$?
@@ -302,6 +307,12 @@ if awk -F '\t' '$1 == "END" && $3 == "20" { found = 1 } END { exit !found }' \
     pass "journal records END 20"
 else
     fail "journal records END 20"
+fi
+if head -n 1 "${LAST_WORK}/journal.tsv" 2>/dev/null | \
+    grep -q '^GECKORIUM_JOURNAL_V1'; then
+    pass "journal uses new Geckorium header"
+else
+    fail "journal uses new Geckorium header"
 fi
 
 # fail-fast after target change: rollback restored target, exit 21
@@ -374,7 +385,7 @@ else
 fi
 # A later run in the same workspace archives the interrupted journal first.
 COMMON_SH="$COMMON" WORK_DIR="${LAST_WORK}" LOG_FILE="${LAST_WORK}/migration.log" \
-    TRESTLE_ALLOWED_TARGET_ROOT="$TMP" FIXTURE_BACKUP="${LAST_BACKUP}" \
+    GECKORIUM_ALLOWED_TARGET_ROOT="$TMP" FIXTURE_BACKUP="${LAST_BACKUP}" \
     SCENARIO=validate FAIL_FAST=0 FAIL_PERMS=0 \
     sh "$HELPER" >"${LAST_BASE}/next_out.txt" 2>"${LAST_BASE}/next_err.txt"
 if [ "$(find "${LAST_WORK}" -maxdepth 1 -name 'journal_interrupted_*.tsv' 2>/dev/null | wc -l | tr -d ' ')" -ge 1 ]; then
@@ -401,8 +412,8 @@ esac
 STUB
 cat > "${STUB_BIN}/dumpsys" <<'STUB'
 #!/bin/sh
-if [ -n "${TRESTLE_TEST_DATA_DIR:-}" ]; then
-    printf '  dataDir=%s\n' "$TRESTLE_TEST_DATA_DIR"
+if [ -n "${GECKORIUM_TEST_DATA_DIR:-}" ]; then
+    printf '  dataDir=%s\n' "$GECKORIUM_TEST_DATA_DIR"
 fi
 STUB
 cat > "${STUB_BIN}/pm" <<'STUB'
@@ -449,8 +460,8 @@ make_cli_fixture() {
 run_cli() {
     root="$1" data_override="$2"; shift 2
     work="${root}/work"
-    PATH="$STUB_BIN:$PATH" WORK_DIR="$work" TRESTLE_ALLOWED_TARGET_ROOT="$TMP" \
-        TRESTLE_TEST_DATA_DIR="$data_override" \
+    PATH="$STUB_BIN:$PATH" WORK_DIR="$work" GECKORIUM_ALLOWED_TARGET_ROOT="$TMP" \
+        GECKORIUM_TEST_DATA_DIR="$data_override" \
         sh "$SCRIPTS/rollback.sh" "$@" >"${root}/cli_out.txt" 2>"${root}/cli_err.txt"
     CLI_RC=$?
 }

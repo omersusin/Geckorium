@@ -22,7 +22,7 @@
             android:layout_height="wrap_content"
             android:gravity="center"
             android:text="@string/transfer_receipt"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow" />
+            android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow" />
 
         <FrameLayout
             android:id="@+id/resultShape"
@@ -62,7 +62,7 @@
             android:gravity="center"
             android:lineSpacingMultiplier="1.2"
             android:text="@string/result_success_desc"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
             android:textSize="13sp" />
 
         <!-- Receipt: route and duration, separated by a perforated rule. -->
@@ -180,7 +180,7 @@
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
                         android:text="@string/result_warnings"
-                        android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
+                        android:textAppearance="@style/TextAppearance.Geckorium.Label"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -195,7 +195,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnOpenTarget"
-            style="@style/Widget.BrowserRelay.Button"
+            style="@style/Widget.Geckorium.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
@@ -205,7 +205,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnViewExtensions"
-            style="@style/Widget.BrowserRelay.Button.Tonal"
+            style="@style/Widget.Geckorium.Button.Tonal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
@@ -215,7 +215,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnResultLog"
-            style="@style/Widget.BrowserRelay.Button.Outlined"
+            style="@style/Widget.Geckorium.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
@@ -225,7 +225,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCopyLog"
-            style="@style/Widget.BrowserRelay.Button.Text"
+            style="@style/Widget.Geckorium.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
@@ -235,7 +235,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRestore"
-            style="@style/Widget.BrowserRelay.Button.Outlined"
+            style="@style/Widget.Geckorium.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
@@ -245,7 +245,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnShareReport"
-            style="@style/Widget.BrowserRelay.Button.Text"
+            style="@style/Widget.Geckorium.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
@@ -256,7 +256,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnRetry"
-            style="@style/Widget.BrowserRelay.Button.Outlined"
+            style="@style/Widget.Geckorium.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
@@ -267,7 +267,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnNewMigration"
-            style="@style/Widget.BrowserRelay.Button.Text"
+            style="@style/Widget.Geckorium.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"

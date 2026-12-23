@@ -1,9 +1,9 @@
 <resources>
-    <string name="app_name">Trestle</string>
+    <string name="app_name">Geckorium</string>
     <string name="app_description">Tarayıcını taşı, düzenini koru.</string>
 
     <!-- Home -->
-    <string name="brand">TRESTLE</string>
+    <string name="brand">GECKORIUM</string>
     <string name="home_title">Her şeyi taşı.\nDüzenin kalsın.</string>
     <string name="home_lede">Kaynak ve hedef tarayıcıyı seç.</string>
     <string name="review_lede">Nelerin taşınacağını seç, sonra başlat.</string>
@@ -64,8 +64,8 @@
     <string name="account_secure">Firefox Account bulundu · Keystore korumalı, taşıma sırasında açılacak</string>
     <string name="account_disabled">Hedefin oturumunu açık tutmak için açın</string>
     <string name="account_note_release">Release ve Beta hesabı düz metin tercihinde saklar, bu yüzden taşınabilir.</string>
-    <string name="account_note_fallback">Nightly düz metin bir hesap yedeği tutar. Trestle canlı Keystore hesabını tercih eder; yalnızca açma başarısız olursa bu kopyaya döner.</string>
-    <string name="account_note_secure">Trestle taşıma sırasında bu hesabı Nightly’nin uygulama kimliğiyle okur. Cihazı kilitlemeyin; anahtar veya belirteç cihazdan çıkmaz.</string>
+    <string name="account_note_fallback">Nightly düz metin bir hesap yedeği tutar. Geckorium canlı Keystore hesabını tercih eder; yalnızca açma başarısız olursa bu kopyaya döner.</string>
+    <string name="account_note_secure">Geckorium taşıma sırasında bu hesabı Nightly’nin uygulama kimliğiyle okur. Cihazı kilitlemeyin; anahtar veya belirteç cihazdan çıkmaz.</string>
     <string name="account_toggle">Hesap durumunu kopyala</string>
     <string name="account_not_applicable">Hesap aktarımı yalnızca Firefox motorlu tarayıcılar arasında çalışır.</string>
     <string name="review">Taşımayı gözden geçir</string>
@@ -158,7 +158,7 @@
     <string name="settings_backups">Yedekler</string>
     <string name="settings_backups_count">%1$d yedek bulundu</string>
     <string name="settings_delete_backups">Tüm yedekleri sil</string>
-    <string name="settings_delete_backups_desc">Yalnızca Trestle tarafından oluşturulan kopyaları siler.</string>
+    <string name="settings_delete_backups_desc">Yalnızca Geckorium tarafından oluşturulan kopyaları siler.</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_version">Sürüm %1$s</string>
     <string name="settings_root_ready">Root hazır</string>
@@ -187,7 +187,7 @@
     <string name="no_backup">Yedek bulunamadı.</string>
     <string name="deleted_backups">%1$d yedek silindi.</string>
     <string name="report_not_found">Rapor bulunamadı.</string>
-    <string name="share_report_subject">Trestle uzantı raporu</string>
+    <string name="share_report_subject">Geckorium uzantı raporu</string>
     <string name="share_report_text">Uzantı taşıma raporu</string>
 
     <!-- Errors and status -->
@@ -203,7 +203,7 @@
     <string name="shizuku_not_installed">Shizuku yüklü değil veya çalışmıyor.</string>
     <string name="shizuku_permission_denied">Shizuku izni verilmedi.</string>
     <string name="shizuku_adb_warning">Shizuku ADB modunda (UID 2000) çalışıyor. Uygulamaya özel tarayıcı verilerini okuyamaz. Root kullanın veya Shizuku\'yu root ile başlatın.</string>
-    <string name="root_request_hint">İstendiğinde Trestle uygulamasına root izni verin.</string>
+    <string name="root_request_hint">İstendiğinde Geckorium uygulamasına root izni verin.</string>
     <string name="access_uid">UID %1$d</string>
     <string name="route_summary">%1$s → %2$s</string>
     <string name="not_available">Kullanılamıyor</string>
@@ -233,12 +233,12 @@
     <string name="account_help_open">Firefox Beta’yı aç</string>
     <string name="account_help_open_app">%1$s uygulamasını aç</string>
     <string name="account_help_learn">Nasıl çalışır?</string>
-    <string name="account_help_title">Trestle korumalı hesabı nasıl taşır?</string>
-    <string name="account_help_body">Nightly, oturum açılmış Firefox Account’u Android Keystore’da, Nightly’nin uygulama kimliğine bağlı bir anahtarla şifreli saklar. Trestle taşıma sırasında kısa süreliğine bu kimlikle küçük bir okuyucu çalıştırır, hesabın şifresini yerinde çözer ve hedef tarayıcıya yazar. Anahtar cihazdan çıkmaz ve hesap belirteci günlüğe yazılmaz.</string>
+    <string name="account_help_title">Geckorium korumalı hesabı nasıl taşır?</string>
+    <string name="account_help_body">Nightly, oturum açılmış Firefox Account’u Android Keystore’da, Nightly’nin uygulama kimliğine bağlı bir anahtarla şifreli saklar. Geckorium taşıma sırasında kısa süreliğine bu kimlikle küçük bir okuyucu çalıştırır, hesabın şifresini yerinde çözer ve hedef tarayıcıya yazar. Anahtar cihazdan çıkmaz ve hesap belirteci günlüğe yazılmaz.</string>
     <string name="account_help_ok">Anladım</string>
     <string name="help_title">Sessiz, yerel bir aktarım</string>
-    <string name="help_body">Trestle, tarayıcı verilerini doğrudan yüklü uygulamalar arasında kopyalar. Hiçbir şeyi yüklemez. Sekmeleri, uzantıları ve hesap durumunu inceleme ekranındaki seçeneklerle yönetebilirsin. Bir aktarım ters giderse hedef profil yedeği bu cihazda özel olarak saklanır; sonuç ekranından veya Ayarlar’dan geri yükleyebilirsin.</string>
-    <string name="about_version">Trestle %1$s</string>
+    <string name="help_body">Geckorium, tarayıcı verilerini doğrudan yüklü uygulamalar arasında kopyalar. Hiçbir şeyi yüklemez. Sekmeleri, uzantıları ve hesap durumunu inceleme ekranındaki seçeneklerle yönetebilirsin. Bir aktarım ters giderse hedef profil yedeği bu cihazda özel olarak saklanır; sonuç ekranından veya Ayarlar’dan geri yükleyebilirsin.</string>
+    <string name="about_version">Geckorium %1$s</string>
 
 
     <string name="settings_appearance">Görünüm</string>
@@ -274,7 +274,7 @@
     <!-- Ongoing transfer notification -->
     <string name="notification_channel_name">Profil aktarımı</string>
     <string name="notification_channel_description">Uygulamalar arasında geçerken aktarımın sürmesini sağlar.</string>
-    <string name="notification_work_title">Trestle çalışıyor</string>
+    <string name="notification_work_title">Geckorium çalışıyor</string>
     <string name="notification_work_migrating">Bu cihazda tarayıcı verileri taşınıyor</string>
     <string name="notification_work_restoring">Bu cihazda tarayıcı yedeği geri yükleniyor</string>
 </resources>

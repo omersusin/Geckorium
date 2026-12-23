@@ -22,6 +22,6 @@
         android:layout_marginStart="8dp"
         android:layout_weight="1"
         android:lineSpacingMultiplier="1.15"
-        android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+        android:textAppearance="@style/TextAppearance.Geckorium.Body"
         android:textSize="12sp" />
 </LinearLayout>

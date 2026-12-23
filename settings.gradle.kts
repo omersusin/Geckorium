@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BrowserRelay"
+rootProject.name = "Geckorium"
 include(":app")

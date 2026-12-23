@@ -14,7 +14,7 @@ LOG_FILE="${WORK_DIR}/migration.log"
 mkdir -p "$WORK_DIR"
 # The fixtures live under a private temporary root; verification must reject
 # real paths outside the allowed package root, so point the test seam at TMP.
-TRESTLE_ALLOWED_TARGET_ROOT="$TMP"
+GECKORIUM_ALLOWED_TARGET_ROOT="$TMP"
 # shellcheck disable=SC1090
 . "$COMMON" >/dev/null 2>&1 || true
 

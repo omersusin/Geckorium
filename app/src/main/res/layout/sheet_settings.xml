@@ -25,7 +25,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/settings_title"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Headline"
+            android:textAppearance="@style/TextAppearance.Geckorium.Headline"
             android:textSize="26sp" />
 
         <TextView
@@ -33,7 +33,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/settings_language"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+            android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
             android:textColor="@color/md_on_surface_variant" />
 
         <LinearLayout
@@ -73,7 +73,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/settings_language"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Label"
                     android:textSize="14sp" />
 
                 <TextView
@@ -82,7 +82,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/settings_language_system"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Body"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -99,7 +99,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/settings_appearance"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+            android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
             android:textColor="@color/md_on_surface_variant" />
 
         <LinearLayout
@@ -139,7 +139,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/settings_appearance"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Label"
                     android:textSize="14sp" />
 
                 <TextView
@@ -148,7 +148,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/settings_theme_system"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Body"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -165,7 +165,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/settings_access"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+            android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
             android:textColor="@color/md_on_surface_variant" />
 
         <LinearLayout
@@ -206,7 +206,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/access_checking"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Label"
                     android:textSize="14sp" />
 
                 <TextView
@@ -215,13 +215,13 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/settings_shizuku_desc"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Body"
                     android:textSize="12sp" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSettingsRefresh"
-                style="@style/Widget.BrowserRelay.Button.Text"
+                style="@style/Widget.Geckorium.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:minWidth="0dp"
@@ -235,7 +235,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:text="@string/settings_backups"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+            android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
             android:textColor="@color/md_on_surface_variant" />
 
         <LinearLayout
@@ -273,7 +273,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/settings_backups"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Label"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Label"
                     android:textSize="14sp" />
 
                 <TextView
@@ -281,14 +281,14 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/settings_delete_backups_desc"
-                    android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+                    android:textAppearance="@style/TextAppearance.Geckorium.Body"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnPruneBackups"
-            style="@style/Widget.BrowserRelay.Button.Outlined"
+            style="@style/Widget.Geckorium.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
@@ -298,7 +298,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDeleteBackups"
-            style="@style/Widget.BrowserRelay.Button.Outlined"
+            style="@style/Widget.Geckorium.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -312,7 +312,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             android:text="@string/settings_about"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Eyebrow"
+            android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow"
             android:textColor="@color/md_on_surface_variant" />
 
         <TextView
@@ -322,12 +322,12 @@
             android:layout_marginTop="6dp"
             android:fontFamily="monospace"
             android:text="@string/settings_version"
-            android:textAppearance="@style/TextAppearance.BrowserRelay.Body"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
             android:textSize="12sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCloseSettings"
-            style="@style/Widget.BrowserRelay.Button.Text"
+            style="@style/Widget.Geckorium.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"

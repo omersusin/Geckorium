@@ -98,7 +98,7 @@ jobs:
             -keystore app/keystore.jks \
             -storepass "$PASSWORD" \
             -keypass "$PASSWORD" \
-            -dname "CN=BrowserDataMover, OU=Dev, O=Dev, L=Unknown, ST=Unknown, C=TR"
+            -dname "CN=Geckorium, OU=Dev, O=Dev, L=Unknown, ST=Unknown, C=TR"
           echo "RELEASE_STORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
           echo "RELEASE_KEY_ALIAS=browsermover" >> "$GITHUB_ENV"
           echo "SIGNING_MODE=ephemeral" >> "$GITHUB_ENV"
@@ -110,8 +110,8 @@ jobs:
             echo ""
             echo "To make future CI builds updateable, add the two repository secrets:"
             echo '```'
-            echo "base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/trestle"
-            echo "printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/trestle"
+            echo "base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/Geckorium"
+            echo "printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/Geckorium"
             echo '```'
             echo "The keystore must use alias \`browsermover\` and the same password for the store and key."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -123,7 +123,7 @@ jobs:
     - name: Upload Artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: BrowserDataMover-APKs-${{ env.SIGNING_MODE }}
+        name: Geckorium-APKs-${{ env.SIGNING_MODE }}
         path: |
           app/build/outputs/apk/debug/*.apk
           app/build/outputs/apk/release/*.apk

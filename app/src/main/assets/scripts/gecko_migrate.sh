@@ -5,7 +5,7 @@
 # ============================================================
 SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
 if [ -z "$SCRIPT_DIR" ]; then
-    SCRIPT_DIR="/data/local/tmp/browser_relay/scripts"
+    SCRIPT_DIR="/data/local/tmp/geckorium/scripts"
 fi
 . "${SCRIPT_DIR}/common.sh"
 
@@ -15,19 +15,19 @@ DST="$2"
 #   $3 = copy Firefox Account state (plaintext or Nightly Keystore)
 #   $4 = migrate extensions
 #   $5 = migrate open tabs
-#   $6 = Trestle package name (for the Keystore bridge class path)
-#   $7 = Trestle base.apk path
+#   $6 = Geckorium package name (for the Keystore bridge class path)
+#   $7 = Geckorium base.apk path
 MIGRATE_ACCOUNT="${3:-1}"
 MIGRATE_EXTENSIONS="${4:-1}"
 MIGRATE_TABS="${5:-1}"
-MIGRATOR_PKG="${6:-com.browserrelay.app}"
+MIGRATOR_PKG="${6:-com.omersusin.geckorium}"
 MIGRATOR_APK="${7:-}"
 MIGRATE_HISTORY="${8:-1}"
 MIGRATE_BOOKMARKS="${9:-1}"
 MIGRATE_COOKIES="${10:-1}"
 MIGRATE_PASSWORDS="${11:-1}"
 MIGRATE_GECKO_SIDELOAD="${12:-0}"
-BRIDGE_CLASS="com.browserrelay.app.core.FxaKeystoreBridge"
+BRIDGE_CLASS="com.omersusin.geckorium.core.FxaKeystoreBridge"
 
 G_PROFILE=""
 G_DATA_DIR=""
@@ -139,7 +139,7 @@ is_fenix_settings_target() {
 merge_target_shared_pref() {
     local src="$1" dst="$2" label="$3" skip="$4"
     check_protocol_control
-    local staged="${dst}.trestle-new"
+    local staged="${dst}.geckorium-new"
     rm -f "$staged" 2>/dev/null
     if gecko_merge_prefs_xml "$src" "$dst" "$staged" "$skip"; then
         if mv -f "$staged" "$dst" 2>/dev/null; then
@@ -161,7 +161,7 @@ gecko_bridge_output_ok() {
     [ -s "$1" ] && grep -q 'name="fxaState">[^<]' "$1" 2>/dev/null
 }
 
-# Resolve Trestle's installed base APK. The app passes this explicitly; pm is
+# Resolve Geckorium's installed base APK. The app passes this explicitly; pm is
 # only a fallback for a manually-run script or a stale invocation.
 gecko_bridge_apk() {
     local apk="$MIGRATOR_APK"
@@ -191,7 +191,7 @@ gecko_bridge_apk() {
     return 1
 }
 
-# Decrypt Nightly's Keystore-backed fxaState through Trestle's helper. The
+# Decrypt Nightly's Keystore-backed fxaState through Geckorium's helper. The
 # helper runs as root inside app_process, reads the encrypted XML from stdin,
 # drops to the source browser's UID, and writes the target fxaAppState.xml to a
 # root-only temporary file. It never prints the account token or the key.
@@ -209,7 +209,7 @@ gecko_decrypt_firefox_account() {
     local apk
     apk=$(gecko_bridge_apk)
     if [ -z "$apk" ]; then
-        log_info "Keystore bridge: Trestle APK path not found"
+        log_info "Keystore bridge: Geckorium APK path not found"
         return 1
     fi
 
@@ -379,7 +379,7 @@ gecko_profile_from_ini() {
     return 1
 }
 
-# Old Trestle builds created migrator.<timestamp>.default profiles without
+# Old Geckorium builds created migrator.<timestamp>.default profiles without
 # the browser's consent. Trust such a profile only after Firefox/Gecko has
 # written its startup markers (times.json or compatibility.ini). Profiles
 # created by the browser itself are trusted.
@@ -387,7 +387,7 @@ gecko_profile_initialized() {
     local profile="$1"
     case "$(basename "$profile")" in
         migrator.*)
-            # Trestle-created fallback from an older build: only trust it once
+            # Geckorium-created fallback from an older build: only trust it once
             # the browser itself has written its startup markers.
             [ -f "${profile}/times.json" ] || [ -f "${profile}/compatibility.ini" ]
             ;;
@@ -543,7 +543,7 @@ ensure_dst_profile() {
     G_PROFILE=""
     log_error "TARGET PROFILE NOT INITIALIZED: $pkg"
     log_error "Open $pkg once and finish its first-run/setup screen, then run this migration again."
-    log_error "Trestle stopped before copying data into an unused profile."
+    log_error "Geckorium stopped before copying data into an unused profile."
     return 1
 }
 
@@ -579,7 +579,7 @@ reset_clint_extension_gate() {
     done
 }
 
-# A fresh Clint install normally blocks on SetupActivity. Trestle may have
+# A fresh Clint install normally blocks on SetupActivity. Geckorium may have
 # launched it once to create the Gecko profile, so the setup_complete flag can
 # still be false when the migration finishes. Preserve the target's existing
 # settings file and mark setup complete so the next launch opens MainActivity,
@@ -882,7 +882,7 @@ main() {
                     fi
                 fi
 
-                local staged="${dst_session}.trestle-new"
+                local staged="${dst_session}.geckorium-new"
                 rm -f "$staged" 2>/dev/null
                 if [ "$session_ready" = "1" ] && cp -f "$src_session" "$staged" 2>/dev/null; then
                     if sed_replace_literal "$staged" "$src_profile" "$dst_profile" && \
@@ -923,7 +923,7 @@ main() {
                 store_backup_ok=0
             fi
         fi
-        local staged_store="${dst_store}.trestle-new"
+        local staged_store="${dst_store}.geckorium-new"
         rm -f "$staged_store" 2>/dev/null
         if [ "$store_backup_ok" = "1" ] && cp -f "$src_store" "$staged_store" 2>/dev/null && \
            [ "$(stat -c %s "$staged_store" 2>/dev/null || echo 0)" -gt 0 ]; then
@@ -1027,7 +1027,7 @@ main() {
     [ -f "$merge_src_prefs" ] || merge_src_prefs="${src_files}/prefs.js"
     local merge_dst_prefs="${dst_profile}/prefs.js"
     if [ -f "$merge_src_prefs" ]; then
-        local merged_prefs="${merge_dst_prefs}.trestle-new"
+        local merged_prefs="${merge_dst_prefs}.geckorium-new"
         rm -f "$merged_prefs" 2>/dev/null
         if gecko_merge_prefs_js "$merge_src_prefs" "$merge_dst_prefs" "$merged_prefs"; then
             if mv -f "$merged_prefs" "$merge_dst_prefs" 2>/dev/null; then
@@ -1085,7 +1085,7 @@ main() {
     local ext_manifest_ok=1
     for ej in "${dst_profile}/extensions.json" "${dst_files}/extensions.json"; do
         if [ -f "$ej" ]; then
-            if ! cp -f "$ej" "${ej}.trestle-target" 2>/dev/null; then
+            if ! cp -f "$ej" "${ej}.geckorium-target" 2>/dev/null; then
                 ext_manifest_ok=0
             fi
         fi
@@ -1363,7 +1363,7 @@ main() {
         # state under "fxaState". Keystore state was decrypted above into the
         # same format. Stage and validate before touching the target.
         local account_src="${src_decrypted:-$src_plain}"
-        local account_stage="${dst_sp}/fxaAppState.xml.trestle-new"
+        local account_stage="${dst_sp}/fxaAppState.xml.geckorium-new"
         rm -f "$account_stage" 2>/dev/null
         if [ -n "$account_src" ] && [ -f "$account_src" ] && \
            cp -f "$account_src" "$account_stage" 2>/dev/null && \

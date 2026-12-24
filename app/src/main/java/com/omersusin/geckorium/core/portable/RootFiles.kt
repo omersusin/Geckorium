@@ -133,6 +133,10 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
         ).success
     }
 
+    suspend fun delete(path: String) {
+        RootHelper.exec("rm -f ${BrowserPaths.q(path)}")
+    }
+
     /** File names in a folder of a browser. Empty when the folder is missing. */
     suspend fun names(dir: String): List<String> =
         RootHelper.exec("ls -1 ${BrowserPaths.q(dir)} 2>/dev/null").outputLines.map { it.trim() }

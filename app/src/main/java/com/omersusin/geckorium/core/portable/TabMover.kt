@@ -18,11 +18,21 @@ sealed interface TabOutcome {
 class TabMover(private val files: RootFiles) {
 
     /** Null when the browser does not use this storage. */
-    suspend fun read(profile: GeckoProfile): List<PortableTab>? =
+    suspend fun read(source: BrowserPlace): List<PortableTab>? = when (source) {
+        is BrowserPlace.Chromium -> read(source.profile)
+        is BrowserPlace.Gecko -> read(source.profile)
+    }
+
+    suspend fun write(target: BrowserPlace, tabs: List<PortableTab>, nowMillis: Long): TabOutcome = when (target) {
+        is BrowserPlace.Chromium -> write(target.profile, target.packageName, tabs, nowMillis)
+        is BrowserPlace.Gecko -> write(target.profile, target.packageName, tabs, nowMillis)
+    }
+
+    private suspend fun read(profile: GeckoProfile): List<PortableTab>? =
         FenixSession.read(files.pullText(sessionFile(profile)))
             ?: FenixSession.read(files.pullText(sessionFile(profile) + ".bak"))
 
-    suspend fun read(profile: ChromiumProfile): List<PortableTab>? {
+    private suspend fun read(profile: ChromiumProfile): List<PortableTab>? {
         val dir = tabDir(profile)
         val names = files.names(dir)
         val lists = names.filter { ChromiumTabs.isListFile(it) || it == ARCHIVE_LIST }
@@ -47,7 +57,7 @@ class TabMover(private val files: RootFiles) {
         }
     }
 
-    suspend fun write(profile: GeckoProfile, packageName: String, tabs: List<PortableTab>, nowMillis: Long): TabOutcome {
+    private suspend fun write(profile: GeckoProfile, packageName: String, tabs: List<PortableTab>, nowMillis: Long): TabOutcome {
         // Only browsers built on Android Components keep places.sqlite here.
         if (!profile.placesDb.startsWith(profile.filesDir + "/places")) return TabOutcome.NeedsOpening
         val path = sessionFile(profile)
@@ -60,7 +70,7 @@ class TabMover(private val files: RootFiles) {
         return TabOutcome.Placed(fresh.size, tabs.size - fresh.size)
     }
 
-    suspend fun write(profile: ChromiumProfile, packageName: String, tabs: List<PortableTab>, nowMillis: Long): TabOutcome {
+    private suspend fun write(profile: ChromiumProfile, packageName: String, tabs: List<PortableTab>, nowMillis: Long): TabOutcome {
         val settings = files.pullText("${profile.dataDir}/shared_prefs/${packageName}_preferences.xml").orEmpty()
         // Newer Chromium can move the list into a database. 1 means "files".
         val store = AUTHORITATIVE_STORE.find(settings)?.groupValues?.get(1)

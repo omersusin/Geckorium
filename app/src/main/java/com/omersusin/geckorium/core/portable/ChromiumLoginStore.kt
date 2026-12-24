@@ -87,7 +87,7 @@ object ChromiumLoginStore {
 
     fun merge(file: File, logins: List<SavedLogin>, nowMillis: Long): LoginWriteResult =
         open(file, SQLiteDatabase.OPEN_READWRITE).use { db ->
-            val columns = columns(db, TABLE)
+            val table = Table(db, TABLE)
             val stored = ArrayList<StoredLogin<Long>>()
             db.rawQuery("SELECT * FROM $TABLE WHERE blacklisted_by_user = 0", null).use { c ->
                 while (c.moveToNext()) {
@@ -98,22 +98,14 @@ object ChromiumLoginStore {
             }
             val usable = logins.filter { it.password.isNotEmpty() && it.origin.isNotEmpty() }
             val plan = LoginMerge.plan(usable, stored)
-            db.beginTransaction()
-            try {
-                for (login in plan.add) {
-                    db.insertOrThrow(TABLE, null, toRow(db, login, columns, nowMillis))
+            db.write {
+                for (login in plan.add) table.insert(toRow(login, nowMillis))
+                for ((old, login) in plan.change) {
+                    table.update(old.row, ContentValues().apply {
+                        put("password_value", ChromiumCrypto.encrypt(login.password.toByteArray(Charsets.UTF_8)))
+                        put("date_password_modified", ChromiumTime.fromMillis(login.changedMillis))
+                    })
                 }
-                for ((row, login) in plan.change) {
-                    val values = ContentValues()
-                    values.put("password_value", ChromiumCrypto.encrypt(login.password.toByteArray(Charsets.UTF_8)))
-                    if ("date_password_modified" in columns) {
-                        values.put("date_password_modified", ChromiumTime.fromMillis(login.changedMillis))
-                    }
-                    db.update(TABLE, values, "id = ?", arrayOf(row.row.toString()))
-                }
-                db.setTransactionSuccessful()
-            } finally {
-                db.endTransaction()
             }
             LoginWriteResult(
                 added = plan.add.size,
@@ -124,49 +116,37 @@ object ChromiumLoginStore {
             )
         }
 
-    private fun toRow(
-        db: SQLiteDatabase,
-        login: SavedLogin,
-        columns: Set<String>,
-        nowMillis: Long
-    ): ContentValues {
-        val created = ChromiumTime.fromMillis(login.createdMillis.takeIf { it > 0 } ?: nowMillis)
-        val changed = ChromiumTime.fromMillis(login.changedMillis.takeIf { it > 0 } ?: nowMillis)
+    private fun toRow(login: SavedLogin, nowMillis: Long) = ContentValues().apply {
         val isForm = login.httpRealm == null
-        val row = ContentValues().apply {
-            put("origin_url", login.pageUrl.ifEmpty { login.origin + "/" })
-            put("action_url", login.formAction?.takeIf { it.isNotEmpty() }?.let { "$it/" }.orEmpty())
-            put("username_element", login.usernameField)
-            put("username_value", login.username)
-            put("password_element", login.passwordField)
-            put("password_value", ChromiumCrypto.encrypt(login.password.toByteArray(Charsets.UTF_8)))
-            put("submit_element", "")
-            put("signon_realm", login.origin + "/" + login.httpRealm.orEmpty())
-            put("date_created", created)
-            put("blacklisted_by_user", 0)
-            put("scheme", if (isForm) SCHEME_FORM else SCHEME_BASIC)
-            put("password_type", 0)
-            put("times_used", login.timesUsed)
-            put("form_data", ByteArray(0))
-            put("display_name", "")
-            put("icon_url", "")
-            put("federation_url", "")
-            put("skip_zero_click", 0)
-            put("generation_upload_status", 0)
-            put("possible_username_pairs", ByteArray(0))
-            put("date_last_used", ChromiumTime.fromMillis(login.lastUsedMillis))
-            put("moving_blocked_for", ByteArray(0))
-            put("date_password_modified", changed)
-        }
-        row.keySet().toList().filter { it !in columns }.forEach(row::remove)
-        fillRequired(db, TABLE, row)
-        return row
+        put("origin_url", login.pageUrl.ifEmpty { login.origin + "/" })
+        put("action_url", login.formAction?.takeIf { it.isNotEmpty() }?.let { "$it/" }.orEmpty())
+        put("username_element", login.usernameField)
+        put("username_value", login.username)
+        put("password_element", login.passwordField)
+        put("password_value", ChromiumCrypto.encrypt(login.password.toByteArray(Charsets.UTF_8)))
+        put("submit_element", "")
+        put("signon_realm", login.origin + "/" + login.httpRealm.orEmpty())
+        put("date_created", ChromiumTime.fromMillis(login.createdMillis.takeIf { it > 0 } ?: nowMillis))
+        put("blacklisted_by_user", 0)
+        put("scheme", if (isForm) SCHEME_FORM else SCHEME_BASIC)
+        put("password_type", 0)
+        put("times_used", login.timesUsed)
+        put("form_data", ByteArray(0))
+        put("display_name", "")
+        put("icon_url", "")
+        put("federation_url", "")
+        put("skip_zero_click", 0)
+        put("generation_upload_status", 0)
+        put("possible_username_pairs", ByteArray(0))
+        put("date_last_used", ChromiumTime.fromMillis(login.lastUsedMillis))
+        put("moving_blocked_for", ByteArray(0))
+        put("date_password_modified", ChromiumTime.fromMillis(login.changedMillis.takeIf { it > 0 } ?: nowMillis))
     }
 }
 
 /** Chromium counts microseconds since 1601-01-01. 0 means "never". */
 object ChromiumTime {
-    private const val EPOCH_OFFSET_MICROS = 11_644_473_600_000_000L
+    internal const val EPOCH_OFFSET_MICROS = 11_644_473_600_000_000L
 
     fun toMillis(micros: Long): Long =
         if (micros <= EPOCH_OFFSET_MICROS) 0 else (micros - EPOCH_OFFSET_MICROS) / 1000

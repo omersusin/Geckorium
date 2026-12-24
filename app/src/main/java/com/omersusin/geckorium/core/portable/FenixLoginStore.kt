@@ -5,8 +5,6 @@ import android.database.sqlite.SQLiteDatabase
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
-import java.security.SecureRandom
-import java.util.Base64
 
 /**
  * databases/logins2.sqlite of Firefox for Android and its forks.
@@ -86,13 +84,10 @@ object FenixLoginStore {
             }
             val usable = logins.mapNotNull(::fit)
             val plan = LoginMerge.plan(usable, stored)
-            db.beginTransaction()
-            try {
-                for (login in plan.add) db.insertOrThrow(LOCAL, null, newRow(login, key, nowMillis))
+            val local = Table(db, LOCAL)
+            db.write {
+                for (login in plan.add) local.insert(newRow(login, key, nowMillis))
                 for ((old, login) in plan.change) change(db, old.row, login, key, nowMillis)
-                db.setTransactionSuccessful()
-            } finally {
-                db.endTransaction()
             }
             LoginWriteResult(
                 added = plan.add.size,
@@ -168,7 +163,7 @@ object FenixLoginStore {
 
     private fun newRow(login: SavedLogin, key: ByteArray, nowMillis: Long) = ContentValues().apply {
         val created = login.createdMillis.takeIf { it > 0 } ?: nowMillis
-        put("guid", newGuid())
+        put("guid", PlacesFormat.newGuid())
         put("origin", login.origin)
         put("httpRealm", login.httpRealm)
         put("formActionOrigin", login.formAction)
@@ -200,8 +195,4 @@ object FenixLoginStore {
             arrayOf(seal(key, login), login.changedMillis, nowMillis, row.guid)
         )
     }
-
-    /** 12 characters, like every guid that Firefox makes. */
-    private fun newGuid(): String = Base64.getUrlEncoder().withoutPadding()
-        .encodeToString(ByteArray(9).also { SecureRandom().nextBytes(it) })
 }

@@ -4,14 +4,6 @@ import com.omersusin.geckorium.core.ChromiumProfile
 import com.omersusin.geckorium.core.GeckoProfile
 import java.io.File
 
-/** A browser that can give or take saved passwords. */
-sealed interface LoginPlace {
-    val packageName: String
-
-    class Chromium(override val packageName: String, val profile: ChromiumProfile) : LoginPlace
-    class Gecko(override val packageName: String, val profile: GeckoProfile) : LoginPlace
-}
-
 /** What happened to the passwords. Texts for the user are made elsewhere. */
 sealed interface PasswordOutcome {
     /** The source has no saved passwords. */
@@ -53,10 +45,10 @@ class PasswordMover(
         { _, _, _ -> null }
 ) {
 
-    suspend fun move(source: LoginPlace, target: LoginPlace, nowMillis: Long): PasswordOutcome {
+    suspend fun move(source: BrowserPlace, target: BrowserPlace, nowMillis: Long): PasswordOutcome {
         val read = when (source) {
-            is LoginPlace.Chromium -> readChromium(source.profile) ?: return PasswordOutcome.SourceHasNoStore
-            is LoginPlace.Gecko -> {
+            is BrowserPlace.Chromium -> readChromium(source.profile) ?: return PasswordOutcome.SourceHasNoStore
+            is BrowserPlace.Gecko -> {
                 val file = files.pull(loginsDb(source.profile), "source_logins.db")
                     ?: return PasswordOutcome.SourceHasNoStore
                 val key = fenixKey(source) ?: return emptyOrLocked(file)
@@ -71,13 +63,13 @@ class PasswordMover(
 
     /** Also used for passwords that come from a CSV file. */
     suspend fun write(
-        target: LoginPlace,
+        target: BrowserPlace,
         logins: List<SavedLogin>,
         unreadable: Int,
         nowMillis: Long
     ): PasswordOutcome = when (target) {
-        is LoginPlace.Chromium -> writeChromium(target, logins, unreadable, nowMillis)
-        is LoginPlace.Gecko -> writeFenix(target, logins, unreadable, nowMillis)
+        is BrowserPlace.Chromium -> writeChromium(target, logins, unreadable, nowMillis)
+        is BrowserPlace.Gecko -> writeFenix(target, logins, unreadable, nowMillis)
     }
 
     // ---- Chromium ---------------------------------------------------------
@@ -92,7 +84,7 @@ class PasswordMover(
     }
 
     private suspend fun writeChromium(
-        target: LoginPlace.Chromium,
+        target: BrowserPlace.Chromium,
         logins: List<SavedLogin>,
         unreadable: Int,
         nowMillis: Long
@@ -122,7 +114,7 @@ class PasswordMover(
     // ---- Firefox for Android and its forks -----------------------------------
 
     private suspend fun writeFenix(
-        target: LoginPlace.Gecko,
+        target: BrowserPlace.Gecko,
         logins: List<SavedLogin>,
         unreadable: Int,
         nowMillis: Long
@@ -145,7 +137,7 @@ class PasswordMover(
         return PasswordOutcome.Moved(result, unreadable)
     }
 
-    private suspend fun fenixKey(place: LoginPlace.Gecko): ByteArray? {
+    private suspend fun fenixKey(place: BrowserPlace.Gecko): ByteArray? {
         val plain = files.pullText(plainPrefs(place.profile))
         FenixCrypto.fromJwk(PrefsXml.get(plain, KEY_NAME))?.let { return it }
         val sealedFile = "${place.profile.dataDir}/shared_prefs/core_prefs_kp_post_m.xml"
@@ -159,7 +151,7 @@ class PasswordMover(
      * way round, so both files are written, and before the first login. Nightly
      * takes the key over from the plain file at its next start.
      */
-    private suspend fun makeFenixKey(place: LoginPlace.Gecko): ByteArray? {
+    private suspend fun makeFenixKey(place: BrowserPlace.Gecko): ByteArray? {
         val sealedFile = "${place.profile.dataDir}/shared_prefs/core_prefs_kp_post_m.xml"
         if (!PrefsXml.get(files.pullText(sealedFile), KEY_NAME).isNullOrEmpty()) return null
         val key = FenixCrypto.newKey()

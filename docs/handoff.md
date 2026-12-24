@@ -104,9 +104,11 @@ updater code or Phase 6 UI was started; no device validation was run.
   F-Droid artifact confirms fixed `26000000` and no install permissions or
   updater components. Device acceptance of published signed upgrade and
   channel switch remains manual follow-up; old Trestle untouched.
-- Next step: manual device acceptance of updater/release behavior on a fresh
-  session when owner wants; remaining Phase 6 items (NF1-NF3, UI1-UI4) and
-  Wave 1 device validation remain pending.
+- Next step: verify release-trigger correction CI (push main must update
+  Nightly only, no new Stable) and keep cleanup of `stable-26000223` /
+  `stable-26000224` pending owner approval before announcing `3.0.0`; manual
+  device acceptance of updater/release behavior and remaining Phase 6 items
+  (NF1-NF3, UI1-UI4) and Wave 1 device validation remain pending.
 
 ## 1. Identity, repository and order
 

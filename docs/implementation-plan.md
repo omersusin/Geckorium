@@ -536,3 +536,18 @@ Verbatim status summary recorded with full detail in
       `updater_release_test.sh`; CI run `51611038483` on `80a78d6` green for
       `test`, `build` and `publish`. Device acceptance of a published signed
       upgrade/channel switch remains manual follow-up; old Trestle untouched.
+
+### Release trigger correction (2026-12-24)
+
+- Owner correction: every `push` to `main` was still cutting a Stable release
+  (`stable-26000224` from docs commit `0d41458`). Workflow and
+  `scripts/publish_release.sh` now enforce: `push` main and `schedule` publish
+  Nightly only; Stable publishes only via explicit
+  `workflow_dispatch(channel=stable)` or a pushed `v*` tag. Same monotonic
+  `26000000 + GITHUB_RUN_NUMBER` and `stable-<versionCode>` naming retained.
+  `updater_release_test.sh` now covers the full trigger/channel matrix and
+  ensures push main never creates a Stable release.
+- Cleanup pending owner approval before announcing `3.0.0`: review/delete the
+  accidental `stable-26000223` and `stable-26000224` releases/tags (nightly
+  and docs-test builds) and decide whether legacy Trestle `2.x` release history
+  stays. Not deleted yet per owner instruction.

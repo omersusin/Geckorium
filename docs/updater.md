@@ -8,24 +8,30 @@ includes the updater; the `fdroid` flavor compiles it out completely.
 
 - **Stable:** official non-prerelease GitHub Releases. The app queries
   `GET https://api.github.com/repos/omersusin/Geckorium/releases/latest`.
-  Each successful trusted build creates a unique non-prerelease tag
-  `stable-<versionCode>` and marks it latest.
+  Stable publishes only via an explicit `workflow_dispatch` with
+  `channel=stable` or a pushed `v*` git tag. Each publish creates a unique
+  non-prerelease tag `stable-<versionCode>` and marks it latest.
 - **Nightly:** one rolling pre-release tag `nightly`, queried with
   `GET https://api.github.com/repos/omersusin/Geckorium/releases/tags/nightly`.
-  The workflow deletes and recreates that release on each nightly publish.
-- Both releases contain the raw signed APK
+  Every `push` to `main`, scheduled run, or explicit
+  `workflow_dispatch` with `channel=nightly` deletes and recreates that
+  pre-release. Plain pushes to `main` (including docs/CI commits) never cut a
+  Stable release.
+- Both release types contain the raw signed APK
   `Geckorium-v<versionCode>-universal.apk` and `SHA256SUMS.txt`
   (`<sha256>  <asset-name>`). GitHub also exposes the asset `digest` field
   (`sha256:...`) which the app verifies. No `nightly.link`, third-party
   download proxy or embedded GitHub token is used.
 - **Trusted refs only:** signing with `RELEASE_KEYSTORE_B64` /
   `RELEASE_STORE_PASSWORD` and publishing run only for
-  `omersusin/Geckorium` on `push` to `main`, `schedule`, or
-  `workflow_dispatch` on `main`. Pull requests and forks always get an
-  ephemeral signing key and never publish. A trusted build fails if the
+  `omersusin/Geckorium` on `push` to `main`, `schedule`, `workflow_dispatch`
+  on `main`, or a `v*` tag push (Stable only). Pull requests and forks always
+  get an ephemeral signing key and never publish. A trusted build fails if the
   stable signing secrets are missing.
-- `push` publishes both channels; `schedule` publishes Nightly only;
-  `workflow_dispatch` accepts `both`, `stable` or `nightly`.
+- **Trigger/channel matrix:** `push` to `main` -> Nightly; `schedule` ->
+  Nightly; `workflow_dispatch` -> `channel=nightly` or `channel=stable`
+  (default `nightly`); `push` tag `v*` -> Stable. `scripts/publish_release.sh`
+  rejects any other event/ref/channel combination.
 - **Immutable releases:** verified 2026-12-24 through
   `GET /repos/omersusin/Geckorium/immutable-releases` with an owner token that
   `enabled` is `false`. Rolling Nightly replacement requires immutable releases
@@ -56,6 +62,16 @@ includes the updater; the `fdroid` flavor compiles it out completely.
   the same versionCode.
 - All channels share package `com.omersusin.geckorium` and the stable signing
   key; there is no `.nightly` suffix.
+
+### Pre-3.0.0 cleanup note (not deleted yet)
+
+Before publicly announcing `3.0.0`, review and remove the two accidental
+Stable releases cut while push-main still published both channels:
+`stable-26000223` and `stable-26000224` (including their tags via
+`gh release delete ... --cleanup-tag`), because they were nightly/doc builds
+rather than the intended 3.0.0 Stable announcement. Also decide whether the
+older Trestle `2.x` release history should remain for legacy users. Do not
+delete any of these until the owner approves the cleanup.
 
 ## Flavor and security isolation (U2)
 
@@ -174,8 +190,9 @@ python3 scripts/verify_support_hub.py
 - `app/src/test/java/.../UpdaterFlavorIsolationTest.kt` checks manifest and
   source/resource isolation, Gradle versioning and trusted-ref workflow rules.
 - `app/src/test/shell/updater_release_test.sh` checks versionCode/tag/asset
-  naming, `SHA256SUMS.txt` generation, trusted-ref rejection and workflow
-  hooks.
+  naming, `SHA256SUMS.txt` generation, trigger/channel rules (push main and
+  schedule = Nightly only; workflow_dispatch channel=stable or v-tag push =
+  Stable only), untrusted-ref rejection and workflow hooks.
 - CI verification 2026-12-24: run `51611038483` on `80a78d6` is green
   (`test`, `build`, `publish` jobs); Stable release `stable-26000223`
   (non-prerelease, latest) and rolling pre-release `nightly` are published

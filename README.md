@@ -195,8 +195,10 @@ key and cannot update an earlier install; pull requests never receive the
 stable key. Never commit a keystore or password.
 
 The GitHub Actions workflow runs unit tests, shell syntax/tests and builds the
-standard debug/release and fdroid release APKs, and on trusted refs publishes
-Stable/Nightly releases with `SHA256SUMS.txt` and GitHub asset digests (see
+standard debug/release and fdroid release APKs. Trusted pushes to `main` and
+scheduled runs update the rolling Nightly pre-release only; Stable releases
+publish only via an explicit `workflow_dispatch` with `channel=stable` or a
+pushed `v*` tag. Both carry `SHA256SUMS.txt` and GitHub asset digests (see
 [docs/updater.md](docs/updater.md)). See
 [CONTRIBUTING.md](CONTRIBUTING.md) for repository layout, adapter guidelines
 and privacy rules.

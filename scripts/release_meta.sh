@@ -50,3 +50,43 @@ updater_is_trusted_event() {
         *) return 1 ;;
     esac
 }
+
+updater_is_trusted_ref() {
+    event="${1:-}"
+    ref="${2:-}"
+    case "$event:$ref" in
+        push:refs/heads/main|schedule:refs/heads/main|workflow_dispatch:refs/heads/main)
+            return 0
+            ;;
+        push:refs/tags/v*)
+            tag="${ref#refs/tags/}"
+            printf '%s' "$tag" | grep -Eq '^v[0-9A-Za-z][0-9A-Za-z._-]*$'
+            return $?
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+updater_publish_channels_allowed() {
+    event="${1:-}"
+    ref="${2:-}"
+    channel="${3:-}"
+    case "$event:$ref:$channel" in
+        push:refs/heads/main:nightly|schedule:refs/heads/main:nightly)
+            return 0
+            ;;
+        workflow_dispatch:refs/heads/main:stable|workflow_dispatch:refs/heads/main:nightly)
+            return 0
+            ;;
+        push:refs/tags/v*:stable)
+            tag="${ref#refs/tags/}"
+            printf '%s' "$tag" | grep -Eq '^v[0-9A-Za-z][0-9A-Za-z._-]*$'
+            return $?
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}

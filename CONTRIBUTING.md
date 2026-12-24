@@ -74,12 +74,14 @@ workflow artifact and test output before claiming a build is green.
 - Without the secrets, CI creates an ephemeral key for test builds. Those APKs
   cannot update an earlier install.
 - Standard builds on trusted refs (`push` main, `schedule`,
-  `workflow_dispatch` on `main` in `omersusin/Geckorium`) use the stable key
-  and publish Stable/Nightly GitHub Releases with `SHA256SUMS.txt` and asset
-  digests. Pull requests and forks are never signed with the stable key and
-  never publish. The `fdroid` flavor compiles out updater code, permissions and
-  UI and never reads `GITHUB_RUN_NUMBER`; see [docs/updater.md](docs/updater.md)
-  for the versionCode scheme and immutable-release requirement.
+  `workflow_dispatch` on `main`, or `v*` tag push) use the stable key and
+  publish GitHub Releases with `SHA256SUMS.txt` and asset digests. `push` main
+  and `schedule` publish Nightly only; Stable publishes only on explicit
+  `workflow_dispatch` with `channel=stable` or a `v*` tag push. Pull requests
+  and forks are never signed with the stable key and never publish. The
+  `fdroid` flavor compiles out updater code, permissions and UI and never reads
+  `GITHUB_RUN_NUMBER`; see [docs/updater.md](docs/updater.md) for the
+  versionCode scheme, trigger matrix and immutable-release requirement.
 - The package id `com.omersusin.geckorium` and version identity stay compatible
   with existing Geckorium installs unless a release plan explicitly changes
   them.

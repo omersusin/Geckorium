@@ -114,9 +114,15 @@ class UpdaterFlavorIsolationTest {
     }
 
     @Test
-    fun workflowSignsOnlyTrustedRefsAndPublishesBothChannels() {
+    fun workflowSignsOnlyTrustedRefsAndSplitsNightlyFromStable() {
         val workflow = read(".github/workflows/build.yml")
-        assertTrue(workflow.contains("github.repository == 'omersusin/Geckorium' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"))
+        assertTrue(workflow.contains("\"GITHUB_REPOSITORY\" = \"omersusin/Geckorium\""))
+        assertTrue(workflow.contains("\"GITHUB_EVENT_NAME\" != \"pull_request\""))
+        assertTrue(workflow.contains("refs/heads/main"))
+        assertTrue(workflow.contains("refs/tags/v"))
+        assertTrue(workflow.contains("'v*'"))
+        assertTrue(workflow.contains("inputs.channel"))
+        assertFalse(workflow.contains("inputs.channels"))
         assertTrue(workflow.contains("contents: write"))
         assertTrue(workflow.contains("actions/download-artifact@v8.0.2"))
         assertTrue(workflow.contains("publish_release.sh"))
@@ -124,6 +130,12 @@ class UpdaterFlavorIsolationTest {
         assertTrue(workflow.contains("schedule:"))
         assertTrue(workflow.contains("workflow_dispatch:"))
         assertFalse(workflow.contains("nightly.link"))
+        val script = read("scripts/publish_release.sh")
+        val meta = read("scripts/release_meta.sh")
+        assertTrue(script.contains("updater_publish_channels_allowed"))
+        assertTrue(meta.contains("push:refs/heads/main:nightly"))
+        assertTrue(meta.contains("workflow_dispatch:refs/heads/main:stable"))
+        assertTrue(meta.contains("push:refs/tags/v*:stable"))
     }
 
     @Test

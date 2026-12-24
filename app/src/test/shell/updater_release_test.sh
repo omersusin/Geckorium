@@ -1,6 +1,6 @@
 #!/bin/sh
-# Verifies release versioning/naming, trusted-ref guards and dry-run checksum
-# staging for the updater publishing script.
+# Verifies release versioning/naming, trigger/channel rules, trusted-ref
+# guards and dry-run checksum staging for the updater publishing script.
 set -u
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -51,6 +51,18 @@ else
     fail "Gradle config missing 26_000_000 versionCode base"
 fi
 
+if updater_publish_channels_allowed push refs/heads/main nightly \
+    && ! updater_publish_channels_allowed push refs/heads/main stable \
+    && updater_publish_channels_allowed schedule refs/heads/main nightly \
+    && ! updater_publish_channels_allowed schedule refs/heads/main stable \
+    && updater_publish_channels_allowed workflow_dispatch refs/heads/main stable \
+    && updater_publish_channels_allowed push refs/tags/v3.0.0 stable \
+    && ! updater_publish_channels_allowed push refs/tags/v3.0.0 nightly; then
+    pass "channel rule matches nightlies on main/schedule and stable on dispatch/v-tag"
+else
+    fail "channel rule helper mismatch"
+fi
+
 printf 'dummy apk bytes\n' > "$TMP/app.apk"
 run_publish() {
     env \
@@ -59,21 +71,22 @@ run_publish() {
         GITHUB_EVENT_NAME="$3" \
         GITHUB_SHA="0123456789abcdef0123456789abcdef01234567" \
         UPDATER_BUILD_NUMBER="${4:-42}" \
-        PUBLISH_CHANNELS="${5:-both}" \
+        PUBLISH_CHANNELS="${5:-nightly}" \
         UPDATER_PUBLISH_DRY_RUN=1 \
         APK_PATH="${6:-$TMP/app.apk}" \
         sh "$ROOT/scripts/publish_release.sh"
 }
 
-out=$(run_publish omersusin/Geckorium refs/heads/main push 42 both 2>&1)
+out=$(run_publish omersusin/Geckorium refs/heads/main push 42 nightly 2>&1)
 status=$?
 if [ "$status" -eq 0 ] && printf '%s\n' "$out" | grep -q 'version_code=26000042' \
     && printf '%s\n' "$out" | grep -q 'asset=Geckorium-v26000042-universal.apk' \
-    && printf '%s\n' "$out" | grep -q 'stable_tag=stable-26000042' \
-    && printf '%s\n' "$out" | grep -q 'nightly_tag=nightly'; then
-    pass "trusted push dry-run stages both channels"
+    && printf '%s\n' "$out" | grep -q 'channels=nightly' \
+    && printf '%s\n' "$out" | grep -q 'nightly_tag=nightly' \
+    && ! printf '%s\n' "$out" | grep -q 'stable_tag='; then
+    pass "push to main dry-run publishes Nightly only"
 else
-    fail "trusted push dry-run failed: $out"
+    fail "push to main dry-run failed: $out"
 fi
 
 expected_sha=$(sha256sum "$TMP/app.apk" | awk '{print $1}')
@@ -87,30 +100,67 @@ out=$(run_publish omersusin/Geckorium refs/heads/main schedule 43 nightly 2>&1)
 if [ $? -eq 0 ] && printf '%s\n' "$out" | grep -q 'version_code=26000043' \
     && printf '%s\n' "$out" | grep -q 'nightly_tag=nightly' \
     && ! printf '%s\n' "$out" | grep -q 'stable_tag='; then
-    pass "schedule dry-run publishes nightly only"
+    pass "schedule dry-run publishes Nightly only"
 else
     fail "schedule dry-run failed: $out"
 fi
 
-for bad in \
-    "omersusin/Geckorium refs/pull/12/merge pull_request" \
-    "omersusin/Geckorium refs/heads/feature push" \
-    "someone/fork refs/heads/main push"; do
-    set -- $bad
-    if run_publish "$1" "$2" "$3" 42 both >/dev/null 2>&1; then
-        fail "untrusted publish was accepted: $bad"
-    else
-        pass "untrusted publish rejected: $3 $2 $1"
-    fi
-done
+out=$(run_publish omersusin/Geckorium refs/heads/main workflow_dispatch 44 stable 2>&1)
+if [ $? -eq 0 ] && printf '%s\n' "$out" | grep -q 'version_code=26000044' \
+    && printf '%s\n' "$out" | grep -q 'channels=stable' \
+    && printf '%s\n' "$out" | grep -q 'stable_tag=stable-26000044' \
+    && ! printf '%s\n' "$out" | grep -q 'nightly_tag='; then
+    pass "workflow_dispatch channel=stable publishes Stable only"
+else
+    fail "workflow_dispatch stable dry-run failed: $out"
+fi
 
-if run_publish omersusin/Geckorium refs/heads/main push 0 both >/dev/null 2>&1; then
+out=$(run_publish omersusin/Geckorium refs/heads/main workflow_dispatch 45 nightly 2>&1)
+if [ $? -eq 0 ] && printf '%s\n' "$out" | grep -q 'channels=nightly' \
+    && printf '%s\n' "$out" | grep -q 'nightly_tag=nightly' \
+    && ! printf '%s\n' "$out" | grep -q 'stable_tag='; then
+    pass "workflow_dispatch channel=nightly publishes Nightly only"
+else
+    fail "workflow_dispatch nightly dry-run failed: $out"
+fi
+
+out=$(run_publish omersusin/Geckorium refs/tags/v3.0.0 push 46 stable 2>&1)
+if [ $? -eq 0 ] && printf '%s\n' "$out" | grep -q 'version_code=26000046' \
+    && printf '%s\n' "$out" | grep -q 'stable_tag=stable-26000046' \
+    && ! printf '%s\n' "$out" | grep -q 'nightly_tag='; then
+    pass "v* tag push publishes Stable only"
+else
+    fail "v* tag stable dry-run failed: $out"
+fi
+
+expect_reject() {
+    desc="$1"
+    if run_publish "$2" "$3" "$4" 42 "$5" >/dev/null 2>&1; then
+        fail "publish was accepted: $desc"
+    else
+        pass "publish rejected: $desc"
+    fi
+}
+
+expect_reject "pull request event" omersusin/Geckorium refs/pull/12/merge pull_request nightly
+expect_reject "feature branch push" omersusin/Geckorium refs/heads/feature push nightly
+expect_reject "fork repository" someone/fork refs/heads/main push nightly
+expect_reject "push main requesting stable" omersusin/Geckorium refs/heads/main push stable
+expect_reject "push main requesting both" omersusin/Geckorium refs/heads/main push both
+expect_reject "schedule requesting stable" omersusin/Geckorium refs/heads/main schedule stable
+expect_reject "v-tag requesting nightly" omersusin/Geckorium refs/tags/v3.0.0 push nightly
+expect_reject "malformed v tag" omersusin/Geckorium refs/tags/v push stable
+expect_reject "non-v tag stable" omersusin/Geckorium refs/tags/test push stable
+expect_reject "workflow_dispatch requesting both" omersusin/Geckorium refs/heads/main workflow_dispatch both
+expect_reject "workflow_dispatch on tag" omersusin/Geckorium refs/tags/v3.0.0 workflow_dispatch stable
+
+if run_publish omersusin/Geckorium refs/heads/main push 0 nightly >/dev/null 2>&1; then
     fail "zero build number publish was accepted"
 else
     pass "publish requires a real CI build number"
 fi
 
-if run_publish omersusin/Geckorium refs/heads/main push 42 both "$TMP/missing.apk" >/dev/null 2>&1; then
+if run_publish omersusin/Geckorium refs/heads/main push 42 nightly "$TMP/missing.apk" >/dev/null 2>&1; then
     fail "missing APK was accepted"
 else
     pass "publish rejects missing APK"
@@ -134,26 +184,49 @@ GH
 chmod +x "$STUB/gh"
 GH_CALL_LOG="$TMP/gh-calls.log"
 : > "$GH_CALL_LOG"
-if env PATH="$STUB:$PATH" GH_CALL_LOG="$GH_CALL_LOG" IMMUTABLE_MOCK=true \
-    GH_TOKEN=test SIGNING_MODE=stable GITHUB_REPOSITORY=omersusin/Geckorium \
-    GITHUB_REF=refs/heads/main GITHUB_EVENT_NAME=push GITHUB_SHA=abc \
-    UPDATER_BUILD_NUMBER=42 PUBLISH_CHANNELS=both APK_PATH="$TMP/app.apk" \
-    sh "$ROOT/scripts/publish_release.sh" >/dev/null 2>&1; then
+
+run_full_publish() {
+    env PATH="$STUB:$PATH" GH_CALL_LOG="$GH_CALL_LOG" \
+        IMMUTABLE_MOCK="${IMMUTABLE_MOCK:-false}" \
+        GH_TOKEN=test SIGNING_MODE=stable GITHUB_REPOSITORY=omersusin/Geckorium \
+        GITHUB_REF="$1" GITHUB_EVENT_NAME="$2" GITHUB_SHA=abc \
+        UPDATER_BUILD_NUMBER=42 PUBLISH_CHANNELS="$3" APK_PATH="$TMP/app.apk" \
+        sh "$ROOT/scripts/publish_release.sh"
+}
+
+if IMMUTABLE_MOCK=true run_full_publish refs/heads/main push nightly >/dev/null 2>&1; then
     fail "immutable releases enabled did not block publish"
 else
     pass "publish refuses immutable releases"
 fi
-if env PATH="$STUB:$PATH" GH_CALL_LOG="$GH_CALL_LOG" IMMUTABLE_MOCK=false \
-    GH_TOKEN=test SIGNING_MODE=stable GITHUB_REPOSITORY=omersusin/Geckorium \
-    GITHUB_REF=refs/heads/main GITHUB_EVENT_NAME=push GITHUB_SHA=abc \
-    UPDATER_BUILD_NUMBER=42 PUBLISH_CHANNELS=both APK_PATH="$TMP/app.apk" \
-    sh "$ROOT/scripts/publish_release.sh" >/dev/null 2>&1 \
-    && grep -q 'release create stable-26000042' "$GH_CALL_LOG" \
+
+: > "$GH_CALL_LOG"
+if run_full_publish refs/heads/main push nightly >/dev/null 2>&1 \
     && grep -q 'release create nightly' "$GH_CALL_LOG" \
+    && ! grep -q 'release create stable-' "$GH_CALL_LOG" \
     && grep -q -- '--prerelease' "$GH_CALL_LOG"; then
-    pass "publish creates stable release and rolling nightly pre-release"
+    pass "push to main creates only the rolling Nightly pre-release"
 else
-    fail "publish release creation calls missing: $(cat "$GH_CALL_LOG" 2>/dev/null)"
+    fail "push main release calls wrong: $(cat "$GH_CALL_LOG" 2>/dev/null)"
+fi
+
+: > "$GH_CALL_LOG"
+if run_full_publish refs/tags/v3.0.0 push stable >/dev/null 2>&1 \
+    && grep -q 'release create stable-26000042' "$GH_CALL_LOG" \
+    && ! grep -q 'release create nightly' "$GH_CALL_LOG" \
+    && ! grep -q -- '--prerelease' "$GH_CALL_LOG"; then
+    pass "v* tag push creates only the Stable release"
+else
+    fail "v-tag release calls wrong: $(cat "$GH_CALL_LOG" 2>/dev/null)"
+fi
+
+: > "$GH_CALL_LOG"
+if run_full_publish refs/heads/main workflow_dispatch stable >/dev/null 2>&1 \
+    && grep -q 'release create stable-26000042' "$GH_CALL_LOG" \
+    && ! grep -q 'release create nightly' "$GH_CALL_LOG"; then
+    pass "explicit workflow_dispatch channel=stable creates only Stable"
+else
+    fail "dispatch stable release calls wrong: $(cat "$GH_CALL_LOG" 2>/dev/null)"
 fi
 
 WORKFLOW="$ROOT/.github/workflows/build.yml"
@@ -166,13 +239,31 @@ for needle in \
     "contents: write" \
     "publish_release.sh" \
     "testStandardDebugUnitTest testFdroidDebugUnitTest" \
-    "assembleStandardDebug assembleStandardRelease assembleFdroidRelease"; do
-    if grep -qF "$needle" "$WORKFLOW"; then
+    "assembleStandardDebug assembleStandardRelease assembleFdroidRelease" \
+    "tags:" \
+    "- 'v*'" \
+    "channel:" \
+    "inputs.channel" \
+    "CHANNELS=nightly" \
+    "CHANNELS=stable" \
+    "refs/tags/v"; do
+    if grep -qF -- "$needle" "$WORKFLOW"; then
         pass "workflow contains $needle"
     else
         fail "workflow missing $needle"
     fi
 done
+
+if grep -qF 'inputs.channels' "$WORKFLOW"; then
+    fail "workflow still uses old inputs.channels"
+else
+    pass "workflow removed old inputs.channels input"
+fi
+if grep -qF 'CHANNELS=both' "$WORKFLOW"; then
+    fail "workflow still has combined both channel path"
+else
+    pass "workflow has no combined both channel path on push"
+fi
 
 if [ "$FAILS" -ne 0 ]; then
     printf '\n%s updater release check(s) failed\n' "$FAILS"

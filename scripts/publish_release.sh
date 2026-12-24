@@ -1,14 +1,15 @@
 #!/bin/sh
 # Publish one signed standard APK to GitHub Releases.
 #
-# Stable: non-prerelease release tagged stable-<versionCode> so /releases/latest
-# points at the newest stable build. Nightly: one rolling pre-release tagged
-# nightly, replaced on every trusted build. Both receive the raw APK and
-# SHA256SUMS.txt; GitHub records the asset sha256 digest on upload.
+# Nightly: one rolling pre-release tagged nightly, replaced on push to main and
+# scheduled runs. Stable: non-prerelease release tagged stable-<versionCode>
+# so /releases/latest points at the newest stable build, published only by an
+# explicit workflow_dispatch with channel=stable or a v* tag push. Releases
+# receive the raw APK and SHA256SUMS.txt; GitHub records the asset sha256 digest.
 #
-# Only trusted refs may publish: push to main, schedule, or manual dispatch.
-# Never pull_request or another repository/ref. Stable keystore signing is
-# verified by the workflow before this script runs.
+# Only trusted refs may publish: push to main, schedule, manual dispatch on
+# main, or a v* tag push (stable only). Never pull_request or another
+# repository/ref. Stable keystore signing is verified by the workflow first.
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -26,7 +27,15 @@ EVENT="${GITHUB_EVENT_NAME:-}"
 
 [ "$REPO" = "$UPDATER_REPOSITORY" ] || fail "refusing untrusted repository '$REPO'"
 updater_is_trusted_event "$EVENT" || fail "refusing untrusted event '$EVENT'"
-[ "$REF" = "refs/heads/main" ] || fail "refusing untrusted ref '$REF'"
+updater_is_trusted_ref "$EVENT" "$REF" || fail "refusing untrusted ref '$REF' for event '$EVENT'"
+
+PUBLISH_CHANNELS="${PUBLISH_CHANNELS:-nightly}"
+case "$PUBLISH_CHANNELS" in
+    stable|nightly) ;;
+    *) fail "invalid PUBLISH_CHANNELS '$PUBLISH_CHANNELS'" ;;
+esac
+updater_publish_channels_allowed "$EVENT" "$REF" "$PUBLISH_CHANNELS" \
+    || fail "release rule refuses channel '$PUBLISH_CHANNELS' for $EVENT on $REF"
 
 APK_PATH="${APK_PATH:-}"
 [ -n "$APK_PATH" ] && [ -f "$APK_PATH" ] && [ -s "$APK_PATH" ] \
@@ -39,7 +48,6 @@ case "$VERSION_CODE" in
 esac
 [ "$VERSION_CODE" -gt "$UPDATER_VERSION_CODE_BASE" ] \
     || fail "version code $VERSION_CODE must be greater than base $UPDATER_VERSION_CODE_BASE"
-PUBLISH_CHANNELS="${PUBLISH_CHANNELS:-nightly}"
 DRY_RUN="${UPDATER_PUBLISH_DRY_RUN:-0}"
 GIT_SHA="${GITHUB_SHA:-unknown}"
 
@@ -60,10 +68,8 @@ if [ "$DRY_RUN" = "1" ]; then
         "$VERSION_CODE" "$VERSION_NAME" "$ASSET_NAME" "$PUBLISH_CHANNELS"
     printf 'sha256=%s\n' "$APK_SHA"
     case "$PUBLISH_CHANNELS" in
-        both|stable) printf 'stable_tag=%s\n' "$(updater_tag_for stable "$VERSION_CODE")" ;;
-    esac
-    case "$PUBLISH_CHANNELS" in
-        both|nightly) printf 'nightly_tag=%s\n' "$(updater_tag_for nightly "$VERSION_CODE")" ;;
+        stable) printf 'stable_tag=%s\n' "$(updater_tag_for stable "$VERSION_CODE")" ;;
+        nightly) printf 'nightly_tag=%s\n' "$(updater_tag_for nightly "$VERSION_CODE")" ;;
     esac
     cat "$STAGE/SHA256SUMS.txt"
     exit 0
@@ -137,10 +143,6 @@ publish_one() {
 }
 
 case "$PUBLISH_CHANNELS" in
-    both)
-        publish_one stable
-        publish_one nightly
-        ;;
     stable)
         publish_one stable
         ;;

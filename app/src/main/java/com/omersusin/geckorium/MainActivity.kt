@@ -1,5 +1,6 @@
 package com.omersusin.geckorium
 
+import android.Manifest
 import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -23,6 +24,7 @@ import android.view.animation.OvershootInterpolator
 import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
@@ -72,8 +74,10 @@ import com.omersusin.geckorium.core.storage.HistoryRepository
 import com.omersusin.geckorium.core.storage.HistoryStatus
 import com.omersusin.geckorium.core.storage.LegacyPrefsMigrator
 import com.omersusin.geckorium.core.storage.SettingSpec
+import com.omersusin.geckorium.core.storage.SettingsCache
 import com.omersusin.geckorium.core.storage.SettingsRepository
 import com.omersusin.geckorium.core.storage.SettingsSchema
+import com.omersusin.geckorium.core.storage.StartupPrefsCache
 import com.omersusin.geckorium.core.storage.TransferMode
 import com.omersusin.geckorium.databinding.ActivityMainBinding
 import com.omersusin.geckorium.databinding.ItemBrowserBinding
@@ -133,7 +137,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var migrationViewModel: MigrationViewModel
     private lateinit var appDatabase: AppDatabase
     private lateinit var settingsRepository: SettingsRepository
+    private lateinit var settingsCache: SettingsCache
+    private lateinit var startupPrefs: StartupPrefsCache
     private lateinit var historyRepository: HistoryRepository
+    private var startupJob: Job? = null
     private var pendingSavedState: Bundle? = null
     private var observersStarted = false
     private var selectionRestored = false
@@ -178,6 +185,8 @@ class MainActivity : AppCompatActivity() {
     private var extensionVisibleCount = EXTENSION_PAGE_SIZE
     private var userAccountChoice: Boolean? = null
     private var lastResultHapticAt = 0L
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private val logBuilder = SpannableStringBuilder()
     private var logFlushScheduled = false
@@ -206,28 +215,45 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         appDatabase = AppDatabase.getInstance(applicationContext)
         settingsRepository = SettingsRepository(appDatabase)
+        settingsCache = SettingsCache(settingsRepository)
         historyRepository = HistoryRepository(appDatabase)
-        // Repair launcher aliases from persisted meta before any UI is shown.
-        LauncherIconManager.reconcile(this)
+        startupPrefs = StartupPrefsCache(applicationContext)
         val legacyPrefs = getSharedPreferences(
             LegacyPrefsMigrator.LEGACY_PREFS_NAME,
             MODE_PRIVATE
         )
         AppCompatDelegate.setDefaultNightMode(
-            LegacyPrefsMigrator.themeForStartup(appDatabase, legacyPrefs)
+            LegacyPrefsMigrator.themeForStartup(legacyPrefs, startupPrefs)
         )
+        startupPrefs.languageTag()?.let { cached ->
+            AppCompatDelegate.setApplicationLocales(localesFor(cached.ifBlank { null }))
+        }
         super.onCreate(savedInstanceState)
-        val migrated = runCatching {
-            LegacyPrefsMigrator.migrateIfNeeded(
-                appDatabase,
-                legacyPrefs,
-                frameworkLanguageTag()
-            )
-        }.getOrNull()
-        if (migrated != null) syncStoredLanguage()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
+        val frameworkLocale = frameworkLanguageTag()
+        startupJob = lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { LauncherIconManager.reconcile(applicationContext) }
+            runCatching {
+                LegacyPrefsMigrator.migrateIfNeeded(
+                    appDatabase,
+                    legacyPrefs,
+                    frameworkLocale
+                )
+            }
+            settingsCache.load()
+            val theme = settingsCache.get(SettingsSchema.THEME_MODE)
+            val language = settingsCache.get(SettingsSchema.LANGUAGE_TAG)
+            withContext(Dispatchers.Main) {
+                startupPrefs.setThemeMode(theme)
+                startupPrefs.setLanguageTag(language)
+                syncStoredLanguage()
+                if (AppCompatDelegate.getDefaultNightMode() != theme) {
+                    AppCompatDelegate.setDefaultNightMode(theme)
+                }
+            }
+        }
         val lightBars = resources.getBoolean(R.bool.light_system_bars)
         WindowInsetsControllerCompat(window, b.root).apply {
             isAppearanceLightStatusBars = lightBars
@@ -720,7 +746,7 @@ class MainActivity : AppCompatActivity() {
         }
         b.screenReview.btnStart.setOnClickListener {
             if (it.isEnabled) confirmHaptic(it)
-            startMigration()
+            startMigrationWithNotificationPermission()
         }
         b.screenReview.btnAccountHelp.setOnClickListener {
             haptic(it)
@@ -815,6 +841,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun restoreSelection() {
         lifecycleScope.launch {
+            startupJob?.join()
             val browsers = withContext(Dispatchers.IO) {
                 BrowserCatalog.installed(this@MainActivity)
             }
@@ -939,10 +966,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun <T> readSetting(spec: SettingSpec<T>): T =
-        runCatching { settingsRepository.get(spec) }.getOrDefault(spec.defaultValue)
+        runCatching { settingsCache.get(spec) }.getOrDefault(spec.defaultValue)
 
     private fun <T> writeSetting(spec: SettingSpec<T>, value: T) {
-        runCatching { settingsRepository.put(spec, value) }
+        settingsCache.put(spec, value)
     }
 
     private fun selectBrowser(isSource: Boolean, browser: InstalledBrowser): Boolean {
@@ -1678,6 +1705,33 @@ class MainActivity : AppCompatActivity() {
     // Migration
     // ---------------------------------------------------------------------
 
+    private fun startMigrationWithNotificationPermission() {
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        if (needsPermission && !startupPrefs.notificationPermissionPrompted()) {
+            startupPrefs.setNotificationPermissionPrompted()
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.notification_permission_title)
+                .setMessage(R.string.notification_permission_message)
+                .setPositiveButton(R.string.notification_permission_allow) { _, _ ->
+                    notificationPermissionLauncher.launch(
+                        Manifest.permission.POST_NOTIFICATIONS
+                    )
+                    startMigration()
+                }
+                .setNegativeButton(R.string.notification_permission_skip) { _, _ ->
+                    startMigration()
+                }
+                .setOnCancelListener { startMigration() }
+                .show()
+            return
+        }
+        startMigration()
+    }
+
     private fun startMigration() {
         if (isMigrating || isRestoring || migrationViewModel.isMigrating) return
         if (migrationViewModel.restore.value is MigrationViewModel.RestoreState.Running) return
@@ -2333,12 +2387,32 @@ class MainActivity : AppCompatActivity() {
         binding.txtSettingsShizuku.text = accessLabelText
         binding.txtLanguageValue.text = languageLabel()
         binding.txtAppearanceValue.text = themeLabel()
-        binding.txtAppIconValue.text = iconCurrentLabel(LauncherIconManager.currentIcon(this))
+        binding.txtAppIconValue.text = ""
+        lifecycleScope.launch {
+            val currentIcon = withContext(Dispatchers.IO) {
+                LauncherIconManager.currentIcon(applicationContext)
+            }
+            if (!isFinishing && !isDestroyed) {
+                binding.txtAppIconValue.text = iconCurrentLabel(currentIcon)
+            }
+        }
 
         binding.rowAppIcon.setOnClickListener {
-            showIconPickerDialog {
-                binding.txtAppIconValue.text =
-                    iconCurrentLabel(LauncherIconManager.currentIcon(this))
+            lifecycleScope.launch {
+                val currentIcon = withContext(Dispatchers.IO) {
+                    LauncherIconManager.currentIcon(applicationContext)
+                }
+                if (isFinishing || isDestroyed || !dialog.isShowing) return@launch
+                showIconPickerDialog(currentIcon) {
+                    lifecycleScope.launch {
+                        val updated = withContext(Dispatchers.IO) {
+                            LauncherIconManager.currentIcon(applicationContext)
+                        }
+                        if (!isFinishing && !isDestroyed) {
+                            binding.txtAppIconValue.text = iconCurrentLabel(updated)
+                        }
+                    }
+                }
             }
         }
         binding.rowLanguage.setOnClickListener { showLanguageDialog() }
@@ -2763,13 +2837,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun iconCurrentLabel(icon: LauncherIcon): String = iconOptionLabel(icon)
 
-    private fun showIconPickerDialog(onChanged: () -> Unit) {
+    private fun showIconPickerDialog(current: LauncherIcon, onChanged: () -> Unit) {
         if (isMigrating || isRestoring) {
             toast(getString(R.string.icon_switch_blocked))
             return
         }
         val icons = LauncherIcon.values().toList()
-        val current = LauncherIconManager.currentIcon(this)
         val labels = icons.map { iconOptionLabel(it) }.toTypedArray()
         val checked = icons.indexOf(current).coerceAtLeast(0)
         val dialog = MaterialAlertDialogBuilder(this)
@@ -2795,13 +2868,18 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.icon_switch_blocked))
             return
         }
-        val result = LauncherIconManager.select(this, icon)
-        if (!result.success) {
-            toast(getString(R.string.icon_switch_failed))
-            return
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                LauncherIconManager.select(applicationContext, icon)
+            }
+            if (isFinishing || isDestroyed) return@launch
+            if (!result.success) {
+                toast(getString(R.string.icon_switch_failed))
+                return@launch
+            }
+            onChanged()
+            toast(getString(R.string.icon_switch_pending))
         }
-        onChanged()
-        toast(getString(R.string.icon_switch_pending))
     }
 
     private fun showThemeDialog() {
@@ -2822,6 +2900,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.settings_appearance)
             .setSingleChoiceItems(labels, checked) { dialog, which ->
                 writeSetting(SettingsSchema.THEME_MODE, modes[which])
+                startupPrefs.setThemeMode(modes[which])
                 AppCompatDelegate.setDefaultNightMode(modes[which])
                 dialog.dismiss()
             }
@@ -2851,6 +2930,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyLanguage(tag: String?) {
         writeSetting(SettingsSchema.LANGUAGE_TAG, tag.orEmpty())
+        startupPrefs.setLanguageTag(tag.orEmpty())
         AppCompatDelegate.setApplicationLocales(localesFor(tag))
     }
 

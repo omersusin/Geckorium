@@ -46,6 +46,4 @@
     <color name="md_info">#BFC4F0</color>
     <color name="md_scrim">#000000</color>
 
-    <color name="hero_gradient_start">#161D1B</color>
-    <color name="hero_gradient_end">#161D1B</color>
 </resources>

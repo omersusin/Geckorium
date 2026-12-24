@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Geckorium</string>
-    <string name="app_description">Move your browser. Keep your rhythm.</string>
 
     <!-- Home -->
     <string name="brand">GECKORIUM</string>
@@ -9,21 +8,15 @@
     <string name="home_lede">Choose a source and a target browser.</string>
     <string name="review_lede">Choose what moves, then start.</string>
     <string name="hero_eyebrow">ON DEVICE · NO CLOUD</string>
-    <string name="access_title">Privileged access</string>
     <string name="access_checking">Checking privileged access…</string>
     <string name="access_ready">Root access ready</string>
-    <string name="access_ready_desc">Private browser data can be read and written.</string>
-    <string name="access_shizuku_ready">Shizuku root ready</string>
     <string name="access_missing">Root access needed</string>
-    <string name="access_missing_desc">Grant root to this app. Shizuku in ADB mode cannot read app-private data.</string>
     <string name="action_request_shizuku">Set up Shizuku</string>
     <string name="action_retry">Retry</string>
-    <string name="action_check">Check access</string>
     <string name="source">From</string>
     <string name="target">To</string>
     <string name="choose_source">Choose source browser</string>
     <string name="choose_target">Choose target browser</string>
-    <string name="change">Change</string>
     <string name="tap_to_change">Tap to change</string>
     <string name="swap">Swap source and target</string>
     <string name="no_browser_selected">Not selected</string>
@@ -45,13 +38,11 @@
     <string name="route_webview_source">Read-only source · converted data</string>
     <string name="route_pick_both">Pick two different browsers</string>
     <string name="same_browser">Source and target must be different.</string>
-    <string name="choose_browsers">Choose browsers</string>
     <string name="what_moves">What moves</string>
     <string name="move_bookmarks">Bookmarks &amp; history</string>
     <string name="move_bookmarks_desc">Places, favicons and visit data</string>
     <string name="move_site_data">Website sessions &amp; cookies</string>
     <string name="move_site_data_desc">Site sessions are kept; saved passwords are copied only between supported Gecko browsers</string>
-    <string name="move_tabs">Open tabs</string>
     <string name="move_tabs_desc">Reopen the source tab tray</string>
     <string name="move_extensions">Extensions</string>
     <string name="move_extensions_desc">Copy data, or find store matches</string>
@@ -62,11 +53,9 @@
     <string name="account_missing">No account found in the source</string>
     <string name="account_target_missing">Target is signed out; the source account will be used</string>
     <string name="account_secure">Firefox Account found · Keystore-protected, will be unlocked during migration</string>
-    <string name="account_disabled">Turn on to keep the target signed in</string>
     <string name="account_note_release">Release and Beta store the account in a plain-text preference, so it can be moved.</string>
     <string name="account_note_fallback">Nightly keeps a plain-text account backup. Geckorium prefers the live Keystore account and falls back to this copy only if unlocking fails.</string>
     <string name="account_note_secure">Geckorium reads this account under Nightly’s app identity during migration. Keep the device unlocked; no key or token leaves the device.</string>
-    <string name="account_toggle">Copy account state</string>
     <string name="account_not_applicable">Account transfer only works between Firefox-engine browsers.</string>
     <string name="review">Review migration</string>
 
@@ -74,14 +63,12 @@
     <string name="review_title">Ready when you are.</string>
     <string name="review_subtitle">Both browsers will be stopped while data is written.</string>
     <string name="data_selection">Data selection</string>
-    <string name="always_included">Always included</string>
     <string name="toggle_account">Firefox Account</string>
     <string name="toggle_extensions">Extensions</string>
     <string name="toggle_tabs">Open tabs</string>
     <string name="backup_title">Safety backup</string>
     <string name="backup_desc">The target profile is backed up first. You can restore it from the result screen.</string>
     <string name="start_migration">Start migration</string>
-    <string name="starting">Starting…</string>
 
     <!-- Progress -->
     <string name="progress_title">Working on it</string>
@@ -89,11 +76,7 @@
     <string name="progress_percent">%1$d%%</string>
     <string name="progress_step">Step %1$d of %2$d</string>
     <string name="progress_preparing">Preparing</string>
-    <string name="progress_detecting">Detecting browsers</string>
     <string name="progress_writing">Writing data</string>
-    <string name="progress_extensions">Extensions</string>
-    <string name="progress_tabs">Open tabs</string>
-    <string name="progress_finishing">Finishing</string>
     <string name="log_title">Live log</string>
     <string name="log_show">Show log</string>
     <string name="log_hide">Hide log</string>
@@ -106,9 +89,7 @@
     <string name="result_success_desc">Your data is in the target browser. Open it once so it can rebuild its profile.</string>
     <string name="result_partial_desc">The main data was written, but some items need attention.</string>
     <string name="result_failure_desc">The transfer stopped before finishing. Check the log, then restore the backup or retry.</string>
-    <string name="result_details">Details</string>
     <string name="result_warnings">Warnings</string>
-    <string name="result_no_warnings">No warnings.</string>
     <string name="result_backup">Backup: %1$s</string>
     <string name="result_log">View full log</string>
     <string name="result_extensions">View extensions</string>
@@ -116,7 +97,6 @@
     <string name="result_open_target_with">Open %1$s</string>
     <string name="result_restore">Restore backup</string>
     <string name="result_new">New migration</string>
-    <string name="result_open_report">Open extension report</string>
     <string name="result_share">Share report</string>
     <string name="result_duration">Took %1$s</string>
     <string name="result_route">Route: %1$s → %2$s</string>
@@ -132,7 +112,6 @@
     <string name="extensions_matched_label">Also in target</string>
     <string name="extensions_not_matched">Not in target</string>
     <string name="extensions_search">Search store</string>
-    <string name="extensions_data">Data paths</string>
     <string name="extensions_note">Chrome may require one final “Add to Chrome” tap. Firefox extensions cannot be installed silently.</string>
     <string name="extensions_load_more">Show more (%1$d left)</string>
     <string name="extensions_warning_unknown_engine">Browser engine is unknown. Choose the engine or pick another browser.</string>
@@ -143,9 +122,6 @@
     <string name="back">Back</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
-    <string name="details">Details</string>
-    <string name="copy">Copy</string>
-    <string name="copied">Copied</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -221,7 +197,6 @@
     <string name="settings_language_system">System default</string>
     <string name="settings_language_en">English</string>
     <string name="settings_language_tr">Türkçe</string>
-    <string name="settings_language_desc">Change the app language without changing the phone language.</string>
     <string name="settings_access">Privileged access</string>
     <string name="settings_backups">Backups</string>
     <string name="settings_backups_count">%1$d backup(s) found</string>
@@ -230,12 +205,8 @@
     <string name="settings_clear_logs_temp">Clear logs and temp files</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
-    <string name="settings_root_ready">Root ready</string>
-    <string name="settings_root_missing">Root not available</string>
-    <string name="settings_shizuku">Shizuku</string>
     <string name="settings_shizuku_desc">Shizuku works only when started as root.</string>
     <string name="settings_retry_access">Refresh access</string>
-    <string name="language_changed">Language updated</string>
 
     <!-- Dialogs -->
     <string name="confirm_delete_backups">Delete all backups?</string>
@@ -248,10 +219,13 @@
     <string name="settings_prune_backups">Keep newest 5</string>
     <string name="settings_prune_backups_keep">Keep newest %1$d</string>
     <string name="confirm_prune_backups">Remove older backups?</string>
-    <string name="confirm_prune_backups_msg">Only the 5 newest backups stay. Older rollback points are deleted permanently.</string>
     <string name="confirm_prune_backups_msg_keep">Only the %1$d newest backups stay. Older rollback points are deleted permanently.</string>
     <string name="prune_backups">Remove old</string>
     <string name="pruned_backups">Deleted %1$d old backup(s).</string>
+    <string name="notification_permission_title">Show transfer progress?</string>
+    <string name="notification_permission_message">Allow notifications so Geckorium can show a progress notice while a transfer runs in the background. You can continue without it.</string>
+    <string name="notification_permission_allow">Allow</string>
+    <string name="notification_permission_skip">Continue without</string>
     <string name="recovery_title">Interrupted transfer found</string>
     <string name="recovery_body">A previous browser transfer did not finish. A verified backup can restore the target browser if it was changed.</string>
     <string name="recovery_detail">Target: %1$s · %2$s\nBackup: %3$s</string>
@@ -268,9 +242,7 @@
     <string name="restoring">Restoring backup…</string>
     <string name="no_backup">No backup found.</string>
     <string name="deleted_backups">Deleted %1$d backup(s).</string>
-    <string name="report_not_found">Report not found.</string>
     <string name="share_report_subject">Geckorium extension report</string>
-    <string name="share_report_text">Extension migration report</string>
 
     <!-- Errors and status -->
     <string name="error_select_both">Choose a source and a target browser.</string>
@@ -280,22 +252,16 @@
     <string name="error_engine_unknown">Browser engine could not be determined. Open both browsers once and retry.</string>
     <string name="error_script_failed">The migration script stopped with an error. See the log for details.</string>
     <string name="account_unknown">Account state will be checked before migration.</string>
-    <string name="source_missing">Source data was not found. Open the source browser once.</string>
-    <string name="target_missing">Target data was not found. It will be created automatically.</string>
-    <string name="shizuku_not_installed">Shizuku is not installed or not running.</string>
     <string name="shizuku_permission_denied">Shizuku permission was not granted.</string>
     <string name="shizuku_adb_warning">Shizuku is running in ADB mode (UID 2000). It cannot read app-private browser data. Use root or start Shizuku with root.</string>
     <string name="root_request_hint">Grant root permission to Geckorium when prompted.</string>
-    <string name="access_uid">UID %1$d</string>
     <string name="route_summary">%1$s → %2$s</string>
     <string name="not_available">Not available</string>
-    <string name="extension_count">%1$d</string>
     <string name="version_unknown">unknown</string>
 
     <string name="menu">Menu</string>
     <string name="tap_to_choose">Tap to choose</string>
     <string name="move_bookmarks_history">Bookmarks &amp; history</string>
-    <string name="move_passwords_sessions">Passwords &amp; site sessions</string>
     <string name="always">Always</string>
     <string name="optional">Optional</string>
     <string name="move_open_tabs">Open tabs</string>
@@ -312,7 +278,6 @@
     <string name="history_title">Recent transfers</string>
     <string name="history_empty">No transfers yet. Your last five runs will appear here.</string>
     <string name="history_item">%1$s → %2$s · %3$s</string>
-    <string name="account_help_open">Open Firefox Beta</string>
     <string name="account_help_open_app">Open %1$s</string>
     <string name="account_help_learn">How this works</string>
     <string name="account_help_title">How Geckorium moves a protected account</string>
@@ -320,7 +285,6 @@
     <string name="account_help_ok">Got it</string>
     <string name="help_title">A quiet, local transfer</string>
     <string name="help_body">Geckorium copies browser data directly between installed apps. It never uploads anything. Use the options on the review screen to choose tabs, extensions and account state. If a transfer goes wrong, the target profile backup stays private on this device and can be restored from the result screen or Settings.</string>
-    <string name="about_version">Geckorium %1$s</string>
 
 
     <string name="settings_appearance">Appearance</string>
@@ -345,8 +309,6 @@
     <string name="copied_log">Log copied</string>
     <string name="result_retry">Retry transfer</string>
     <string name="restore_wrong_target">This backup belongs to a different browser and cannot be restored here.</string>
-    <string name="toggle_on">On</string>
-    <string name="toggle_off">Off</string>
     <string name="access_label_root">Root (su)</string>
     <string name="access_label_shizuku_root">Shizuku root (UID 0)</string>
     <string name="access_label_shizuku_permission">Shizuku found; permission not granted</string>

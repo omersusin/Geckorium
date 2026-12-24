@@ -40,7 +40,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="2dp"
                 android:layout_weight="1"
-                android:fontFamily="serif"
+                android:fontFamily="sans-serif-condensed"
                 android:letterSpacing="-0.02"
                 android:text="@string/extensions_title"
                 android:textColor="@color/md_on_surface"

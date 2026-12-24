@@ -86,8 +86,10 @@ Notes:
   it cannot read app-private browser data.
 - Both browsers installed and opened at least once so their profiles exist.
 - Free device storage for target backups and temporary snapshots.
-- Notification permission is requested on Android 13 and newer so a running
-  transfer can show its foreground-service status.
+- On Android 13 and newer, Geckorium asks for notification permission in context
+  when you start your first transfer so the running transfer can show its
+  progress notice. If you decline, transfers still run and the notice may only
+  be visible from the system task manager.
 
 There is no fake ADB, `adb backup` or `run-as` migration path. See
 [docs/no-root.md](docs/no-root.md) for honest non-root, sync, desktop-bridge
@@ -142,8 +144,9 @@ alternatives.
 ## Build from source
 
 Requirements: JDK 17, Android SDK with compileSdk and targetSdk 36, and the
-included Gradle wrapper 8.6. No local Android SDK is required in Termux if you
-use GitHub Actions.
+included Gradle wrapper 8.6 with distribution SHA-256 verification in
+`gradle/wrapper/gradle-wrapper.properties`. No local Android SDK is required
+in Termux if you use GitHub Actions.
 
 ```sh
 ./gradlew testDebugUnitTest --no-daemon

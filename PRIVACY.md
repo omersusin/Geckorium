@@ -16,7 +16,10 @@ Geckorium declares only these Android permissions:
   user to install. Migration data never uses this permission.
 - `WAKE_LOCK`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`:
   keep a long-running transfer or restore alive while you switch apps.
-- `POST_NOTIFICATIONS`: show the foreground-service progress notification.
+- `POST_NOTIFICATIONS`: requested in context when you start a transfer on
+  Android 13+ so the foreground-service notification can show progress.
+  Declining does not block migration; the notice may be hidden from the
+  notification drawer.
 
 The app sets `android:allowBackup="false"` so Android cloud backup does not
 copy app-private settings, history or databases.
@@ -53,11 +56,11 @@ backups remain restorable. The old app is never uninstalled automatically.
   redacted transfer logs, a journal, pending merge files, extension reports
   and target profile backups. Access requires root.
 - Logs and reports are kept for troubleshooting and rollback. Settings provides
-  explicit controls to delete or prune Geckorium backups. To remove the whole
-  root workspace, delete `/data/local/tmp/geckorium` with root after you no
-  longer need backups. Uninstalling Geckorium removes its app-private database
-  and cache; it does not remove old Trestle data or browser profiles you
-  migrated.
+  explicit controls to clear logs and temporary files while preserving
+  backups, and to delete or prune Geckorium backups. To remove the whole root
+  workspace, delete `/data/local/tmp/geckorium` with root after you no longer
+  need backups. Uninstalling Geckorium removes its app-private database and
+  cache; it does not remove old Trestle data or browser profiles you migrated.
 
 Geckorium does not export logs to shared storage automatically. Copy log,
 share report and clipboard actions run only when you tap them, and whatever

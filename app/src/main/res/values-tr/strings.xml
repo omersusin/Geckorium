@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Geckorium</string>
-    <string name="app_description">Tarayıcını taşı, düzenini koru.</string>
 
     <!-- Home -->
     <string name="brand">GECKORIUM</string>
@@ -9,21 +8,15 @@
     <string name="review_lede">Nelerin taşınacağını seç, sonra başlat.</string>
     <string name="home_subtitle">Yer imleri, geçmiş, açık sekmeler, uzantılar ve site oturumları seninle gelir. Yalnızca bu cihazda.</string>
     <string name="hero_eyebrow">CİHAZDA · BULUTSUZ</string>
-    <string name="access_title">Ayrıcalıklı erişim</string>
     <string name="access_checking">Ayrıcalıklı erişim denetleniyor…</string>
     <string name="access_ready">Root erişimi hazır</string>
-    <string name="access_ready_desc">Uygulamaya özel tarayıcı verileri okunabilir ve yazılabilir.</string>
-    <string name="access_shizuku_ready">Shizuku root hazır</string>
     <string name="access_missing">Root erişimi gerekli</string>
-    <string name="access_missing_desc">Bu uygulamaya root verin. ADB modundaki Shizuku uygulamaya özel verileri okuyamaz.</string>
     <string name="action_request_shizuku">Shizuku kur</string>
     <string name="action_retry">Yeniden dene</string>
-    <string name="action_check">Erişimi denetle</string>
     <string name="source">Kaynak</string>
     <string name="target">Hedef</string>
     <string name="choose_source">Kaynak tarayıcıyı seç</string>
     <string name="choose_target">Hedef tarayıcıyı seç</string>
-    <string name="change">Değiştir</string>
     <string name="tap_to_change">Değiştirmek için dokun</string>
     <string name="swap">Kaynak ve hedefi değiştir</string>
     <string name="no_browser_selected">Seçilmedi</string>
@@ -46,12 +39,10 @@
     <string name="route_pick_both">Farklı iki tarayıcı seçin</string>
     <string name="same_browser">Kaynak ve hedef farklı olmalı.</string>
     <string name="what_moves">Neler taşınır</string>
-    <string name="choose_browsers">Tarayıcıları seç</string>
     <string name="move_bookmarks">Yer imleri ve geçmiş</string>
     <string name="move_bookmarks_desc">Yerler, simgeler ve ziyaret verileri</string>
     <string name="move_site_data">Site oturumları ve çerezler</string>
     <string name="move_site_data_desc">Site oturumları korunur; kayıtlı parolalar yalnızca desteklenen Gecko tarayıcıları arasında taşınır</string>
-    <string name="move_tabs">Açık sekmeler</string>
     <string name="move_tabs_desc">Kaynak sekme çubuğunu yeniden aç</string>
     <string name="move_extensions">Uzantılar</string>
     <string name="move_extensions_desc">Verileri kopyala veya mağaza eşleşmesi bul</string>
@@ -62,11 +53,9 @@
     <string name="account_missing">Kaynakta hesap bulunamadı</string>
     <string name="account_target_missing">Hedef oturum açmamış; kaynak hesap kullanılacak</string>
     <string name="account_secure">Firefox Account bulundu · Keystore korumalı, taşıma sırasında açılacak</string>
-    <string name="account_disabled">Hedefin oturumunu açık tutmak için açın</string>
     <string name="account_note_release">Release ve Beta hesabı düz metin tercihinde saklar, bu yüzden taşınabilir.</string>
     <string name="account_note_fallback">Nightly düz metin bir hesap yedeği tutar. Geckorium canlı Keystore hesabını tercih eder; yalnızca açma başarısız olursa bu kopyaya döner.</string>
     <string name="account_note_secure">Geckorium taşıma sırasında bu hesabı Nightly’nin uygulama kimliğiyle okur. Cihazı kilitlemeyin; anahtar veya belirteç cihazdan çıkmaz.</string>
-    <string name="account_toggle">Hesap durumunu kopyala</string>
     <string name="account_not_applicable">Hesap aktarımı yalnızca Firefox motorlu tarayıcılar arasında çalışır.</string>
     <string name="review">Taşımayı gözden geçir</string>
 
@@ -74,14 +63,12 @@
     <string name="review_title">Hazır olduğunuzda başlayın.</string>
     <string name="review_subtitle">Veriler yazılırken iki tarayıcı da durdurulacak.</string>
     <string name="data_selection">Veri seçimi</string>
-    <string name="always_included">Her zaman dahil</string>
     <string name="toggle_account">Firefox Account</string>
     <string name="toggle_extensions">Uzantılar</string>
     <string name="toggle_tabs">Açık sekmeler</string>
     <string name="backup_title">Güvenlik yedeği</string>
     <string name="backup_desc">Önce hedef profil yedeklenir. Sonuç ekranından geri yükleyebilirsiniz.</string>
     <string name="start_migration">Taşımayı başlat</string>
-    <string name="starting">Başlatılıyor…</string>
 
     <!-- Progress -->
     <string name="progress_title">Üzerinde çalışılıyor</string>
@@ -89,11 +76,7 @@
     <string name="progress_percent">%1$d%%</string>
     <string name="progress_step">Adım %1$d / %2$d</string>
     <string name="progress_preparing">Hazırlanıyor</string>
-    <string name="progress_detecting">Tarayıcılar algılanıyor</string>
     <string name="progress_writing">Veriler yazılıyor</string>
-    <string name="progress_extensions">Uzantılar</string>
-    <string name="progress_tabs">Açık sekmeler</string>
-    <string name="progress_finishing">Bitiriliyor</string>
     <string name="log_title">Canlı günlük</string>
     <string name="log_show">Günlüğü göster</string>
     <string name="log_hide">Günlüğü gizle</string>
@@ -106,9 +89,7 @@
     <string name="result_success_desc">Verileriniz hedef tarayıcıda. Profilini yeniden oluşturması için bir kez açın.</string>
     <string name="result_partial_desc">Ana veriler yazıldı ancak bazı öğeler ilgi bekliyor.</string>
     <string name="result_failure_desc">Taşıma tamamlanmadan durdu. Günlüğü inceleyip yedeği geri yükleyin veya yeniden deneyin.</string>
-    <string name="result_details">Ayrıntılar</string>
     <string name="result_warnings">Uyarılar</string>
-    <string name="result_no_warnings">Uyarı yok.</string>
     <string name="result_backup">Yedek: %1$s</string>
     <string name="result_log">Tam günlüğü görüntüle</string>
     <string name="result_extensions">Uzantıları görüntüle</string>
@@ -116,7 +97,6 @@
     <string name="result_open_target_with">%1$s tarayıcısını aç</string>
     <string name="result_restore">Yedeği geri yükle</string>
     <string name="result_new">Yeni taşıma</string>
-    <string name="result_open_report">Uzantı raporunu aç</string>
     <string name="result_share">Raporu paylaş</string>
     <string name="result_duration">%1$s sürdü</string>
     <string name="result_route">Rota: %1$s → %2$s</string>
@@ -132,7 +112,6 @@
     <string name="extensions_matched_label">Hedefte de var</string>
     <string name="extensions_not_matched">Hedefte yok</string>
     <string name="extensions_search">Mağazada ara</string>
-    <string name="extensions_data">Veri yolları</string>
     <string name="extensions_note">Chrome son bir “Chrome tarayıcısına ekle” dokunuşu isteyebilir. Firefox uzantıları sessizce kurulamaz.</string>
     <string name="extensions_load_more">Daha fazla göster (%1$d kaldı)</string>
     <string name="extensions_warning_unknown_engine">Tarayıcı motoru bilinmiyor. Motoru seçin veya başka bir tarayıcı seçin.</string>
@@ -143,9 +122,6 @@
     <string name="back">Geri</string>
     <string name="cancel">İptal</string>
     <string name="delete">Sil</string>
-    <string name="details">Ayrıntılar</string>
-    <string name="copy">Kopyala</string>
-    <string name="copied">Kopyalandı</string>
 
     <!-- Settings -->
     <string name="settings_title">Ayarlar</string>
@@ -221,7 +197,6 @@
     <string name="settings_language_system">Sistem varsayılanı</string>
     <string name="settings_language_en">İngilizce</string>
     <string name="settings_language_tr">Türkçe</string>
-    <string name="settings_language_desc">Telefon dilini değiştirmeden uygulama dilini değiştirin.</string>
     <string name="settings_access">Ayrıcalıklı erişim</string>
     <string name="settings_backups">Yedekler</string>
     <string name="settings_backups_count">%1$d yedek bulundu</string>
@@ -230,12 +205,8 @@
     <string name="settings_clear_logs_temp">Günlükleri ve geçici dosyaları temizle</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_version">Sürüm %1$s</string>
-    <string name="settings_root_ready">Root hazır</string>
-    <string name="settings_root_missing">Root yok</string>
-    <string name="settings_shizuku">Shizuku</string>
     <string name="settings_shizuku_desc">Shizuku yalnızca root olarak başlatıldığında çalışır.</string>
     <string name="settings_retry_access">Erişimi yenile</string>
-    <string name="language_changed">Dil güncellendi</string>
 
     <!-- Dialogs -->
     <string name="confirm_delete_backups">Tüm yedekler silinsin mi?</string>
@@ -248,10 +219,13 @@
     <string name="settings_prune_backups">En yeni 5 kalsın</string>
     <string name="settings_prune_backups_keep">En yeni %1$d kalsın</string>
     <string name="confirm_prune_backups">Eski yedekler silinsin mi?</string>
-    <string name="confirm_prune_backups_msg">Yalnızca en yeni 5 yedek kalır. Daha eski geri dönüş noktaları kalıcı olarak silinir.</string>
     <string name="confirm_prune_backups_msg_keep">Yalnızca en yeni %1$d yedek kalır. Daha eski geri dönüş noktaları kalıcı olarak silinir.</string>
     <string name="prune_backups">Eskileri sil</string>
     <string name="pruned_backups">%1$d eski yedek silindi.</string>
+    <string name="notification_permission_title">Aktarım ilerlemesi gösterilsin mi?</string>
+    <string name="notification_permission_message">Geckorium arka planda aktarım yaparken ilerleme bildirimi gösterebilsin diye bildirimlere izin verin. İzinsiz de devam edebilirsiniz.</string>
+    <string name="notification_permission_allow">İzin ver</string>
+    <string name="notification_permission_skip">İzinsiz devam et</string>
     <string name="recovery_title">Kesintiye uğramış aktarım bulundu</string>
     <string name="recovery_body">Önceki tarayıcı aktarımı tamamlanmadı. Hedef tarayıcı değiştiyse doğrulanmış bir yedek onu geri yükleyebilir.</string>
     <string name="recovery_detail">Hedef: %1$s · %2$s\nYedek: %3$s</string>
@@ -268,9 +242,7 @@
     <string name="restoring">Yedek geri yükleniyor…</string>
     <string name="no_backup">Yedek bulunamadı.</string>
     <string name="deleted_backups">%1$d yedek silindi.</string>
-    <string name="report_not_found">Rapor bulunamadı.</string>
     <string name="share_report_subject">Geckorium uzantı raporu</string>
-    <string name="share_report_text">Uzantı taşıma raporu</string>
 
     <!-- Errors and status -->
     <string name="error_select_both">Bir kaynak ve hedef tarayıcı seçin.</string>
@@ -280,22 +252,16 @@
     <string name="error_engine_unknown">Tarayıcı motoru belirlenemedi. İki tarayıcıyı da bir kez açıp yeniden deneyin.</string>
     <string name="error_script_failed">Taşıma betiği bir hatayla durdu. Ayrıntılar için günlüğe bakın.</string>
     <string name="account_unknown">Hesap durumu taşımadan önce denetlenecek.</string>
-    <string name="source_missing">Kaynak veriler bulunamadı. Kaynak tarayıcıyı bir kez açın.</string>
-    <string name="target_missing">Hedef veriler bulunamadı. Otomatik oluşturulacak.</string>
-    <string name="shizuku_not_installed">Shizuku yüklü değil veya çalışmıyor.</string>
     <string name="shizuku_permission_denied">Shizuku izni verilmedi.</string>
     <string name="shizuku_adb_warning">Shizuku ADB modunda (UID 2000) çalışıyor. Uygulamaya özel tarayıcı verilerini okuyamaz. Root kullanın veya Shizuku\'yu root ile başlatın.</string>
     <string name="root_request_hint">İstendiğinde Geckorium uygulamasına root izni verin.</string>
-    <string name="access_uid">UID %1$d</string>
     <string name="route_summary">%1$s → %2$s</string>
     <string name="not_available">Kullanılamıyor</string>
-    <string name="extension_count">%1$d</string>
     <string name="version_unknown">bilinmiyor</string>
 
     <string name="menu">Menü</string>
     <string name="tap_to_choose">Seçmek için dokun</string>
     <string name="move_bookmarks_history">Yer imleri ve geçmiş</string>
-    <string name="move_passwords_sessions">Parolalar ve site oturumları</string>
     <string name="always">Her zaman</string>
     <string name="optional">İsteğe bağlı</string>
     <string name="move_open_tabs">Açık sekmeler</string>
@@ -312,7 +278,6 @@
     <string name="history_title">Son aktarımlar</string>
     <string name="history_empty">Henüz aktarım yok. Son beş aktarım burada görünür.</string>
     <string name="history_item">%1$s → %2$s · %3$s</string>
-    <string name="account_help_open">Firefox Beta’yı aç</string>
     <string name="account_help_open_app">%1$s uygulamasını aç</string>
     <string name="account_help_learn">Nasıl çalışır?</string>
     <string name="account_help_title">Geckorium korumalı hesabı nasıl taşır?</string>
@@ -320,7 +285,6 @@
     <string name="account_help_ok">Anladım</string>
     <string name="help_title">Sessiz, yerel bir aktarım</string>
     <string name="help_body">Geckorium, tarayıcı verilerini doğrudan yüklü uygulamalar arasında kopyalar. Hiçbir şeyi yüklemez. Sekmeleri, uzantıları ve hesap durumunu inceleme ekranındaki seçeneklerle yönetebilirsin. Bir aktarım ters giderse hedef profil yedeği bu cihazda özel olarak saklanır; sonuç ekranından veya Ayarlar’dan geri yükleyebilirsin.</string>
-    <string name="about_version">Geckorium %1$s</string>
 
 
     <string name="settings_appearance">Görünüm</string>
@@ -345,8 +309,6 @@
     <string name="copied_log">Günlük kopyalandı</string>
     <string name="result_retry">Aktarımı tekrar dene</string>
     <string name="restore_wrong_target">Bu yedek farklı bir tarayıcıya ait ve buraya geri yüklenemez.</string>
-    <string name="toggle_on">Açık</string>
-    <string name="toggle_off">Kapalı</string>
     <string name="access_label_root">Root (su)</string>
     <string name="access_label_shizuku_root">Shizuku root (UID 0)</string>
     <string name="access_label_shizuku_permission">Shizuku bulundu; izin verilmedi</string>

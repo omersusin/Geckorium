@@ -211,21 +211,18 @@ object LegacyPrefsMigrator {
     }
 
     /**
-     * Night mode must be chosen before `super.onCreate`. On the first launch
-     * after upgrading, the SQLite migration has not run yet, so read the
-     * legacy value directly; later launches read the migrated row.
+     * Night mode must be chosen before `super.onCreate` without touching
+     * SQLite on the main thread. Use the small UI cache, falling back to the
+     * legacy SharedPreferences value only on first launch after upgrading.
      */
-    fun themeForStartup(helper: AppDatabase, prefs: SharedPreferences): Int {
+    fun themeForStartup(
+        legacyPrefs: SharedPreferences,
+        cache: StartupPrefsCache
+    ): Int {
         val spec = SettingsSchema.THEME_MODE
         return try {
-            if (isMigrated(helper)) {
-                spec.sanitizeStored(
-                    SettingsRepository.readRaw(helper.readableDatabase, spec.key)
-                )
-            } else {
-                val raw = prefs.all["theme_mode"]
-                spec.sanitizeStored((raw as? Number)?.toInt()?.toString())
-            }
+            val raw = cache.themeMode() ?: cache.legacyThemeFallback(legacyPrefs)
+            spec.sanitizeStored(raw?.toString())
         } catch (_: Exception) {
             spec.defaultValue
         }

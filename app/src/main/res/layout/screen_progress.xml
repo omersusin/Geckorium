@@ -110,7 +110,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             app:cardBackgroundColor="@color/md_surface"
-            app:cardCornerRadius="18dp"
+            app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
             app:strokeColor="@color/md_outline_variant"
             app:strokeWidth="1dp">

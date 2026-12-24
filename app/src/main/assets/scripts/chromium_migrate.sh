@@ -284,6 +284,10 @@ main() {
             protocol_finish 20 "VALIDATION_FAILED"
         fi
     fi
+    if ! sanitize_backup_tree "$BACKUP_DIR"; then
+        log_error "Target backup symlink cleanup failed; migration aborted before changing the target"
+        protocol_finish 20 "VALIDATION_FAILED"
+    fi
     if ! save_manifest "$DST" "CHROMIUM" "$dst_profile" "$dst_dd" "$dst_base" "profile"; then
         log_error "Target manifest could not be written; migration aborted before changing the target"
         protocol_finish 20 "VALIDATION_FAILED"

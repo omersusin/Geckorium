@@ -92,6 +92,23 @@ clone_backup "$B1" "$B1_LINK"
 ln -s places.sqlite "${B1_LINK}/target_files/extra_link"
 expect_fail "symlink inside backup rejected" verify_backup_dir "$B1_LINK"
 
+SANITIZE_TREE="${WORK_DIR}/sanitize_tree"
+mkdir -p "${SANITIZE_TREE}/target_files/profile"
+printf 'payload' > "${SANITIZE_TREE}/target_files/profile/places.sqlite"
+ln -s '127.0.0.1:+1234' "${SANITIZE_TREE}/target_files/profile/lock"
+SANITIZE_OK=0
+if sanitize_backup_tree "$SANITIZE_TREE" &&
+    [ -f "${SANITIZE_TREE}/target_files/profile/places.sqlite" ] &&
+    [ ! -L "${SANITIZE_TREE}/target_files/profile/lock" ] &&
+    [ ! -e "${SANITIZE_TREE}/target_files/profile/lock" ]; then
+    SANITIZE_OK=1
+fi
+if [ "$SANITIZE_OK" = "1" ]; then
+    pass "backup tree sanitation removes ephemeral symlinks"
+else
+    fail "backup tree sanitation removes ephemeral symlinks"
+fi
+
 B1_EXTRA="${WORK_DIR}/backup_20200101_010105"
 clone_backup "$B1" "$B1_EXTRA"
 printf 'extra' > "${B1_EXTRA}/target_files/extra.sqlite"

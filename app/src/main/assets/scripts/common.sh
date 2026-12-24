@@ -1458,6 +1458,22 @@ backup_payload_list() {
     done | LC_ALL=C sort
 }
 
+# Firefox profiles keep an ephemeral lock symlink. Backups must contain only
+# regular files and directories because rollback verification rejects symlinks.
+# Remove symlinks from a freshly copied backup before measuring and sealing it.
+sanitize_backup_tree() {
+    local dir="$1" link
+    [ -n "$dir" ] && [ -d "$dir" ] && [ ! -L "$dir" ] || return 1
+    find "$dir" -type l 2>/dev/null | while IFS= read -r link; do
+        rm -f "$link" 2>/dev/null || true
+    done
+    if [ -n "$(find "$dir" -type l 2>/dev/null | head -1)" ]; then
+        log_error "Could not remove symlinks from backup: $dir"
+        return 1
+    fi
+    return 0
+}
+
 save_manifest() {
     [ -n "$BACKUP_DIR" ] || return 0
     local target="$1"
@@ -1982,6 +1998,9 @@ create_safety_backup() {
                     "${safety_dir}/target_local_state/Local State" 2>/dev/null || copy_ok=0
             fi
         fi
+    fi
+    if [ "$copy_ok" = "1" ] && ! sanitize_backup_tree "$safety_dir"; then
+        copy_ok=0
     fi
     if [ "$copy_ok" != "1" ] || \
        [ -z "$(backup_payload_list "$safety_dir" 2>/dev/null | head -1)" ]; then

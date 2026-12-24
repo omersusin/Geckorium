@@ -174,6 +174,54 @@ class TargetBackupScriptTest {
         }
     }
 
+    @Test
+    fun geckoBackupRemovesEphemeralLockSymlinkBeforeSealing() {
+        withTempDir { rootFile ->
+            val root = rootFile.absolutePath
+            val source = File(rootFile, "files").apply { mkdirs() }
+            File(source, "places.sqlite").writeText("db")
+            val profile = File(source, "mozilla/profile").apply { mkdirs() }
+            val lock = File(profile, "lock").toPath()
+            Files.createSymbolicLink(lock, java.nio.file.Paths.get("127.0.0.1:+1234"))
+            val backup = File(rootFile, "backup_20261223_064420")
+            val dest = File(backup, "target_files")
+            val script = CrossEngineMigrator.targetBackupScript(
+                backup = backup.absolutePath,
+                source = source.absolutePath,
+                dest = dest.absolutePath,
+                sharedSrc = null,
+                localStorage = null,
+                manifest = CrossEngineMigrator.targetBackupManifest(
+                    targetPkg = "org.mozilla.firefox",
+                    engine = BrowserType.GECKO,
+                    profile = profile.absolutePath,
+                    dataDir = root,
+                    baseDir = "",
+                    backupId = backup.name,
+                    createdAtMs = 1_798_000_000_000L,
+                    date = "Wed Dec 23 06:44:20 UTC 2026"
+                )
+            )
+
+            runShell(script)
+
+            assertTrue(File(dest, "places.sqlite").isFile)
+            assertFalse(
+                "ephemeral Firefox lock symlink must not be inside the backup",
+                Files.isSymbolicLink(File(dest, "mozilla/profile/lock").toPath())
+            )
+            assertFalse(File(dest, "mozilla/profile/lock").exists())
+            assertTrue(
+                "original source lock symlink should remain untouched",
+                Files.isSymbolicLink(lock)
+            )
+            val text = File(backup, "manifest.txt").readText()
+            assertTrue(text.contains("FILE_COUNT=1"))
+            val errors = BackupManifest.verifyBackupDirectory(backup, root)
+            assertTrue("backup v2 verification failed: $errors", errors.isEmpty())
+        }
+    }
+
     private fun runShell(script: String) {
         val scriptFile = File.createTempFile("geckorium_backup_", ".sh")
         try {

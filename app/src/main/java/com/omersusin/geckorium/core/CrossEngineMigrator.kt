@@ -109,6 +109,8 @@ class CrossEngineMigrator(private val context: Context) {
                     )
                     append("fi\n")
                 }
+                append("find ${q(backup)} -type l 2>/dev/null | while IFS= read -r sl; do rm -f \"\$sl\" 2>/dev/null || true; done\n")
+                append("if [ -n \"\$(find ${q(backup)} -type l 2>/dev/null | head -1)\" ]; then echo 'backup contains symlinks' >&2; exit 1; fi\n")
                 append("payload_files=\$(find ${q(backup)} -type f ! -name manifest.txt ! -name COMPLETE 2>/dev/null | wc -l | tr -d ' ')\n")
                 append("payload_bytes=\$(find ${q(backup)} -type f ! -name manifest.txt ! -name COMPLETE -exec stat -c '%s' {} \\; 2>/dev/null | awk '{s+=\$1} END {printf \"%d\", s+0}')\n")
                 append("if [ \"\${payload_files:-0}\" -le 0 ]; then echo 'backup has no payload files' >&2; exit 1; fi\n")

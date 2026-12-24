@@ -215,21 +215,29 @@ This section is the durable source of truth for the next session.
 
 ### Audit fixes first (before updater UI/code)
 
-- [ ] A1 Apply approved Mineral design tokens/theme to actual app resources:
+- [x] A1 Apply approved Mineral design tokens/theme to actual app resources:
       remove legacy warm-paper/orange colors and serif headings from
       `colors.xml`, `values-night/colors.xml`, `themes.xml`; keep all roles,
       system fonts, shape and surface mappings from `docs/design/design-system.md`.
-- [ ] A2 Move MainActivity DB/SQLite work off the main thread onto
+      Done in `45c11d2` (CI run `51583389356` green): light/dark Mineral roles,
+      sans-serif-condensed display/headline/title, sans-serif body/label,
+      pill buttons, 16dp cards, 28dp dialogs/sheets, solid hero surfaces.
+- [x] A2 Move MainActivity DB/SQLite work off the main thread onto
       `Dispatchers.IO`: `SupportPromptStore.recordLaunch`,
       `recordSuccessfulTransfer`, `read`, `recordShown`, `recordDontShowAgain`,
       `recordSnooze`; `historyRepository.recent(10)` for diagnostics;
       history list read and history insert; prompt sheet bug-report build.
-- [ ] A3 Tighten diagnostics allowlist: browser name/package/engine must come
+      Done in `45c11d2`.
+- [x] A3 Tighten diagnostics allowlist: browser name/package/engine must come
       only from `BrowserCatalog` entries. Drop custom/unknown package names and
       free-text labels; unknown packages render `UNKNOWN / <safe engine>`.
-- [ ] A4 Count `app_launch_count` on cold launches or foreground returns after
+      Done in `45c11d2`: `BrowserCatalogEntry`/`catalogEntry`, catalog-authoritative
+      label+engine, diagnostics tests for unknown/forged/sensitive fixtures.
+- [x] A4 Count `app_launch_count` on cold launches or foreground returns after
       a meaningful background gap (30 minutes), not quick app switches while
       migrating between browsers. Pure policy + tests.
+      Done in `45c11d2`: `ForegroundLaunchPolicy`/state, MainActivity
+      onStart/onStop integration, boundary/quick-switch/clock-rollback tests.
 
 ### In-App Updater (Option A locked)
 
@@ -308,6 +316,13 @@ This section is the durable source of truth for the next session.
       recommended timing. Wait for owner decisions; implement nothing unasked.
 
 ### Current audit notes / context hygiene
+
+- Audit fixes A1-A4 are complete in `45c11d2` (CI run `51583389356` green,
+      build artifact installed over existing Geckorium; old Trestle hashes
+      `c8c1b8e...` / `3325d2a...` unchanged). Remaining work has not started.
+- Context became tight after research plus audit fixes. Start a fresh session,
+      read this section, and continue in order: S1 sponsor/FUNDING verification,
+      U1-U5 updater, P1 proposal-only full-app scan, and remaining R8 checks.
 
 - Locked decisions, source links and findings are also in the conversation
   research summary and Hafıza Defteri notes; if context is tight, start a fresh

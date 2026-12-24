@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Telegram Channel
+    url: https://t.me/Geckorium
+    about: Release notes and project updates.
+  - name: Telegram Group
+    url: https://t.me/GeckoriumChat
+    about: Community help for bugs, logs and project questions. Redact sensitive data first.
+  - name: Support Hub
+    url: https://omersusin.github.io/support/?from=geckorium
+    about: Ways to support Geckorium and other independent tools.

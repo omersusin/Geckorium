@@ -1,7 +1,8 @@
 # Trestle implementation plan and progress ledger
 
-Status: approved by the user on 2026-12-23. Execute phases in order.
-Branch: `feat/route-slip` (PR #5, repository `omersusin/trestle`).
+Status: approved by the user on 2026-12-23. Historical phases are recorded
+below; the Geckorium rebrand ledger (R0-R8) continues on `main` in
+`omersusin/Geckorium`. Updated 2026-12-24.
 
 This document is the durable copy of the approved plan. If conversation
 context is lost, resume from the first phase without a `complete` marker and
@@ -9,10 +10,13 @@ trust `git log` over recollection.
 
 ## Global constraints
 
-- Keep package id `com.browserrelay.app`, stable signing
-  (`RELEASE_KEYSTORE_B64` / `RELEASE_STORE_PASSWORD`) and the in-place app
-  update path. Never uninstall the app or weaken the permission guard around
-  `/sdcard/Download/BrowserRelay`.
+- Keep stable signing (`RELEASE_KEYSTORE_B64` / `RELEASE_STORE_PASSWORD`,
+  alias `browsermover`) and the in-place Geckorium update path. The rebrand
+  ledger R0-R8 supersedes original package/palette bullets: package
+  `com.omersusin.geckorium`, version `3.0.0` / `26`, GPL-3.0-or-later and the
+  approved Mineral design system. Never uninstall old Trestle
+  (`com.browserrelay.app`) automatically; it remains untouched unless the owner
+  removes it manually.
 - No secrets, URLs, cookies, personal data, tokens or raw personal database
   values in logs, chat, commits or history rows.
 - Root/Shizuku access remains required for app-private profile reads. Shizuku
@@ -139,14 +143,60 @@ burnt-orange/sage palette and visual language are rejected.
       official `ui-ux-pro-max` (`96cb393`), `ui-ux`, `ui-ux-motion`, `animate`,
       `emil-design-eng`, `apple-design`, `make-interfaces-feel-better`
       (`ea4321e`) and `design-motion-principles` (`4a9ca87`); provenance and
-      path-audit notes are in each installed `SOURCE.md`. No default icon is
-      locked and Phase 6 UI has not started. Awaiting owner visual approval of
-      the palette, typography, spacing, shape, surfaces, motion language and
-      preferred icon concept (recommended initial candidate: Original
-      Geckorium monogram).
-- [ ] R3 Icon picker.
-- [ ] R4 Legacy Trestle read-only root import and backup adoption.
-- [ ] R5 Support Hub.
-- [ ] R6 In-app support/prompt/community/privacy/diagnostics/README.
-- [ ] R7 Non-root informational guide.
-- [ ] R8 Final acceptance.
+      path-audit notes are in each installed `SOURCE.md`. Owner approved the
+      Mineral palette, typography, spacing, shape, surfaces, motion language
+      and all four icon concepts on 2026-12-24, and selected Original
+      Geckorium monogram as the locked default. R3 implemented the adaptive
+      icons and picker; Phase 6 four-tab UI has not started.
+- [x] R3 Icon picker: commit `ed0dc76` (CI run `51452503775` green) adds
+      adaptive XML layers and monochrome icons for all four approved concepts,
+      stable `.IconAliasBridge`, `.IconAliasGeckoTab`, `.IconAliasDualTone` and
+      `.IconAliasMonogram` targeting `.MainActivity`, the Settings picker row,
+      SQLite `launcher_icon_id` / `launcher_icon_reconciled` persistence,
+      target-before-disable switching, startup reconciliation, invalid-id to
+      monogram fallback and recovery reset in `LauncherIconManager` /
+      `LauncherIconPlanner`, with manifest and planner JVM tests. Device check
+      confirmed the monogram default alias/meta and startup reconciliation
+      repair; picker click-through and themed launcher matrix remain pending
+      device unlock and final R8 acceptance.
+- [x] R4 Legacy Trestle read-only root import and backup adoption: commits
+      `19d6ed0`, `92e6932` and `04db2dd` (CI run `51465691456` green, including
+      the Android XML parser compatibility fix) implement read-only
+      snapshot/verify of old `com.browserrelay.app` database, settings, history,
+      prefs and locale, verified legacy backup adoption from
+      `/data/local/tmp/browser_relay`, transaction/idempotency markers, Settings
+      import/skip/retry UI, adoption shell helper and JVM/shell tests. Device
+      import exercise and old-data hash recheck remain pending R8 because the
+      authorized device is asleep in pocket mode.
+- [ ] R5 Support Hub: static site files authored under `docs/support-hub/`
+      (`index.html`, `config.json`, `assets/app.js`, `assets/styles.css`,
+      `assets/qr.js` vendored MIT qrcode-generator at `83b7e8fe3fdd`,
+      `assets/LICENSE-qr.txt`, `LICENSE`, `README.md`, `.nojekyll`) with the six
+      locked crypto addresses, EN/TR and light/dark behavior, static CSP, local
+      canvas QR and zero external fetches. Local checks passed: Bun syntax and
+      DOM-mock behavior tests (context routing, toggles, copy, QR, error state,
+      addresses, links, no external fetch) and `scripts/verify_support_hub.py`.
+      Blocked on owner action: `omersusin/support` returns 404 and GitHub Pages
+      is not enabled (checked 2026-12-24).
+- [ ] R6 In-app support/prompt/community/privacy/diagnostics/README: code in
+      `7615aab` plus fix `e61e896` (CI run `51468723841` green) adds Settings
+      Support & Contribute and Developer rows with external-link clipboard
+      fallback, post-transfer `BottomSheetDialog` prompt hook (3 successful
+      transfers, launch count >= 2, 30-day snooze, permanent dismissal,
+      version-independent state) with policy tests, allowlist-only diagnostics
+      preview/copy and prefilled GitHub issue form URL with sensitive-fixture
+      tests, and centralized verified support URLs. Added issue forms,
+      `FUNDING.yml`, `CONTRIBUTING.md`, `PRIVACY.md`, `docs/no-root.md` and the
+      README overhaul; real README screenshots and device exercise of the
+      prompt, links and diagnostics remain pending R8. Phase 6 UI palette/layout
+      application is still separate.
+- [x] R7 Non-root informational guide: `docs/no-root.md` documents protected
+      app-private data, Shizuku ADB UID 2000 limits, `adb backup`/`run-as`
+      restrictions, browser sync/desktop bridge/manual extension workflows and
+      honest no-root app behavior. No fake ADB or rootless direct migration is
+      implemented.
+- [ ] R8 Final acceptance: pending CI on the final documentation commit,
+      installing the exact signed stable APK alongside old Trestle, device
+      exercise for migration, backup/rollback, Trestle import, icon switching,
+      support prompt, links and diagnostics, and confirmation that old Trestle
+      remains untouched.

@@ -1,9 +1,9 @@
-# Geckorium design system and icon concepts (R2 proposal)
+# Geckorium design system and icon concepts (approved)
 
 Status: approved by the owner on 2026-12-24 (R2 gate passed). Default icon
-concept selected: Original Geckorium monogram. Do not implement Phase 6 UI
-until the R3 icon picker and R4 Trestle import contracts are verified. Visual
-concept sheet:
+concept selected: Original Geckorium monogram. R3 and R4 code contracts have
+landed with green CI (see `docs/implementation-plan.md`); Phase 6 four-tab UI
+has not started and final device exercises remain in R8. Visual concept sheet:
 `docs/design/icon-concepts.png`. Icon layer sources:
 `docs/design/icons/icon-<concept>-{background,foreground,monochrome}.svg`.
 Research plan and source ledger: `docs/design/research-plan.json`.
@@ -432,7 +432,7 @@ plus text status, and copy in EN/TR. No dead buttons or placeholder metrics.
 - Motion respects reduced motion and system haptics as above. No flashing more
   than 3 times per second and no looping background oscillation.
 
-## 9. Four adaptive icon concepts (pending approval)
+## 9. Four adaptive icon concepts (approved 2026-12-24)
 
 All four use flat vector shapes only, are authored on a 108x108dp canvas and
 keep the core mark inside the centered 66x66dp safe zone (coordinates 21..87).
@@ -461,20 +461,20 @@ It is the default icon; the other three remain selectable in the icon picker.
 The approved design system and icon selection are recorded in
 `docs/implementation-plan.md`.
 
-Implementation gate: when approved, draw these as Android adaptive XML vectors
-in `res/drawable` and `<adaptive-icon>` resources, verify render on the
-authorized device in light/dark/themed modes and add stable activity aliases
-`.IconAliasBridge`, `.IconAliasGeckoTab`, `.IconAliasDualTone`,
-`.IconAliasMonogram` later in R3. Never ship fake alias toggles; exactly one
-alias enabled at a time, persisted selection, startup reconciliation and reset
-recovery are required.
+Implementation status: the four approved concepts are implemented as Android
+adaptive XML vectors in `res/drawable` and `<adaptive-icon>` resources with
+monochrome layers and stable activity aliases `.IconAliasBridge`,
+`.IconAliasGeckoTab`, `.IconAliasDualTone` and `.IconAliasMonogram` under R3
+(commit `ed0dc76`). Exactly one alias stays enabled, the choice is persisted,
+startup reconciliation and recovery reset are implemented, and final device
+launch-matrix checks remain in R8.
 
-## 10. Approval checklist
+## 10. Approval checklist (approved 2026-12-24)
 
-- [ ] Approve Mineral palette and light/dark tonal surface mapping
-- [ ] Approve typography (system Roboto/Roboto Condensed, no network fonts)
-- [ ] Approve spacing, shape, elevation and motion language
-- [ ] Approve four icon concepts and choose preferred default (recommended:
+- [x] Approve Mineral palette and light/dark tonal surface mapping
+- [x] Approve typography (system Roboto/Roboto Condensed, no network fonts)
+- [x] Approve spacing, shape, elevation and motion language
+- [x] Approve four icon concepts and choose preferred default (selected:
       Original Geckorium monogram)
-- [ ] Confirm Legacy palette/UI is not carried forward (already locked)
-- [ ] Confirm R3 icon picker and Phase 6 UI may start after approval
+- [x] Confirm Legacy palette/UI is not carried forward (already locked)
+- [x] Confirm R3 icon picker and Phase 6 UI may start after approval

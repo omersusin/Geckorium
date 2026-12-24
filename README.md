@@ -1,228 +1,281 @@
-# 🌐 Browser Relay for Android
+<p align="center">
+  <img src="docs/design/icons/previews/icon-monogram-96.png" width="96" height="96" alt="Geckorium launcher icon: Original Geckorium monogram">
+</p>
 
-**Carry your browsing across engines.**
+# Geckorium
 
-Move bookmarks, history, cookies and open tabs between Android browsers, or copy
-a full profile between two browsers that use the same engine—without cloud sync
-or manual exports.
+Move bookmarks, history, cookies, open tabs, extensions and supported account
+state between installed Android browsers. Geckorium is local-first: browser
+data moves directly on the device, with no cloud upload, account or tracking.
 
----
+## From Trestle to Geckorium
 
-## 🤔 What is this?
-**Browser Relay** is an open-source tool for rooted Android phones. It copies
-and patches browser data files directly, so you can move from **Firefox to
-Iceraven**, **Chrome to Brave**, or even **Chrome to Firefox** without losing
-your bookmarks, history, website sessions or open tabs.
+Geckorium 3.0.0 is the next major generation of Trestle under the new package
+`com.omersusin.geckorium`, versionCode 26, licensed GPL-3.0-or-later. The old
+Trestle app (`com.browserrelay.app`, 2.6.0) can stay installed alongside it and
+is never uninstalled automatically.
 
-> [!IMPORTANT]
-> **Root access is required** (Magisk, KernelSU, or SuperSU) to access protected
-> browser data directories.
+Settings includes **Import from Trestle**. With root access it inspects old
+Trestle private settings, history, preferences and locale read-only, adopts
+verified old backups from `/data/local/tmp/browser_relay/backup_*`, and keeps
+legacy backup manifests restorable. Old Trestle files are not modified or
+deleted. Verify the imported state and a browser migration first, then
+uninstall old Trestle manually only if you no longer need it.
 
----
+## Origin
 
-## ✨ Key Features
-- **🚀 One-Tap Migration:** Enter source and target package names, press start.
-- **🔀 Same-Engine Transfers:** Full profile migration between two Chromium
-  browsers or two Gecko browsers.
-- **↔️ Cross-Engine Transfers:** Chromium → Gecko and Gecko → Chromium for
-  bookmarks, history and cookies, converted on-device without needing an
-  external `sqlite3` binary.
-- **🗂️ Open-Tab Transfer:** Reads Chromium SNSS sessions, Gecko
-  `sessionstore.jsonlz4`/MozLz4 and `tabs.sqlite`, then opens the source URLs as
-  new tabs in the target browser.
-- **🧩 Extension Bridge:** Inventories Firefox add-ons, finds a Chrome Web
-  Store match, downloads the CRX, converts `storage.local` data, and hands the
-  store page to the user for a confirmed install.
-- **🛡️ Shizuku / ADB-aware:** Optional Shizuku backend. A Shizuku server started
-  with root (UID 0) can run the same privileged migration; the normal ADB
-  backend (UID 2000) is detected and explained instead of silently failing.
-- **🔧 Smart Patching:** Updates internal paths and package names in SQLite
-  databases (when `sqlite3` is available) and JSON configuration files.
-- **🛡️ Safety First:** Automatic target backups are created before any change,
-  and the rollback action restores them.
-- **🧹 Built-in Cleanup:** One-tap button to delete old migration backups.
-- **🌍 Wide Compatibility:** Supports both **Gecko** (Firefox-based) and
-  **Chromium** (Chrome-based) engines, including de-Googled Chromium builds such
-  as Bare Browser.
+Geckorium is built by one developer, Ömer Süsin, mostly on a phone in spare
+hours and a lot of Termux sessions. There is no company behind it. The app
+stays free, local and honest about Android's privileged-access limits. Support
+is optional and never required to use any feature.
 
----
+## Supported browsers and migration matrix
 
-## 📦 Supported Data
+The catalog in `BrowserCatalog.kt` covers these browser families. Fork
+detection also considers package names, display labels and profile evidence, so
+similar packages can appear when visible through the declared package queries.
 
-| Data Type | Same engine | Chromium ↔ Gecko | Notes |
-| :--- | :---: | :---: | :--- |
-| **Bookmarks** | ✅ | ✅ | Folder structure is preserved. |
-| **History** | ✅ | ✅ | URL, title, visit count and visit times. |
-| **Passwords** | ✅* | ❌ | Engine-specific encryption; not converted cross-engine. |
-| **Cookies** | ✅ | ✅ | Android stores both engines' cookies as plaintext; rows are merged so website sessions survive. |
-| **Extensions** | ✅* | ⚠️ | Inventory + Chrome Web Store match + CRX download + `storage.local` conversion; the user taps Install. |
-| **Site Permissions** | ✅ | ❌ | Same-engine only. |
-| **Tabs** | ✅ | ✅ | Same-engine session files are copied; cross-engine URLs are opened in the target (all unique HTTP(S) tabs). |
+- **Gecko (Firefox family):** Firefox, Firefox Beta, Firefox Nightly, Firefox
+  Preview, Firefox Focus, Klar, Fennec F-Droid, WebLibre, Tor Browser, Tor
+  Browser Alpha, Mull, Iceraven, Waterfox, IceCat, Clint Gecko, NicoFox and
+  NicoFox Debug.
+- **Chromium family:** Chrome, Chrome Beta, Chrome Dev, Chrome Canary, Bare
+  Browser, Brave, Brave Beta, Brave Nightly, Kiwi Browser, Vivaldi, Vivaldi
+  Snapshot, Microsoft Edge, Opera, Samsung Internet, DuckDuckGo, Yandex
+  Browser, Mi Browser, UC Browser, Quark, Helium, Cromite and Bromite.
+- **Read-only WebView sources:** Maglev and 1DM+ have explicit adapters. Other
+  WebView packages can be selected manually as read-only sources with the
+  generic probe. WebView apps are never migration targets.
 
-\* Same-engine password/extension migration depends on the target app using
-compatible encryption and extension IDs. Chromium passwords are tied to the
-source app's Android Keystore key, so they often cannot be decrypted by a
-different browser package.
+What moves is defined by the engine capability matrix in
+`core/capability/EngineCapabilities.kt`:
 
----
+| Category | Gecko to Gecko | Chromium to Chromium | Gecko and Chromium | Read-only WebView source |
+| --- | --- | --- | --- | --- |
+| History | Supported copy | Supported copy | Supported conversion | Maglev and 1DM+ supported |
+| Bookmarks | Supported copy | Supported copy | Supported conversion | Maglev supported; not in 1DM+ |
+| Open tabs | Supported copy | Supported copy | Supported conversion | Maglev and 1DM+ supported |
+| Cookies and site sessions | Supported copy | Supported copy | Limited to plaintext-only merge | Limited to plaintext-only merge with an explicit adapter |
+| Passwords | Supported copy | Unavailable: encrypted in source | Unavailable: same-engine only | Unavailable |
+| Extensions | Limited copy, target extension UI and sideload policy apply | Limited copy; Secure Preferences HMAC stays target-bound | Gecko to Chromium store bridge when a match exists, otherwise store links; Chromium to Gecko store links | Unavailable |
+| Firefox Account | Supported copy for compatible Gecko builds; Nightly uses its Keystore path | Unavailable | Unavailable | Unavailable |
 
-## 🛠 Prerequisites
-1. **Root Access:** Essential for reading/writing `/data/data/`. A Shizuku
-   server started with root (UID 0) also works.
-2. **Both Browsers Installed:** Open each browser at least once before migrating
-   so it creates its profile.
-3. **Storage:** Free space for temporary copies and backups (roughly the size of
-   the target profile).
+Notes:
 
----
+- Gecko same-engine extension copy preserves files and data; sideloaded
+  add-ons may still need approval in the target browser. Firefox Focus and
+  Klar do not expose an extension UI.
+- Chromium target packages without desktop extension loading (Chrome, Chrome
+  Beta, Dev and Canary) are treated as lacking extension UI. Cross-engine
+  binaries are never blindly copied into another engine.
+- Cross-engine history, bookmarks and open tabs are converted with Android's
+  own SQLite and JSON support, not an external `sqlite3` binary.
+- Cross-engine cookies are limited to plaintext rows both engines store in the
+  clear. Passwords are never converted between engines. Never export or import
+  passwords as a CSV workaround.
+- The optional extension bridge can resolve a Chrome Web Store match, download
+  a signed CRX and convert `storage.local` data for a confirmed install. It
+  uses the network only when you choose that feature.
 
-## 🚀 How to Use
-1. **Open the app** and grant root permission when prompted.
-2. **Source:** Enter the package name of the browser you are moving from
-   (for example `com.chrome.beta` or `org.mozilla.firefox_beta`).
-3. **Target:** Enter the package name of the browser you are moving to
-   (for example `org.barebrowser` or `com.chrome.beta`).
-4. **Start:** Tap **START MIGRATION** and watch the log.
-5. **Verify:** Open the target browser and check its bookmarks/history and new
-   tabs. The target is opened with the source tab URLs after data conversion.
-6. **Extensions:** Open the generated `extension_report_*.html` from
-   `/data/local/tmp/browser_relay/`. It contains target-store search links;
-   Android Chromium builds often cannot install arbitrary extensions.
-7. **Cleanup:** Use **DELETE BACKUPS** when you no longer need the safety copies.
+## Requirements and access modes
 
-If root is unavailable, Shizuku users can tap **SHIZUKU ACCESS**. Shizuku must
-be running with its root backend for data access. Shizuku started through ADB
-runs as UID 2000 and cannot read `/data/user/0/<package>`; the app reports that
-limitation and keeps migration disabled.
+- Android 8.0 or newer (minSdk 26), compiled and targeted at Android 16 / API
+  36.
+- Root through `su` or Shizuku started with root (UID 0) for direct migration.
+  Shizuku started through ADB runs as UID 2000 and is detected and explained;
+  it cannot read app-private browser data.
+- Both browsers installed and opened at least once so their profiles exist.
+- Free device storage for target backups and temporary snapshots.
+- Notification permission is requested on Android 13 and newer so a running
+  transfer can show its foreground-service status.
 
-### Package-name examples
-| Browser | Package |
-| :--- | :--- |
-| Chrome Beta | `com.chrome.beta` |
-| Firefox Beta | `org.mozilla.firefox_beta` |
-| Brave | `com.brave.browser` |
-| Bare Browser (Chromium) | `org.barebrowser` |
-| Iceraven | `io.github.forkmaintainers.iceraven` |
+There is no fake ADB, `adb backup` or `run-as` migration path. See
+[docs/no-root.md](docs/no-root.md) for honest non-root, sync, desktop-bridge
+and manual extension workflows.
 
----
+## Screenshots
 
-## 🔄 Cross-Engine Details
-Cross-engine migrations use the app's own SQLite/JSON support instead of
-shelling out to `sqlite3`, which is missing on many Android systems.
+Screenshots from the installed release build are stored under
+`docs/screenshots/` after final device acceptance. This README does not use
+mockups or fabricated UI captures.
 
-- **Chromium → Firefox:** reads `History` and `Bookmarks`, then inserts into
-  Firefox's `places.sqlite` (places, visits, bookmark roots/folders).
-- **Firefox → Chromium:** reads `places.sqlite`, then merges into Chromium's
-  `History` and `Bookmarks` JSON.
-- Only `http`, `https`, and `ftp` URLs are migrated.
-- Cookies are moved in both directions. Android Chromium has no cookie crypto
-  delegate and Gecko stores plaintext, so the app merges the two `cookies`
-  databases instead of copying ciphertext. Firefox schema 16+ millisecond
-  expiry values, SameSite values and session cookies are converted explicitly.
-  Chrome's own Google account is managed by Android `AccountManager` and is not
-  copied; Google *website* sessions are preserved by the cookie merge.
-- Firefox Account/Sync state: Release and Beta store the account in plaintext
-  `shared_prefs/fxaAppState.xml`, which is copied to the target together with
-  the `pref_key_fxa_signed_in` flag. Some Nightly builds keep the live state in
-  the same plaintext file while leaving only empty Keystore markers; Trestle
-  copies that live state too. When Nightly has a real Keystore-protected state,
-  Trestle unlocks it in place: a small helper runs from Trestle's APK under
-  root, temporarily switches to Nightly's Linux UID, decrypts `fxaState` with
-  Nightly's own AndroidKeyStore key, and writes only the resulting plaintext
-  account XML to the target. The key itself is never exported or moved, and
-  tokens are not written to logs. If a device blocks the helper, the app reports
-  the bridge reason and keeps the target account untouched.
-- Same-engine browser settings are merged instead of replacing the target's
-  files. Fenix/Fennec/Iceraven-family `fenix_preferences.xml` and package-named
-  preference stores keep target-only keys such as `setup_complete` and
-  `profile_ext_*` while importing source settings (toolbar, homepage, privacy,
-  autofill, sync toggles when the account transfer succeeded, ...). Profile
-  `prefs.js` merges only user-facing preferences such as tracking protection,
-  language, search region, DoH and autoplay; caches, device IDs, telemetry
-  timestamps, extension state and account-bound sync internals stay target-local.
-- Same-engine open tabs are restored from the engine session files. Fenix open
-  tabs use `mozilla_components_session_storage_gecko.json` (with an AtomicFile
-  `.bak` fallback); `tabs.sqlite` alone is not the live session. Trestle checks
-  the source/target session schema version before replacing an existing target
-  session (older Iceraven builds crashed on a mismatched schema) and still
-  installs into targets that have no session file yet. Cross-engine tabs are
-  restored as URLs, so tab groups, pinned state and per-tab back/forward history
-  are not preserved. Every unique HTTP(S) tab is opened.
-- Extensions are not transplanted as binaries. The Firefox → Chromium bridge
-  inventories source add-ons, finds a Chrome Web Store match, downloads the CRX,
-  converts Firefox `storage.local` data to Chromium LevelDB, and opens the store
-  page for the user to confirm installation. A JSON/HTML report and a data
-  archive are exported to `/data/local/tmp/browser_relay/`.
-- After a cross-engine transfer, launch the target browser once more so it can
-  finish rebuilding its caches/favicons.
+## Installation and migrating from Trestle
 
----
+1. Install the signed Geckorium APK. If you already have Geckorium installed,
+   keep the same signing key so the update installs over it.
+2. Old Trestle (`com.browserrelay.app`) may remain installed. Geckorium does
+   not uninstall it.
+3. Open Geckorium, grant root or Shizuku root access, then open **Settings**.
+4. Under the Trestle section, choose **Import from Trestle**. The importer
+   copies the old database snapshot into private storage, verifies it, imports
+   settings/history/preferences and adopts verified legacy backups. Skip or
+   retry is available; failure leaves old Trestle untouched.
+5. Confirm the imported state, run a test browser migration and verify the
+   target browser opens with the expected data.
+6. Uninstall old Trestle manually only after you are satisfied. Geckorium
+   never removes it for you.
 
-## 🔒 Security & Privacy
-- **Local Only:** Browser data stays on the device. No analytics and no cloud
-  upload. Internet is used only when the user runs the Firefox → Chromium
-  extension bridge (Chrome Web Store search and CRX download).
-- **Input Validation:** Strict regex filtering on package names prevents shell
-  injection.
-- **Controlled Execution:** Scripts run under `/data/local/tmp` and are removed
-  with their backups when you clear them.
-- **SELinux Aware:** File contexts are restored with `restorecon` when it is
-  available.
+## Limitations and safety
 
----
+- Direct migration reads and writes protected browser profiles and therefore
+  requires root or Shizuku root. Without privileged access the app stays in an
+  explained access-required state.
+- A target profile backup is created before writing. Backup manifests and
+  rollback guards reject traversal, symlinks and mismatched target packages.
+  Restore from the result screen or Settings if a transfer goes wrong.
+- `allowBackup="false"` keeps app-private data out of Android cloud backup. The
+  app declares only specific browser packages and web-link queries; it does not
+  request `QUERY_ALL_PACKAGES`.
+- Network is used only by the optional extension bridge (DuckDuckGo HTML search,
+  Chrome Web Store pages and Google's CRX update service). There are no
+  analytics, ads, crash reporting or telemetry SDKs.
+- Root workspace files live under `/data/local/tmp/geckorium`; old Trestle
+  workspace files under `/data/local/tmp/browser_relay` are read-only inputs
+  for backup adoption.
+- Diagnostics copy only an allowlisted technical summary and never attach raw
+  logs, browser data, URLs, cookies, tokens, emails or personal paths.
 
-## ⚠️ Known Limitations
-- **Cross-engine scope:** Bookmarks, history, cookies and open-tab URLs.
-  Passwords and extension binaries remain engine-specific. The extension bridge
-  installs a matched CRX only after the user confirms it in the store UI.
-- **Shizuku/ADB:** Shizuku's ADB backend is UID 2000 and cannot read app-private
-  data. Only a root-started Shizuku (UID 0) or `su` can perform the migration.
-- **Chromium passwords:** Android Keystore encryption binds them to the source
-  app; moving to a different package may make them undecryptable.
-- **Missing optional files:** A fresh Chrome profile may not have `Bookmarks`,
-  `Login Data`, or extension folders. These are reported as skipped, not as a
-  failed migration.
-- **`sqlite3` missing:** Same-engine data is still copied; only the optional
-  package-path rewriting inside SQLite databases is skipped. Cross-engine
-  conversion does not depend on `sqlite3`.
-- **Tabs:** Cross-engine tabs are opened via intents, so tab grouping, pinned
-  tabs and history are not preserved. Non-HTTP(S) tabs (for example
-  `about:blank`) and duplicate URLs are skipped; all other tabs are opened.
-- **Google account:** Chrome's signed-in Google account is part of Android
-  `AccountManager`; copying a Chrome profile cannot move it. Website Google
-  logins are preserved through cookies.
-- **Extensions:** No silent cross-engine install. Store matching is
-  name-based; most Android Chromium browsers do not support arbitrary
-  extensions, and Bare Browser is the recommended target.
-- **Firefox Account:** Release/Beta account state is copied. Nightly/debug
-  secure state is UID-bound; Trestle decrypts it under Nightly's UID so it can
-  normally be moved without another sign-in. Some hardened root/SELinux setups
-  may block the helper, in which case one sign-in is still required.
+Read [PRIVACY.md](PRIVACY.md) for permissions, storage, network destinations
+and deletion details, and [docs/no-root.md](docs/no-root.md) for non-root
+alternatives.
 
----
+## Build from source
 
-## 🏗 Build from Source
-```bash
-git clone https://github.com/omersusin/trestle.git
-cd trestle
-./gradlew assembleRelease
+Requirements: JDK 17, Android SDK with compileSdk and targetSdk 36, and the
+included Gradle wrapper 8.6. No local Android SDK is required in Termux if you
+use GitHub Actions.
+
+```sh
+./gradlew testDebugUnitTest --no-daemon
+for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh; do
+  [ -f "$f" ] || continue
+  sh -n "$f"
+done
+for f in app/src/test/shell/*_test.sh; do
+  sh "$f"
+done
+./gradlew assembleDebug assembleRelease --no-daemon --parallel --build-cache
 ```
 
-### CI test APK signing
-CI generates a throwaway signing key unless both repository secrets are set:
+Release builds use the stable signing identity from the repository secrets
+`RELEASE_KEYSTORE_B64` and `RELEASE_STORE_PASSWORD` with key alias
+`browsermover`. Without those secrets, CI builds are signed with an ephemeral
+key and cannot update an earlier install. Never commit a keystore or password.
 
-- `RELEASE_KEYSTORE_B64` — base64 of a JKS keystore using alias `browsermover`
-- `RELEASE_STORE_PASSWORD` — the store/key password (the build uses it for both)
+The GitHub Actions workflow runs unit tests, shell syntax/tests and builds the
+APK artifact. See [CONTRIBUTING.md](CONTRIBUTING.md) for repository layout,
+adapter guidelines and privacy rules.
 
-Without those secrets every CI run signs with a new key. Such an APK **cannot
-be installed over an existing build**; uninstall the old app once before
-installing it. The workflow summary and artifact name (`...-ephemeral`) say
-which mode was used. To make CI APKs updateable:
+## Design and icons
 
-```bash
-base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/trestle
-printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/trestle
-```
+The approved Mineral Transfer Desk design system is documented in
+`docs/design/design-system.md`: cool mineral surfaces, system Roboto and Roboto
+Condensed typography, 8dp spacing rhythm and reduced-motion behavior. Four
+adaptive icon concepts are selectable from Settings; the Original Geckorium
+monogram is the default. Launcher alias switching persists the choice in
+SQLite, reconciles on startup and keeps one enabled alias at a time. Launcher
+caches can delay the visible icon update until refresh or reboot.
 
----
-*Developed with ❤️ for the Android community.*
+![Four approved Geckorium icon concepts](docs/design/icon-concepts.png)
+
+## Contributing and community
+
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- Bugs, logs and feature requests belong in
+  [GitHub Issues](https://github.com/omersusin/Geckorium/issues) or the project
+  [Telegram group](https://t.me/GeckoriumChat), not personal messages. Redact
+  sensitive data before posting anything.
+- Release notes and updates are posted in the project
+  [Telegram channel](https://t.me/Geckorium).
+- Feature requests use the issue forms in `.github/ISSUE_TEMPLATE/`.
+- Browser support requests should include relative profile clues only and no
+  personal data.
+- Contributions are accepted under GPL-3.0-or-later.
+
+## Support the developer
+
+Geckorium has no ads, paid tier or paid features. If you want to support its
+maintenance, use one of these verified channels:
+
+- [Support Hub](https://omersusin.github.io/support/?from=geckorium): general
+  and project support options, including GitHub Sponsors and Buy Me a Coffee.
+- [GitHub Sponsors](https://github.com/sponsors/omersusin)
+- [Buy Me a Coffee](https://buymeacoffee.com/omersusin)
+
+Public developer accounts:
+
+- GitHub: [@omersusin](https://github.com/omersusin)
+- Instagram: [@omersusin](https://www.instagram.com/omersusin/)
+- X: [@Omersusin](https://x.com/Omersusin)
+- Telegram: [@OM3RSUSIN](https://t.me/OM3RSUSIN)
+
+Support is optional. The app prompts after three successful transfers with a
+30-day snooze and a permanent "Don't show again" option; version updates do not
+reset that choice.
+
+## Credits and references
+
+### Libraries and tools
+
+- AndroidX Core KTX 1.13.1, AppCompat 1.7.0, RecyclerView 1.3.2, CardView 1.0.0
+  and Lifecycle 2.8.2 (Apache-2.0).
+- Material Components for Android 1.13.0 (Apache-2.0).
+- Kotlin 1.9.22 and kotlinx-coroutines-android 1.8.1 (Apache-2.0).
+- Shizuku API and Provider 13.1.5 (Apache-2.0).
+- org.iq80 LevelDB 0.9 and Snappy 0.4 (Apache-2.0).
+- Test-only JUnit 4.13.2 (EPL-1.0) and org.json 20240303 (JSON License).
+- Android Gradle Plugin 8.4.0, Gradle 8.6, Java 17.
+- Support Hub vendored `qrcode-generator` by Kazuhiko Arase (MIT, pinned at
+  commit `83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8`), with its license in
+  `docs/support-hub/assets/LICENSE-qr.txt`.
+
+### Documentation and technical references
+
+- Android adaptive icons:
+  https://developer.android.com/develop/ui/views/launch/icon_design_adaptive
+- Android activity-alias:
+  https://developer.android.com/guide/topics/manifest/activity-alias-element
+- Android 12 backup behavior changes:
+  https://developer.android.com/about/versions/12/behavior-changes-12
+- Android application `allowBackup`:
+  https://developer.android.com/guide/topics/manifest/application-element
+- Shizuku setup and repository:
+  https://shizuku.rikka.app/guide/setup/ and
+  https://github.com/RikkaApps/Shizuku
+- GitHub issue forms syntax:
+  https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms
+- GitHub FUNDING.yml:
+  https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
+- GitHub Pages:
+  https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages
+- qrcode-generator:
+  https://github.com/kazuhikoarase/qrcode-generator
+- Android Quick Share flow:
+  https://support.google.com/android/answer/9286773?hl=en
+- Browser export and import help:
+  https://support.mozilla.org/en-US/kb/export-firefox-bookmarks-to-backup-or-transfer,
+  https://support.google.com/chrome/answer/96816?hl=en and
+  https://support.google.com/chrome/answer/13068232
+- README structure references inspected:
+  https://github.com/JunkFood02/Seal/blob/main/README.md,
+  https://github.com/ImranR98/Obtainium/blob/main/README.md,
+  https://github.com/localsend/localsend/blob/main/README.md and
+  https://github.com/AntennaPod/AntennaPod/blob/develop/README.md
+
+## Contributors
+
+Geckorium is currently maintained by Ömer Süsin. Contributions are welcome;
+the [GitHub contributors graph](https://github.com/omersusin/Geckorium/graphs/contributors)
+lists everyone who has contributed. No contributor names are listed here that
+have not contributed.
+
+## License
+
+Geckorium is licensed under the GNU General Public License v3.0 or later
+(`GPL-3.0-or-later`). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Copyright (C) Ömer Süsin, 2026.
+
+The Support Hub static site in `docs/support-hub/` is licensed under the MIT
+License with copyright Ömer Süsin, 2026. The vendored QR library keeps its own
+MIT license in `docs/support-hub/assets/LICENSE-qr.txt`.

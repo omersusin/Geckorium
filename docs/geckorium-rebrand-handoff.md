@@ -5,6 +5,15 @@ continuation source after context compaction. Read this first in a fresh
 session. Do not rely on the previous conversation for design direction or
 scope decisions.
 
+Post-approval status (2026-12-24): the owner approved the Mineral design
+system and Original Geckorium monogram default; R3 and R4 code contracts
+landed with green CI (`ed0dc76`, `04db2dd`); the R5 Support Hub site is staged
+under `docs/support-hub/` awaiting owner creation of `omersusin/support` and
+Pages; R6 code is green on `e61e896` with community and privacy docs added;
+the R7 non-root guide is `docs/no-root.md`. Final R8 device acceptance remains
+pending device unlock. See `docs/implementation-plan.md` for the current
+ledger.
+
 Repository root in this workspace: `/data/data/com.termux/files/home/trestle`
 Owner GitHub account: `omersusin`
 Source repository currently: `omersusin/trestle` (to be renamed to

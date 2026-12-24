@@ -1,0 +1,87 @@
+name: Bug report
+description: Report a reproducible problem with Geckorium.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Geckorium. Do not paste passwords, cookies, tokens, private URLs, account emails, raw browser data or personal paths. Redact logs and screenshots before attaching them. Bugs and logs belong in GitHub Issues or the project Telegram group, not personal messages.
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      description: Settings > About shows the version, for example 3.0.0 (26).
+      placeholder: "3.0.0 (26)"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android version and ROM
+      description: Android release and OEM or ROM name if relevant.
+      placeholder: "Android 16, HyperOS 3"
+    validations:
+      required: true
+  - type: input
+    id: install_mode
+    attributes:
+      label: Install mode and privileged access
+      description: Root (su), Shizuku root (UID 0), Shizuku ADB (UID 2000), or No privileged access.
+      placeholder: "Root (su)"
+    validations:
+      required: true
+  - type: input
+    id: source_engine
+    attributes:
+      label: Source browser and engine
+      description: Browser name and engine, for example Firefox / Gecko or Chrome / Chromium.
+      placeholder: "Firefox / Gecko"
+    validations:
+      required: false
+  - type: input
+    id: target_engine
+    attributes:
+      label: Target browser and engine
+      description: Browser name and engine, for example Brave / Chromium.
+      placeholder: "Brave / Chromium"
+    validations:
+      required: false
+  - type: textarea
+    id: reproduction_steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact steps that trigger the problem.
+      placeholder: |
+        1. Open Geckorium
+        2. Choose source and target
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: redacted_log
+    attributes:
+      label: Optional redacted log or diagnostics
+      description: Paste only a sanitized Geckorium diagnostic summary or a manually redacted log. Never attach raw logs, browser databases or credentials.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy confirmation
+      options:
+        - label: I removed passwords, cookies, tokens, private URLs, account emails and personal paths from this report.
+          required: true

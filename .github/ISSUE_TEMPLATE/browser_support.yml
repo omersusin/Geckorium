@@ -1,0 +1,68 @@
+name: Browser support request
+description: Propose browser or data-layout support for Geckorium.
+title: "[Browser support]: "
+labels: ["browser-support"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Browser support requests are technical guides, not a promise of automatic migration. Do not paste personal data, URLs, passwords, cookies, tokens or account details. Use relative profile paths only, never absolute paths or raw database contents.
+  - type: input
+    id: browser_name
+    attributes:
+      label: Browser name
+      placeholder: "Example Browser"
+    validations:
+      required: true
+  - type: input
+    id: package_name
+    attributes:
+      label: Package name
+      placeholder: "com.example.browser"
+    validations:
+      required: true
+  - type: input
+    id: engine_variant
+    attributes:
+      label: Engine variant
+      description: Gecko, Chromium, WebView or unknown, plus any known fork details.
+      placeholder: "Chromium (desktop extension support unclear)"
+    validations:
+      required: true
+  - type: textarea
+    id: profile_data_clues
+    attributes:
+      label: Profile and data clues
+      description: Relative locations only, for example databases/places.sqlite, app_chrome/Default/Bookmarks or app_webview/Default/Bookmarks. Do not paste absolute paths, personal values or raw database rows.
+      placeholder: |
+        History: app_chrome/Default/History
+        Bookmarks: app_chrome/Default/Bookmarks
+    validations:
+      required: false
+  - type: checkboxes
+    id: available_categories
+    attributes:
+      label: Available categories
+      description: Categories you believe this browser exposes, based on public documentation or a safe inspection.
+      options:
+        - label: History
+        - label: Bookmarks
+        - label: Cookies or site sessions
+        - label: Open tabs
+        - label: Passwords (do not paste any password data)
+        - label: Extensions
+        - label: Unsure
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Any public documentation, export or import behavior, or known limitations worth checking.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy confirmation
+      options:
+        - label: I removed passwords, cookies, tokens, private URLs, account emails and personal paths from this request.
+          required: true

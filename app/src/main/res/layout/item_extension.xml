@@ -62,9 +62,9 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:fontFamily="monospace"
+                    android:fontFamily="sans-serif"
                     android:textAppearance="@style/TextAppearance.Geckorium.Body"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <TextView
@@ -87,8 +87,8 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="52dp"
             android:layout_marginTop="8dp"
-            android:textAppearance="@style/TextAppearance.Geckorium.Mono"
-            android:textSize="11sp"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
+            android:textSize="12sp"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton

@@ -240,14 +240,16 @@ class CrossEngineMigrator(private val context: Context) {
             )
             appendLog("=== Cross-engine migration: $sourcePkg ($sourceEngine) -> $targetPkg ($targetEngine) ===")
 
+            val sourceLabel = BrowserCatalog.labelFor(sourcePkg)
+            val targetLabel = BrowserCatalog.labelFor(targetPkg)
             if (options.includeExtensions &&
                 targetEngine == BrowserType.CHROMIUM &&
                 !BrowserCatalog.chromiumExtensionUiAvailable(targetPkg)
             ) {
                 warnings.add(
-                    "Extensions: $targetPkg is Chrome for Android, which does not load desktop " +
-                        "extensions. The extension report and data bridge still run, but the " +
-                        "target UI cannot show those extensions. Use an extension-capable build."
+                    "Extensions: ${BrowserCatalog.labelFor(targetPkg)} ($targetPkg) does not load " +
+                        "desktop extensions. The extension report and data bridge still run, but " +
+                        "the target UI cannot show those extensions. Use an extension-capable build."
                 )
             }
 
@@ -265,7 +267,7 @@ class CrossEngineMigrator(private val context: Context) {
             if (sourceEngine == BrowserType.CHROMIUM && sourceChromium == null) {
                 journal.end(20)
                 return@withContext failWithLog(
-                    "Chrome profile not found for $sourcePkg. Open the source browser once, then retry."
+                    "$sourceLabel profile not found for $sourcePkg. Open the source browser once, then retry."
                 )
             }
             if (sourceEngine == BrowserType.GECKO &&
@@ -275,7 +277,7 @@ class CrossEngineMigrator(private val context: Context) {
             ) {
                 journal.end(20)
                 return@withContext failWithLog(
-                    "Firefox places.sqlite not found for $sourcePkg. Open the source browser once, then retry."
+                    "$sourceLabel places.sqlite not found for $sourcePkg. Open the source browser once, then retry."
                 )
             }
 
@@ -316,7 +318,7 @@ class CrossEngineMigrator(private val context: Context) {
             ) {
                 journal.end(20)
                 return@withContext failWithLog(
-                    "Chromium target History not found for $targetPkg. Open the target browser " +
+                    "$targetLabel History not found for $targetPkg. Open the target browser " +
                         "once, finish its first-run/setup screen, browse a page, close it, then retry."
                 )
             }
@@ -385,8 +387,8 @@ class CrossEngineMigrator(private val context: Context) {
             if (options.includeCookies) {
                 warnings.add(
                     "Website cookies are merged into the target so existing sessions stay " +
-                        "signed in; Chrome's own Google account is managed by Android and is " +
-                        "never copied."
+                        "signed in; ${BrowserCatalog.labelFor(targetPkg)}'s own Google account " +
+                        "is managed by Android and is never copied."
                 )
             }
 
@@ -402,7 +404,9 @@ class CrossEngineMigrator(private val context: Context) {
                         targetGecko!!,
                         options,
                         onProgress,
-                        warnings
+                        warnings,
+                        sourceLabel = sourceLabel,
+                        targetLabel = targetLabel
                     )
 
                 sourceEngine == BrowserType.GECKO && targetEngine == BrowserType.CHROMIUM ->
@@ -412,7 +416,9 @@ class CrossEngineMigrator(private val context: Context) {
                         targetChromium!!,
                         options,
                         onProgress,
-                        warnings
+                        warnings,
+                        sourceLabel = sourceLabel,
+                        targetLabel = targetLabel
                     )
 
                 else -> ConversionResult(
@@ -487,7 +493,7 @@ class CrossEngineMigrator(private val context: Context) {
                 if (openedStores > 0) {
                     warnings.add(
                         "Opened $openedStores extension store/search page(s) in the target. " +
-                            "Tap Add to Chrome for each matching extension."
+                            "Tap Add to ${BrowserCatalog.labelFor(targetPkg)} for each matching extension."
                     )
                 } else {
                     warnings.add(
@@ -586,6 +592,7 @@ class CrossEngineMigrator(private val context: Context) {
             journal.start(sourcePkg, targetPkg, "WEBVIEW_TO_${targetEngine.name}")
             appendLog("=== WebView source migration: $sourcePkg -> $targetPkg ($targetEngine) ===")
 
+            val targetLabel = BrowserCatalog.labelFor(targetPkg)
             val targetType = TransferCapabilities.toBrowserType(targetEngine)
             if (targetType == null) {
                 journal.end(20)
@@ -641,7 +648,7 @@ class CrossEngineMigrator(private val context: Context) {
             ) {
                 journal.end(20)
                 return@withContext failWithLog(
-                    "Chromium target History not found for $targetPkg. Open the target browser " +
+                    "$targetLabel History not found for $targetPkg. Open the target browser " +
                         "once, finish its first-run/setup screen, browse a page, close it, then retry."
                 )
             }
@@ -790,14 +797,14 @@ class CrossEngineMigrator(private val context: Context) {
                         } else if (!writeToTarget(targetPlaces, gecko.placesDb, targetPkg)) {
                             failureMessage = "Could not write the target places.sqlite"
                         } else {
-                            appendLog("WebView import into Firefox: ${imported.message}")
+                            appendLog("WebView import into $targetLabel: ${imported.message}")
                         }
                     }
                 } else {
                     val chromium = targetChromium!!
                     val targetHistory = exportToCache(chromium.history, "webview_target_history.db")
                     if (targetHistory == null) {
-                        failureMessage = "Chrome History not found. Open the target browser once, then retry."
+                        failureMessage = "$targetLabel History not found. Open the target browser once, then retry."
                     } else {
                         val imported = CrossEngineConverter.importIntoChromium(
                             targetHistory, GeckoData(places, bookmarks)
@@ -807,7 +814,7 @@ class CrossEngineMigrator(private val context: Context) {
                         } else if (!writeToTarget(targetHistory, chromium.history, targetPkg)) {
                             failureMessage = "Could not write the target History database"
                         } else {
-                            appendLog("WebView import into Chromium: ${imported.message}")
+                            appendLog("WebView import into $targetLabel: ${imported.message}")
                             if (bookmarks.isNotEmpty()) {
                                 val raw = readRootText(chromium.bookmarks)
                                 val merged = CrossEngineConverter.mergeChromiumBookmarks(raw, bookmarks)
@@ -819,7 +826,7 @@ class CrossEngineMigrator(private val context: Context) {
                                             "${BrowserPaths.q(chromium.bookmarks + ".tmp")}"
                                     )
                                     appendLog(
-                                        "Merged ${merged.added} bookmark(s) into Chrome" +
+                                        "Merged ${merged.added} bookmark(s) into $targetLabel" +
                                             if (merged.skipped > 0) {
                                                 " (${merged.skipped} duplicate(s) skipped)."
                                             } else {
@@ -852,9 +859,13 @@ class CrossEngineMigrator(private val context: Context) {
                     } else {
                         val imported = try {
                             if (targetType == BrowserType.CHROMIUM) {
-                                CrossEngineConverter.importCookiesIntoChromium(cookieCopy, cookies)
+                                CrossEngineConverter.importCookiesIntoChromium(
+                                    cookieCopy, cookies, targetLabel
+                                )
                             } else {
-                                CrossEngineConverter.importCookiesIntoGecko(cookieCopy, cookies)
+                                CrossEngineConverter.importCookiesIntoGecko(
+                                    cookieCopy, cookies, targetLabel
+                                )
                             }
                         } catch (e: CancellationException) {
                             throw e
@@ -873,7 +884,7 @@ class CrossEngineMigrator(private val context: Context) {
                                 if (google > 0) {
                                     warnings.add(
                                         "Google sign-in cookies: $google were included in the " +
-                                            "WebView import. Open google.com in the target and verify the session."
+                                            "WebView import. Open google.com in $targetLabel and verify the session."
                                     )
                                 }
                             }
@@ -1344,13 +1355,16 @@ class CrossEngineMigrator(private val context: Context) {
                     "Raw extension data backup: $archive"
                 )
             }
+            val targetLabel = BrowserCatalog.labelFor(targetPkg)
             if (bridge.isNotEmpty()) {
                 warnings.add(
-                    "Extension bridge: ${bridge.count { it.imported > 0 }} extension(s) had " +
-                        "settings converted; ${bridge.count { it.alreadyInstalled }} were already " +
-                        "installed and skipped the store; ${bridge.count { it.crxPath != null }} " +
-                        "CRX file(s) were downloaded. Store pages open after the tab restore; " +
-                        "tap Add to Chrome."
+                    ExtensionOutcomeMessages.bridgeSummary(
+                        targetLabel = targetLabel,
+                        converted = bridge.count { it.imported > 0 },
+                        installed = bridge.count { it.alreadyInstalled },
+                        installedNoData = bridge.count { it.alreadyInstalled && it.imported == 0 },
+                        crxCount = bridge.count { it.crxPath != null }
+                    )
                 )
             }
             val path = htmlPath ?: jsonPath
@@ -1409,7 +1423,7 @@ class CrossEngineMigrator(private val context: Context) {
     }
 
     /**
-     * Resolve each source extension in the Chrome Web Store, download the CRX
+     * Resolve each source extension in the extension store, download the CRX
      * and convert Firefox storage.local into Chromium LevelDB. Store pages are
      * queued in [pendingStoreUrls] and opened after the tab restore, because
      * TabMigrator force-stops the target while launching the source tabs.
@@ -1496,22 +1510,26 @@ class CrossEngineMigrator(private val context: Context) {
             ?: target.firstOrNull {
                 it.normalizedName.isNotBlank() && it.normalizedName == ext.normalizedName
             }
+        val targetLabel = BrowserCatalog.labelFor(targetPkg)
         if (installed != null) {
-            val (imported, warning) = importFirefoxStorage(
+            val storageImport = importFirefoxStorage(
                 sourceGecko, targetChromium, targetPkg, ext, installed.id, warnings
+            )
+            val outcomeWarning = ExtensionOutcomeMessages.installedWarning(
+                imported = storageImport.imported,
+                noData = storageImport.noData,
+                failed = storageImport.failed,
+                warning = storageImport.warning
             )
             return BridgeOutcome(
                 sourceName = ext.name,
                 targetId = installed.id,
                 targetName = installed.name,
                 storeUrl = "",
-                imported = imported,
+                imported = storageImport.imported,
                 crxPath = null,
                 alreadyInstalled = true,
-                warning = listOfNotNull(
-                    "already installed in the target; settings imported in place",
-                    warning
-                ).joinToString("; ")
+                warning = outcomeWarning
             )
         }
 
@@ -1523,14 +1541,14 @@ class CrossEngineMigrator(private val context: Context) {
                 val searchUrl = ExtensionBridge.storeSearchUrl(ext.name)
                 return BridgeOutcome(
                     ext.name, "", ext.name, searchUrl, 0, null,
-                    warning = "no exact Chrome Web Store match; a store search page will open"
+                    warning = ExtensionOutcomeMessages.unmatchedWarning(targetLabel)
                 )
             }
 
-        val (imported, storageWarning) = importFirefoxStorage(
+        val storageImport = importFirefoxStorage(
             sourceGecko, targetChromium, targetPkg, ext, store.id, warnings
         )
-        var warning = storageWarning
+        var warning = storageImport.warning
 
         // Keep the downloaded package in app-private storage only. Users can
         // export it explicitly if a target build offers an Install CRX flow.
@@ -1554,11 +1572,18 @@ class CrossEngineMigrator(private val context: Context) {
             targetId = store.id,
             targetName = store.name,
             storeUrl = store.storeUrl,
-            imported = imported,
+            imported = storageImport.imported,
             crxPath = crx,
             warning = warning
         )
     }
+
+    private data class StorageImport(
+        val imported: Int,
+        val warning: String? = null,
+        val noData: Boolean = false,
+        val failed: Boolean = false
+    )
 
     /**
      * Read Firefox storage.local and convert it into the target Chromium
@@ -1572,17 +1597,25 @@ class CrossEngineMigrator(private val context: Context) {
         ext: ExtensionMigrator.Extension,
         targetId: String,
         warnings: MutableList<String>
-    ): Pair<Int, String?> {
+    ): StorageImport {
         val storage = try {
             FirefoxStorageReader.read(sourceGecko, ext.id, cacheRoot)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            warnings.add("${ext.name}: Firefox storage read failed: ${e.message}")
-            null
+            warnings.add("${ext.name}: extension storage read failed: ${e.message}")
+            return StorageImport(
+                imported = 0,
+                warning = "storage read failed",
+                failed = true
+            )
         }
         if (storage == null || storage.values.isEmpty()) {
-            return 0 to "no storage.local data was found in Firefox"
+            return StorageImport(
+                imported = 0,
+                warning = "no storage.local data was found in the source browser",
+                noData = true
+            )
         }
         storage.warning?.let { warnings.add("${ext.name}: $it") }
         val result = ExtensionBridge.importData(
@@ -1593,8 +1626,16 @@ class CrossEngineMigrator(private val context: Context) {
             values = storage.values,
             source = storage.source,
             cacheDir = cacheRoot
-        ) ?: return 0 to "storage conversion produced no values"
-        return result.valuesImported to result.warning
+        ) ?: return StorageImport(
+            imported = 0,
+            warning = "storage conversion produced no values",
+            failed = true
+        )
+        return StorageImport(
+            imported = result.valuesImported,
+            warning = result.warning,
+            failed = result.warning != null && result.valuesImported == 0
+        )
     }
 
     /**
@@ -1704,20 +1745,22 @@ class CrossEngineMigrator(private val context: Context) {
         target: GeckoProfile,
         options: MigrationOptions,
         onProgress: suspend (MigrationResult.Progress) -> Unit,
-        warnings: MutableList<String>
+        warnings: MutableList<String>,
+        sourceLabel: String = "Source browser",
+        targetLabel: String = "Target browser"
     ): ConversionResult {
-        emit(onProgress, 1, "Reading Chrome", "Copying Chrome History and Bookmarks...", 18)
+        emit(onProgress, 1, "Reading $sourceLabel", "Copying $sourceLabel History and Bookmarks...", 18)
 
         val history = if (options.includeHistory) {
             exportToCache(source.history, "chrome_history.db").also {
-                if (it == null) warnings.add("Chrome History not found; bookmarks will be imported if selected.")
+                if (it == null) warnings.add("$sourceLabel History not found; bookmarks will be imported if selected.")
             }
         } else {
             null
         }
         val bookmarksRaw = if (options.includeBookmarks) {
             readRootText(source.bookmarks).also {
-                if (it == null) warnings.add("Chrome Bookmarks file not found; history will be imported if selected.")
+                if (it == null) warnings.add("$sourceLabel Bookmarks file not found; history will be imported if selected.")
             }
         } else {
             null
@@ -1731,7 +1774,7 @@ class CrossEngineMigrator(private val context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return ConversionResult(false, "Could not read Chrome data: ${e.message}")
+            return ConversionResult(false, "Could not read $sourceLabel data: ${e.message}")
         }
 
         if (data.places.isEmpty() && data.bookmarks.isEmpty()) {
@@ -1741,22 +1784,22 @@ class CrossEngineMigrator(private val context: Context) {
             ).joinToString(" or ")
             return ConversionResult(
                 false,
-                "Chrome has no ${selected.ifBlank { "bookmarks or history" }} to import. " +
-                    "Open Chrome, browse a page or add a bookmark, then retry."
+                "$sourceLabel has no ${selected.ifBlank { "bookmarks or history" }} to import. " +
+                    "Open $sourceLabel, browse a page or add a bookmark, then retry."
             )
         }
 
-        emit(onProgress, 2, "Importing into Firefox", "Writing bookmarks and history...", 55)
+        emit(onProgress, 2, "Importing into $targetLabel", "Writing bookmarks and history...", 55)
         val imported = CrossEngineConverter.importIntoGecko(targetPlaces, data)
         if (!imported.success) return imported
 
-        emit(onProgress, 3, "Writing Firefox data", "Restoring places.sqlite...", 85)
+        emit(onProgress, 3, "Writing $targetLabel data", "Restoring places.sqlite...", 85)
         if (!writeToTarget(targetPlaces, target.placesDb, targetPkg)) {
             return ConversionResult(false, "Could not write the target places.sqlite")
         }
 
         if (options.includeCookies) {
-            transferCookiesToGecko(source, target, warnings)
+            transferCookiesToGecko(source, target, warnings, sourceLabel, targetLabel)
         }
 
         return ConversionResult(true, imported.message, warnings)
@@ -1768,16 +1811,18 @@ class CrossEngineMigrator(private val context: Context) {
         target: ChromiumProfile,
         options: MigrationOptions,
         onProgress: suspend (MigrationResult.Progress) -> Unit,
-        warnings: MutableList<String>
+        warnings: MutableList<String>,
+        sourceLabel: String = "Source browser",
+        targetLabel: String = "Target browser"
     ): ConversionResult {
-        emit(onProgress, 1, "Reading Firefox", "Copying Firefox places.sqlite...", 18)
+        emit(onProgress, 1, "Reading $sourceLabel", "Copying $sourceLabel places.sqlite...", 18)
 
         val sourcePlaces = exportToCache(source.placesDb, "gecko_places.db")
             ?: return ConversionResult(false, "Could not copy the source places.sqlite")
         val targetHistory = exportToCache(target.history, "chromium_history.db")
             ?: return ConversionResult(
                 false,
-                "Chrome History not found. Open the target browser once, then retry."
+                "$targetLabel History not found. Open the target browser once, then retry."
             )
         val targetBookmarksRaw = if (options.includeBookmarks) {
             readRootText(target.bookmarks)
@@ -1790,7 +1835,7 @@ class CrossEngineMigrator(private val context: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return ConversionResult(false, "Could not read Firefox data: ${e.message}")
+            return ConversionResult(false, "Could not read $sourceLabel data: ${e.message}")
         }
         val data = full.copy(
             places = if (options.includeHistory) full.places else emptyList(),
@@ -1804,16 +1849,16 @@ class CrossEngineMigrator(private val context: Context) {
             ).joinToString(" or ")
             return ConversionResult(
                 false,
-                "Firefox has no ${selected.ifBlank { "bookmarks or history" }} to import. " +
-                    "Open Firefox, browse a page or add a bookmark, then retry."
+                "$sourceLabel has no ${selected.ifBlank { "bookmarks or history" }} to import. " +
+                    "Open $sourceLabel, browse a page or add a bookmark, then retry."
             )
         }
 
-        emit(onProgress, 2, "Importing into Chrome", "Writing bookmarks and history...", 55)
+        emit(onProgress, 2, "Importing into $targetLabel", "Writing bookmarks and history...", 55)
         val imported = CrossEngineConverter.importIntoChromium(targetHistory, data)
         if (!imported.success) return imported
 
-        emit(onProgress, 3, "Writing Chrome data", "Restoring History and Bookmarks...", 85)
+        emit(onProgress, 3, "Writing $targetLabel data", "Restoring History and Bookmarks...", 85)
         if (!writeToTarget(targetHistory, target.history, targetPkg)) {
             return ConversionResult(false, "Could not write the target History database")
         }
@@ -1832,16 +1877,12 @@ class CrossEngineMigrator(private val context: Context) {
                 "rm -f ${BrowserPaths.q(target.bookmarks + ".bak")} " +
                     "${BrowserPaths.q(target.bookmarks + ".tmp")}"
             )
-            bookmarkMessage = " ${bookmarksJson.added} new bookmark(s) were merged into Chrome" +
-                if (bookmarksJson.skipped > 0) {
-                    " (${bookmarksJson.skipped} duplicate or already-present bookmark(s) skipped)."
-                } else {
-                    "."
-                }
+            bookmarkMessage = " ${bookmarksJson.added} new bookmark(s) were merged into $targetLabel" +
+                " (${bookmarksJson.skipped} duplicate or already-present bookmark(s) skipped)."
         }
 
         if (options.includeCookies) {
-            transferCookiesToChromium(source, target, warnings)
+            transferCookiesToChromium(source, target, warnings, sourceLabel, targetLabel)
         }
 
         return ConversionResult(
@@ -1858,29 +1899,31 @@ class CrossEngineMigrator(private val context: Context) {
     private suspend fun transferCookiesToGecko(
         source: ChromiumProfile,
         target: GeckoProfile,
-        warnings: MutableList<String>
+        warnings: MutableList<String>,
+        sourceLabel: String = "Source browser",
+        targetLabel: String = "Target browser"
     ) {
         try {
             val sourcePath = BrowserPaths.chromiumCookies(source)
             val targetPath = BrowserPaths.geckoCookies(target)
             if (sourcePath == null) {
                 warnings.add(
-                    "Chrome has no cookie database yet; website sessions could not be imported."
+                    "$sourceLabel has no cookie database yet; website sessions could not be imported."
                 )
                 return
             }
             if (targetPath == null) {
                 warnings.add(
-                    "Firefox has no cookie database yet; open it once, then migrate again for website sessions."
+                    "$targetLabel has no cookie database yet; open it once, then migrate again for website sessions."
                 )
                 return
             }
             val sourceCopy = exportToCache(sourcePath, "chrome_cookies.db") ?: run {
-                warnings.add("Could not read Chrome cookies; website sessions were not imported.")
+                warnings.add("Could not read $sourceLabel cookies; website sessions were not imported.")
                 return
             }
             val targetCopy = exportToCache(targetPath, "gecko_cookies.db") ?: run {
-                warnings.add("Could not read Firefox cookies; website sessions were not imported.")
+                warnings.add("Could not read $targetLabel cookies; website sessions were not imported.")
                 return
             }
             val read = try {
@@ -1888,21 +1931,21 @@ class CrossEngineMigrator(private val context: Context) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                warnings.add("Chrome cookie read failed: ${e.message}")
+                warnings.add("$sourceLabel cookie read failed: ${e.message}")
                 return
             }
             if (read.cookies.isEmpty()) {
-                warnings.add("Chrome returned no readable cookies; website sessions were not imported.")
+                warnings.add("$sourceLabel returned no readable cookies; website sessions were not imported.")
                 return
             }
-            val result = CrossEngineConverter.importCookiesIntoGecko(targetCopy, read.cookies)
+            val result = CrossEngineConverter.importCookiesIntoGecko(targetCopy, read.cookies, targetLabel)
             if (result.imported == 0) {
                 warnings.add(result.message)
                 return
             }
             val targetPkg = target.dataDir.substringAfterLast('/')
             if (!writeToTarget(targetCopy, targetPath, targetPkg)) {
-                warnings.add("Could not write Firefox cookies; website sessions were not imported.")
+                warnings.add("Could not write $targetLabel cookies; website sessions were not imported.")
                 return
             }
             warnings.add(result.message)
@@ -1910,7 +1953,7 @@ class CrossEngineMigrator(private val context: Context) {
             if (googleCookies > 0 && result.imported > 0) {
                 warnings.add(
                     "Google sign-in cookies: $googleCookies were included in the import. " +
-                        "Open google.com in Firefox and verify the session. Google's Android " +
+                        "Open google.com in $targetLabel and verify the session. Google's Android " +
                         "account is not copied; Firefox Account sign-in is handled separately."
                 )
             }
@@ -1919,7 +1962,7 @@ class CrossEngineMigrator(private val context: Context) {
                 val shown = hosts.take(8).joinToString(", ")
                 val extra = if (hosts.size > 8) " (+${hosts.size - 8} more)" else ""
                 warnings.add(
-                    "${read.encryptedSkipped} encrypted Chrome cookie(s) were skipped" +
+                    "${read.encryptedSkipped} encrypted $sourceLabel cookie(s) were skipped" +
                         (if (shown.isNotBlank()) " for $shown$extra" else "") +
                         "; those sites may ask you to sign in again."
                 )
@@ -1934,29 +1977,31 @@ class CrossEngineMigrator(private val context: Context) {
     private suspend fun transferCookiesToChromium(
         source: GeckoProfile,
         target: ChromiumProfile,
-        warnings: MutableList<String>
+        warnings: MutableList<String>,
+        sourceLabel: String = "Source browser",
+        targetLabel: String = "Target browser"
     ) {
         try {
             val sourcePath = BrowserPaths.geckoCookies(source)
             val targetPath = BrowserPaths.chromiumCookies(target)
             if (sourcePath == null) {
                 warnings.add(
-                    "Firefox has no cookie database; website sessions could not be imported."
+                    "$sourceLabel has no cookie database; website sessions could not be imported."
                 )
                 return
             }
             if (targetPath == null) {
                 warnings.add(
-                    "Chrome has no cookie database yet; open it once, then migrate again for website sessions."
+                    "$targetLabel has no cookie database yet; open it once, then migrate again for website sessions."
                 )
                 return
             }
             val sourceCopy = exportToCache(sourcePath, "gecko_cookies.db") ?: run {
-                warnings.add("Could not read Firefox cookies; website sessions were not imported.")
+                warnings.add("Could not read $sourceLabel cookies; website sessions were not imported.")
                 return
             }
             val targetCopy = exportToCache(targetPath, "chrome_cookies.db") ?: run {
-                warnings.add("Could not read Chrome cookies; website sessions were not imported.")
+                warnings.add("Could not read $targetLabel cookies; website sessions were not imported.")
                 return
             }
             val read = try {
@@ -1964,21 +2009,21 @@ class CrossEngineMigrator(private val context: Context) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                warnings.add("Firefox cookie read failed: ${e.message}")
+                warnings.add("$sourceLabel cookie read failed: ${e.message}")
                 return
             }
             if (read.cookies.isEmpty()) {
-                warnings.add("Firefox returned no cookies; website sessions were not imported.")
+                warnings.add("$sourceLabel returned no cookies; website sessions were not imported.")
                 return
             }
-            val result = CrossEngineConverter.importCookiesIntoChromium(targetCopy, read.cookies)
+            val result = CrossEngineConverter.importCookiesIntoChromium(targetCopy, read.cookies, targetLabel)
             if (result.imported == 0) {
                 warnings.add(result.message)
                 return
             }
             val targetPkg = target.dataDir.substringAfterLast('/')
             if (!writeToTarget(targetCopy, targetPath, targetPkg)) {
-                warnings.add("Could not write Chrome cookies; website sessions were not imported.")
+                warnings.add("Could not write $targetLabel cookies; website sessions were not imported.")
                 return
             }
             warnings.add(result.message)
@@ -1986,8 +2031,8 @@ class CrossEngineMigrator(private val context: Context) {
             if (googleCookies > 0 && result.imported > 0) {
                 warnings.add(
                     "Google sign-in cookies: $googleCookies were included in the import. " +
-                        "Open google.com in Chrome and verify the session. Google's Android " +
-                        "account is not copied; Chrome can use the device account separately."
+                        "Open google.com in $targetLabel and verify the session. Google's Android " +
+                        "account is not copied; $targetLabel can use the device account separately."
                 )
             }
         } catch (e: CancellationException) {

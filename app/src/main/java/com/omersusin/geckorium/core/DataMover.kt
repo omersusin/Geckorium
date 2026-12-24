@@ -37,7 +37,7 @@ class DataMover(private val context: Context) {
         private val DATABASE_COPY_SIDECARS = listOf("-wal", "-journal")
         private val DATABASE_SIDECARS_WITH_MAIN = listOf("", "-wal", "-shm", "-journal")
         private val BACKUP_PATH_RE =
-            Regex("""^/data/local/tmp/(?:geckorium|browser_relay)/backup_\d{8}_\d{6}$""")
+            Regex("""^/data/local/tmp/geckorium/backup_\d{8}_\d{6}$""")
 
         /** Never run a same-engine migration unless both sides are Gecko or Chromium. */
         internal fun migrationEngine(
@@ -216,8 +216,9 @@ class DataMover(private val context: Context) {
             }
             if (options.includeExtensions && !extensionsSupported) {
                 warnings.add(
-                    "Extensions: $targetPkg does not expose an extension UI, so extension " +
-                        "files were not copied. Use an extension-capable browser build."
+                    "Extensions: ${BrowserCatalog.labelFor(targetPkg)} does not expose an " +
+                        "extension UI, so extension files were not copied. Use an extension-capable " +
+                        "browser build."
                 )
             }
             var phase = 0
@@ -369,28 +370,14 @@ class DataMover(private val context: Context) {
     }
 
     /**
-     * Explicit Settings cleanup: remove logs, reports and temporary workspace
-     * files while preserving every backup_* directory. Never called while a
-     * transfer or restore is active.
+     * Explicit Settings cleanup: remove only Geckorium's own logs, reports and
+     * temporary workspace files while preserving every backup_* directory and
+     * never touching the legacy /data/local/tmp/browser_relay workspace. Never
+     * called while a transfer or restore is active.
      */
     suspend fun clearLogsAndTemp(): Boolean = withContext(Dispatchers.IO) {
         try {
-            val d = BrowserPaths.q(WORK_DIR)
-            val cmd = buildString {
-                append("d=$d; ")
-                append("[ -d \"\$d\" ] || { echo __CLEAR_OK__; exit 0; }; ")
-                append("for f in \"\$d\"/migration.log \"\$d\"/journal.tsv ")
-                append("\"\$d\"/journal_interrupted_*.tsv \"\$d\"/gecko_merge_pending.tsv ")
-                append("\"\$d\"/extension_selection.tsv \"\$d\"/cancel_requested ")
-                append("\"\$d\"/.protocol_error \"\$d\"/.manifest_payload.* ")
-                append("\"\$d\"/open_tabs_*.txt \"\$d\"/extension_report_* ")
-                append("\"\$d\"/extension_bridge_* \"\$d\"/extension_data_*.tar.gz; do ")
-                append("[ -e \"\$f\" ] && rm -rf \"\$f\" 2>/dev/null || true; done; ")
-                append("for dir in \"\$d\"/prechange_* \"\$d\"/scripts; do ")
-                append("[ -e \"\$dir\" ] && rm -rf \"\$dir\" 2>/dev/null || true; done; ")
-                append("echo __CLEAR_OK__")
-            }
-            val result = RootHelper.exec(cmd)
+            val result = RootHelper.exec(WorkspaceCleanupPolicy.clearCommand())
             MigrationCacheCleaner.cleanup(context.cacheDir)
             result.success && result.stdout.contains("__CLEAR_OK__")
         } catch (_: Exception) {

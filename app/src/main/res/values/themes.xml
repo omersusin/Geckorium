@@ -157,8 +157,8 @@
     </style>
 
     <style name="TextAppearance.Geckorium.Mono" parent="TextAppearance.Material3.BodySmall">
-        <item name="android:fontFamily">monospace</item>
-        <item name="android:textSize">11sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:letterSpacing">0.01</item>
         <item name="android:textColor">@color/md_on_surface_variant</item>
     </style>

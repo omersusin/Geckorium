@@ -72,7 +72,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/route_slip"
+                android:text="@string/review_step_label"
                 android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow" />
 
             <TextView
@@ -96,7 +96,7 @@
                 android:textColor="@color/md_on_surface_variant"
                 android:textSize="13sp" />
 
-            <!-- Route ticket: two stops joined by one perforated slip. -->
+            <!-- Transfer route summary card. -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardReviewRoute"
                 android:layout_width="match_parent"
@@ -169,11 +169,11 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="1dp"
                                 android:ellipsize="end"
-                                android:fontFamily="monospace"
+                                android:fontFamily="sans-serif"
                                 android:maxLines="1"
                                 android:text="@string/choose_source"
                                 android:textColor="@color/md_on_surface_variant"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -261,11 +261,11 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="1dp"
                                 android:ellipsize="end"
-                                android:fontFamily="monospace"
+                                android:fontFamily="sans-serif"
                                 android:maxLines="1"
                                 android:text="@string/choose_target"
                                 android:textColor="@color/md_on_surface_variant"
-                                android:textSize="11sp" />
+                                android:textSize="12sp" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -321,7 +321,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Manifest ledger -->
+            <!-- What moves section -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -332,7 +332,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/manifest_eyebrow"
+                    android:text="@string/selection_eyebrow"
                     android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow" />
 
                 <View
@@ -348,7 +348,7 @@
                     android:layout_marginStart="12dp"
                     android:text="@string/data_selection"
                     android:textColor="@color/md_on_surface_variant"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <com.google.android.material.card.MaterialCardView
@@ -706,7 +706,7 @@
                         android:paddingBottom="8dp"
                         android:text="@string/account_note_release"
                         android:textColor="@color/md_on_surface_variant"
-                        android:textSize="11sp"
+                        android:textSize="12sp"
                         android:visibility="gone" />
 
                     <com.google.android.material.button.MaterialButton
@@ -818,6 +818,6 @@
             android:gravity="center"
             android:text="@string/review_subtitle"
             android:textColor="@color/md_on_surface_variant"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
     </LinearLayout>
 </LinearLayout>

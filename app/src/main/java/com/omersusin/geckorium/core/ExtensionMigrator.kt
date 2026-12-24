@@ -15,7 +15,7 @@ import java.util.Locale
  *
  * Chromium and Gecko extension packages (CRX/unpacked MV2/MV3 vs XPI) and their
  * private storage are not interchangeable. Silently copying a Chromium
- * extension into Firefox, or a Firefox XPI into Chrome, can corrupt the target
+ * extension into Firefox, or a Firefox XPI into a Chromium profile, can corrupt the target
  * profile. This migrator therefore does the safe part automatically:
  *
  *  - inventory the extensions on both sides,
@@ -32,8 +32,8 @@ internal object ExtensionMigrator {
     /**
      * Firefox records built-in system components in extensions.json with the
      * same shape as user add-ons. They have no store counterpart and no user
-     * data, so showing them as transferable extensions (and searching the
-     * Chrome Web Store for them) only creates noise and false warnings.
+     * data, so showing them as transferable extensions (and searching an
+     * extension store for them) only creates noise and false warnings.
      */
     private val SYSTEM_EXTENSION_LOCATIONS = setOf(
         "app-builtin",
@@ -384,10 +384,16 @@ internal object ExtensionMigrator {
             put(
                 "note",
                 "For Firefox -> Chromium, matching store extensions are resolved and storage.local " +
-                    "is converted to Chromium LevelDB. A store install still needs one Add to Chrome tap. " +
-                    "Extensions already installed in the target are not sent to the store again."
+                    "is converted to Chromium LevelDB. A store install still needs one confirmation " +
+                    "tap in the target browser. Extensions already installed in the target are not " +
+                    "sent to the store again."
             )
         }
+
+        val targetLabel = targetPackage
+            ?.takeIf { it.isNotBlank() }
+            ?.let { BrowserCatalog.labelFor(it) }
+            ?: "Target browser"
 
         if (source.isEmpty()) {
             warnings.add("No source extensions were found.")
@@ -400,13 +406,14 @@ internal object ExtensionMigrator {
         if (matched.isNotEmpty()) {
             warnings.add(
                 "${matched.size} extension(s) are already installed in the target; their store " +
-                    "links are hidden and their settings are imported in place."
+                    "links are hidden; matching settings are converted when data is available."
             )
         }
         if (targetEngine == BrowserType.CHROMIUM) {
             warnings.add(
-                "Normal Chrome builds may block extension installs. Bare Browser supports Chrome " +
-                    "Web Store extensions, CRX files, and unpacked extensions."
+                "$targetLabel may block extension installs depending on its build. " +
+                    "An extension-capable Chromium build supports extension store packages, " +
+                    "CRX files, and unpacked extensions."
             )
         }
         if (decisions.isNotEmpty()) {
@@ -426,7 +433,7 @@ internal object ExtensionMigrator {
             target = target,
             matched = matched,
             json = reportObject.toString(2),
-            html = buildHtml(sourceEngine, targetEngine, source, target, matches, decisions),
+            html = buildHtml(sourceEngine, targetEngine, source, target, matches, decisions, targetLabel),
             warnings = warnings,
             decisions = decisions
         )
@@ -451,7 +458,8 @@ internal object ExtensionMigrator {
         source: List<Extension>,
         target: List<Extension>,
         matches: Map<Extension, Match?>,
-        decisions: List<ExtensionDecision>
+        decisions: List<ExtensionDecision>,
+        targetLabel: String = "Target browser"
     ): String {
         val decisionById = decisions.associateBy { it.extension.id }
         val rows = source.joinToString("\n") { ext ->
@@ -491,12 +499,12 @@ th{background:#222} code{color:#ffcc80}.warn{color:#ffb74d}.ok{color:#81c784}
 </style></head><body>
 <h1>Extension migration report</h1>
 <p>${escape(sourceEngine.name)} → ${escape(targetEngine.name)}</p>
-<p class="warn">Firefox → Chromium: matching Chrome Web Store extensions are resolved, downloaded
+<p class="warn">Firefox → Chromium: matching extension store entries are resolved, downloaded
 as CRX, and their storage.local values are converted to Chromium's LevelDB. The final
-<b>Add to Chrome</b> tap is required by the store. Extensions already installed in the target
-are skipped by the store bridge and only their settings are imported.</p>
+<b>Add to ${escape(targetLabel)}</b> confirmation tap is required by the store. Extensions already installed in the target
+are skipped by the store bridge and only their settings are converted when data is available.</p>
 <p>Source: ${source.size} extension(s), target installed: ${target.size}, already in target: ${matches.values.count { it != null }}.</p>
-<p>Target match means the extension is already installed in the target browser. Chrome Web Store matching, CRX download and storage conversion are run separately for Firefox → Chromium.</p>
+<p>Target match means the extension is already installed in the target browser. Extension store matching, CRX download and storage conversion are run separately for Firefox → Chromium.</p>
 <table><thead><tr><th>Name</th><th>ID</th><th>Version</th><th>Installed in target</th><th>Eligibility</th><th>Store</th><th>Source data paths</th></tr></thead>
 <tbody>$rows</tbody></table>
 <p>Generated ${escape(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))}</p>

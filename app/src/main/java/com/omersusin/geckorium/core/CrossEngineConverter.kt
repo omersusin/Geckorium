@@ -1092,7 +1092,8 @@ internal object CrossEngineConverter {
 
     fun importCookiesIntoGecko(
         cookiesPath: String,
-        cookies: List<SourceCookie>
+        cookies: List<SourceCookie>,
+        targetLabel: String = "Firefox"
     ): CookieImportResult {
         val db = try {
             SQLiteDatabase.openDatabase(cookiesPath, null, SQLiteDatabase.OPEN_READWRITE)
@@ -1115,12 +1116,32 @@ internal object CrossEngineConverter {
             }
             var imported = 0
             var skipped = 0
+            var blankFields = 0
+            var invalidHostOrPath = 0
+            var expired = 0
+            var duplicates = 0
+            var writeErrors = 0
             db.beginTransaction()
             try {
                 for (cookie in cookies) {
-                    if (!isUsableCookie(cookie, nowSeconds)) {
-                        skipped++
-                        continue
+                    when (cookieRejectReason(cookie, nowSeconds)) {
+                        CookieSkipReason.BLANK_FIELDS -> {
+                            blankFields++
+                            skipped++
+                            continue
+                        }
+                        CookieSkipReason.INVALID_HOST_OR_PATH -> {
+                            invalidHostOrPath++
+                            skipped++
+                            continue
+                        }
+                        CookieSkipReason.EXPIRED -> {
+                            expired++
+                            skipped++
+                            continue
+                        }
+                        null -> Unit
+                        else -> Unit
                     }
                     try {
                         val values = ContentValues()
@@ -1155,9 +1176,14 @@ internal object CrossEngineConverter {
                             "host=? AND name=? AND path=?",
                             arrayOf(cookie.host, cookie.name, cookie.path)
                         )
-                        if (updated == 0) db.insertOrThrow("moz_cookies", null, values)
+                        if (updated > 0) {
+                            duplicates++
+                        } else {
+                            db.insertOrThrow("moz_cookies", null, values)
+                        }
                         imported++
                     } catch (_: Exception) {
+                        writeErrors++
                         skipped++
                     }
                 }
@@ -1169,12 +1195,20 @@ internal object CrossEngineConverter {
                 db.execSQL("PRAGMA wal_checkpoint(TRUNCATE)")
             } catch (_: Exception) {
             }
-            val integrityNote = if (sqliteQuickCheck(db)) "" else
-                " Warning: cookie database integrity check failed."
+            val integrityOk = sqliteQuickCheck(db)
+            val counts = CookieImportCounts(
+                blankFields = blankFields,
+                invalidHostOrPath = invalidHostOrPath,
+                expired = expired,
+                duplicates = duplicates,
+                writeErrors = writeErrors
+            )
             return CookieImportResult(
-                imported, skipped,
-                "Imported $imported cookie(s) into Firefox" +
-                    (if (skipped > 0) " ($skipped skipped)." else ".") + integrityNote
+                imported = imported,
+                skipped = skipped,
+                message = counts.messageFor(imported, targetLabel, integrityOk),
+                counts = counts,
+                integrityOk = integrityOk
             )
         } finally {
             db.close()
@@ -1183,7 +1217,8 @@ internal object CrossEngineConverter {
 
     fun importCookiesIntoChromium(
         cookiesPath: String,
-        cookies: List<SourceCookie>
+        cookies: List<SourceCookie>,
+        targetLabel: String = "Chrome"
     ): CookieImportResult {
         val db = try {
             SQLiteDatabase.openDatabase(
@@ -1204,12 +1239,32 @@ internal object CrossEngineConverter {
             val nowSeconds = System.currentTimeMillis() / 1000
             var imported = 0
             var skipped = 0
+            var blankFields = 0
+            var invalidHostOrPath = 0
+            var expired = 0
+            var duplicates = 0
+            var writeErrors = 0
             db.beginTransaction()
             try {
                 for (cookie in cookies) {
-                    if (!isUsableCookie(cookie, nowSeconds)) {
-                        skipped++
-                        continue
+                    when (cookieRejectReason(cookie, nowSeconds)) {
+                        CookieSkipReason.BLANK_FIELDS -> {
+                            blankFields++
+                            skipped++
+                            continue
+                        }
+                        CookieSkipReason.INVALID_HOST_OR_PATH -> {
+                            invalidHostOrPath++
+                            skipped++
+                            continue
+                        }
+                        CookieSkipReason.EXPIRED -> {
+                            expired++
+                            skipped++
+                            continue
+                        }
+                        null -> Unit
+                        else -> Unit
                     }
                     try {
                         val values = ContentValues()
@@ -1256,9 +1311,14 @@ internal object CrossEngineConverter {
                             "host_key=? AND name=? AND path=?",
                             arrayOf(cookie.host, cookie.name, cookie.path)
                         )
-                        if (updated == 0) db.insertOrThrow("cookies", null, values)
+                        if (updated > 0) {
+                            duplicates++
+                        } else {
+                            db.insertOrThrow("cookies", null, values)
+                        }
                         imported++
                     } catch (_: Exception) {
+                        writeErrors++
                         skipped++
                     }
                 }
@@ -1270,12 +1330,20 @@ internal object CrossEngineConverter {
                 db.execSQL("PRAGMA wal_checkpoint(TRUNCATE)")
             } catch (_: Exception) {
             }
-            val integrityNote = if (sqliteQuickCheck(db)) "" else
-                " Warning: cookie database integrity check failed."
+            val integrityOk = sqliteQuickCheck(db)
+            val counts = CookieImportCounts(
+                blankFields = blankFields,
+                invalidHostOrPath = invalidHostOrPath,
+                expired = expired,
+                duplicates = duplicates,
+                writeErrors = writeErrors
+            )
             return CookieImportResult(
-                imported, skipped,
-                "Imported $imported cookie(s) into Chrome" +
-                    (if (skipped > 0) " ($skipped skipped)." else ".") + integrityNote
+                imported = imported,
+                skipped = skipped,
+                message = counts.messageFor(imported, targetLabel, integrityOk),
+                counts = counts,
+                integrityOk = integrityOk
             )
         } finally {
             db.close()
@@ -1290,12 +1358,24 @@ internal object CrossEngineConverter {
         false
     }
 
-    private fun isUsableCookie(cookie: SourceCookie, nowSeconds: Long): Boolean {
-        if (cookie.host.isBlank() || cookie.name.isBlank()) return false
-        if (cookie.host.any { it.isWhitespace() }) return false
-        if (cookie.path.isBlank()) return false
-        return cookie.expiryEpochSeconds <= 0 || cookie.expiryEpochSeconds > nowSeconds
+    internal fun cookieRejectReason(
+        cookie: SourceCookie,
+        nowSeconds: Long
+    ): CookieSkipReason? {
+        if (cookie.host.isBlank() || cookie.name.isBlank()) {
+            return CookieSkipReason.BLANK_FIELDS
+        }
+        if (cookie.host.any { it.isWhitespace() } || cookie.path.isBlank()) {
+            return CookieSkipReason.INVALID_HOST_OR_PATH
+        }
+        if (cookie.expiryEpochSeconds > 0 && cookie.expiryEpochSeconds <= nowSeconds) {
+            return CookieSkipReason.EXPIRED
+        }
+        return null
     }
+
+    private fun isUsableCookie(cookie: SourceCookie, nowSeconds: Long): Boolean =
+        cookieRejectReason(cookie, nowSeconds) == null
 
     /**
      * Google keeps its web sign-in in a small set of cookies. The Android

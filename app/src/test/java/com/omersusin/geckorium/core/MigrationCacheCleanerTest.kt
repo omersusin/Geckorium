@@ -37,4 +37,24 @@ class MigrationCacheCleanerTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun keepsBackupDirectoriesAndLegacyNamedFilesInAppCache() {
+        val dir = Files.createTempDirectory("cache-cleaner-preserve").toFile()
+        try {
+            File(dir, "backup_20261224_183815").mkdirs()
+            File(dir, "backup_20261224_183815/COMPLETE").writeText("ok")
+            File(dir, "browser_relay").mkdirs()
+            File(dir, "browser_relay/old_backup").writeText("legacy")
+            File(dir, "cross_engine").mkdirs()
+
+            val removed = MigrationCacheCleaner.cleanup(dir)
+
+            assertEquals(1, removed)
+            assertTrue(File(dir, "backup_20261224_183815/COMPLETE").isFile)
+            assertTrue(File(dir, "browser_relay/old_backup").isFile)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

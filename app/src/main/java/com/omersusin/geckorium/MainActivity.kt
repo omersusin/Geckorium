@@ -50,6 +50,9 @@ import com.omersusin.geckorium.core.SupportPromptPolicy
 import com.omersusin.geckorium.core.SupportPromptStore
 import com.omersusin.geckorium.core.BrowserPaths
 import com.omersusin.geckorium.core.BrowserInspector
+import com.omersusin.geckorium.core.CoreMessageId
+import com.omersusin.geckorium.core.CoreMessages
+import com.omersusin.geckorium.core.CoreSegment
 import com.omersusin.geckorium.core.DataMover
 import com.omersusin.geckorium.core.ExtensionMigrator
 import com.omersusin.geckorium.core.FirefoxAccountInspector
@@ -119,6 +122,7 @@ class MainActivity : AppCompatActivity() {
 
         const val EXTENSION_PAGE_SIZE = 30
         const val EXTENSIONS_MAX = 200
+        const val PRIMARY_WARNING_LIMIT = 4
 
         const val STATE_SCREEN = "state_screen"
         const val STATE_EXT_FROM_RESULT = "state_ext_from_result"
@@ -558,30 +562,68 @@ class MainActivity : AppCompatActivity() {
             val message = if (entries.isEmpty()) {
                 getString(R.string.history_empty)
             } else {
-                entries.joinToString("\n\n") { record ->
-                    val raw = record.rawLegacy
-                    if (raw != null) {
-                        raw
-                    } else {
-                        val source = record.sourceLabel.ifBlank { record.sourcePackage }
-                        val target = record.targetLabel.ifBlank { record.targetPackage }
-                        val header = if (source.isBlank() && target.isBlank()) {
-                            record.summary
-                        } else {
-                            getString(
-                                R.string.history_item,
-                                source.ifBlank { getString(R.string.not_available) },
-                                target.ifBlank { getString(R.string.not_available) },
-                                historyStatusLabel(record.status)
-                            )
-                        }
+                fun describe(record: HistoryRecord): String {
+                    val success = record.rawLegacy == null &&
+                        record.status == HistoryStatus.COMPLETE
+                    if (record.rawLegacy != null || record.errorCode == "LEGACY" || record.route == "LEGACY") {
                         val stamp = record.legacyStamp.ifBlank {
                             SimpleDateFormat("d MMM · HH:mm", Locale.getDefault())
                                 .format(Date(record.createdAt))
                         }
-                        "$header\n$stamp"
+                        return getString(
+                            R.string.history_legacy_item,
+                            stamp,
+                            historyStatusLabel(record.status)
+                        )
                     }
+                    val source = record.sourceLabel.ifBlank { record.sourcePackage }
+                        .ifBlank { getString(R.string.not_available) }
+                    val target = record.targetLabel.ifBlank { record.targetPackage }
+                        .ifBlank { getString(R.string.not_available) }
+                    val header = if (source.isBlank() && target.isBlank()) {
+                        localizeCoreText(record.summary)
+                    } else {
+                        getString(
+                            R.string.history_item,
+                            source,
+                            target,
+                            historyStatusLabel(record.status)
+                        )
+                    }
+                    val stamp = record.legacyStamp.ifBlank {
+                        SimpleDateFormat("d MMM · HH:mm", Locale.getDefault())
+                            .format(Date(record.createdAt))
+                    }
+                    val summary = if (!success && record.errorCode.isNotBlank() &&
+                        record.errorCode != "OK" && record.errorCode != "PARTIAL"
+                    ) {
+                        "\n" + getString(R.string.history_code, record.errorCode.take(60))
+                    } else {
+                        ""
+                    }
+                    "$header\n$stamp$summary"
                 }
+
+                val successful = entries.filter {
+                    it.rawLegacy == null && it.status == HistoryStatus.COMPLETE
+                }
+                val needsAttention = entries.filterNot {
+                    it.rawLegacy == null && it.status == HistoryStatus.COMPLETE
+                }
+                buildList {
+                    if (successful.isNotEmpty()) {
+                        add(
+                            getString(R.string.history_section_successful) + "\n" +
+                                successful.joinToString("\n\n") { describe(it) }
+                        )
+                    }
+                    if (needsAttention.isNotEmpty()) {
+                        add(
+                            getString(R.string.history_section_other) + "\n" +
+                                needsAttention.joinToString("\n\n") { describe(it) }
+                        )
+                    }
+                }.joinToString("\n\n")
             }
             MaterialAlertDialogBuilder(this@MainActivity)
                 .setTitle(R.string.history_title)
@@ -1709,18 +1751,65 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.extensions_warning_unknown_engine)
         warning.contains("Source profile", ignoreCase = true) ->
             getString(R.string.extensions_warning_source_missing)
-        else -> warning
+        else -> localizeCoreText(warning)
     }
 
     private fun localizedResultError(error: String): String {
         val text = error.trim()
+        val localized = localizeCoreText(text)
         return when {
             text.contains("Root access is required", ignoreCase = true) ->
                 getString(R.string.error_root)
             text.contains("Could not determine the browser engine", ignoreCase = true) ->
                 getString(R.string.error_engine_unknown)
             text.startsWith("Failed (exit=") -> getString(R.string.error_script_failed)
-            else -> text.take(300)
+            else -> localized.take(300)
+        }
+    }
+
+    /**
+     * Parses stable core message IDs from English technical text and renders
+     * them in the active locale. Unknown text passes through unchanged.
+     */
+    private fun localizeCoreText(raw: String): String {
+        if (raw.isBlank()) return raw
+        val segments = CoreMessages.parse(raw)
+        if (segments.none { it is CoreSegment.Message }) return raw
+        return buildString {
+            for (segment in segments) {
+                when (segment) {
+                    is CoreSegment.Text -> append(segment.text)
+                    is CoreSegment.Message -> append(renderCoreMessage(segment))
+                }
+            }
+        }
+    }
+
+    private fun renderCoreMessage(message: CoreSegment.Message): String {
+        val args = message.args
+        if (message.id == CoreMessageId.BACKUP_NOTE) {
+            return getString(R.string.result_backup_saved)
+        }
+        if (message.id == CoreMessageId.COOKIES_IMPORTED &&
+            args.size >= 8 &&
+            args[2].isBlank()
+        ) {
+            return getString(
+                R.string.core_cookies_imported_plain,
+                args[0],
+                args[1]
+            )
+        }
+        val res = coreMessageRes(message.id)
+        return try {
+            if (args.isEmpty()) {
+                getString(res)
+            } else {
+                val formatArgs: Array<Any> = args.map { it as Any }.toTypedArray()
+                getString(res, *formatArgs)
+            }
+        } catch (_: Exception) {
+            message.fallback
         }
     }
 
@@ -2078,21 +2167,25 @@ class MainActivity : AppCompatActivity() {
         val description = when (val r = result) {
             is MigrationResult.Success -> buildString {
                 append(getString(R.string.result_success_desc))
-                val summary = r.summary.trim()
+                val summary = localizeCoreText(r.summary.trim())
                 if (summary.isNotBlank() &&
                     !summary.equals("Migration successful!", ignoreCase = true)
                 ) {
                     append("\n\n")
-                    append(summary.take(600))
+                    append(summary.take(900))
                 }
             }
             is MigrationResult.Partial -> buildString {
                 append(getString(R.string.result_partial_desc))
                 append("\n\n")
-                append(r.message)
+                append(localizeCoreText(r.message))
                 if (r.successItems.isNotEmpty()) {
                     append("\n\n")
-                    append(r.successItems.joinToString("\n"))
+                    append(r.successItems.joinToString("\n") { localizeCoreText(it) })
+                }
+                if (r.failedItems.isNotEmpty()) {
+                    append("\n")
+                    append(r.failedItems.joinToString("\n") { localizeCoreText(it) })
                 }
             }
             is MigrationResult.Failure -> getString(R.string.result_failure_desc) +
@@ -2139,7 +2232,7 @@ class MainActivity : AppCompatActivity() {
             for ((path, _) in backups.take(5)) {
                 if (backupTargetPackage(path) == expected) {
                     val current = b.screenResult.txtResultDesc.text.toString()
-                    val line = getString(R.string.result_backup, path)
+                    val line = getString(R.string.result_backup_saved)
                     if (!current.contains(line)) {
                         b.screenResult.txtResultDesc.text = current + "\n\n" + line
                     }
@@ -2204,20 +2297,82 @@ class MainActivity : AppCompatActivity() {
         is MigrationResult.Progress -> emptyList()
     }
 
+    private var lastWarnings: List<String> = emptyList()
+    private var warningsExpanded = false
+
     private fun renderWarnings(warnings: List<String>) {
+        if (warnings != lastWarnings) {
+            warningsExpanded = false
+            lastWarnings = warnings
+        }
+        b.screenResult.btnWarningsMore.setOnClickListener {
+            warningsExpanded = !warningsExpanded
+            populateWarnings()
+        }
+        populateWarnings()
+    }
+
+    private fun populateWarnings() {
         val container = b.screenResult.layoutWarnings
         container.removeAllViews()
-        val cleaned = warnings.map { SafeLog.redactLine(it.trim(), 500) }
-            .filter { it.isNotBlank() }.distinct()
-        val visible = cleaned.isNotEmpty()
-        b.screenResult.cardWarnings.visibility = if (visible) View.VISIBLE else View.GONE
-        container.visibility = if (visible) View.VISIBLE else View.GONE
-        cleaned.take(12).forEach { warning ->
-            val item = ItemWarningBinding.inflate(layoutInflater, container, false)
-            item.txtWarning.text = warning.take(500)
-            container.addView(item.root)
+        val cleaned = lastWarnings
+            .map { SafeLog.redactLine(localizeCoreText(it.trim()), 500) }
+            .filter { it.isNotBlank() }
+        if (cleaned.isEmpty()) {
+            b.screenResult.cardWarnings.visibility = View.GONE
+            b.screenResult.btnWarningsMore.visibility = View.GONE
+            container.visibility = View.GONE
+            return
+        }
+        val (technical, primary) = cleaned.partition { isTechnicalWarning(it) }
+        val primaryGroups = LinkedHashMap<String, Int>()
+        for (warning in primary) primaryGroups[warning] = (primaryGroups[warning] ?: 0) + 1
+        val technicalGroups = LinkedHashMap<String, Int>()
+        for (warning in technical) technicalGroups[warning] = (technicalGroups[warning] ?: 0) + 1
+
+        b.screenResult.cardWarnings.visibility = View.VISIBLE
+        container.visibility = View.VISIBLE
+        val primaryLimit = if (warningsExpanded) Int.MAX_VALUE else PRIMARY_WARNING_LIMIT
+        primaryGroups.entries.take(primaryLimit).forEach { (warning, count) ->
+            val text = if (count > 1) {
+                getString(R.string.result_warning_repeated, warning, count)
+            } else {
+                warning
+            }
+            addWarningRow(container, text)
+        }
+        if (warningsExpanded) {
+            technicalGroups.entries.forEach { (warning, count) ->
+                val detail = if (count > 1) {
+                    getString(R.string.result_warning_repeated, warning, count)
+                } else {
+                    warning
+                }
+                addWarningRow(container, getString(R.string.result_technical_detail, detail))
+            }
+        }
+        val remaining = (primaryGroups.size - minOf(primaryLimit, primaryGroups.size))
+            .coerceAtLeast(0) + if (warningsExpanded) 0 else technicalGroups.size
+        val button = b.screenResult.btnWarningsMore
+        if (remaining > 0 || warningsExpanded) {
+            button.visibility = View.VISIBLE
+            button.setText(
+                if (warningsExpanded) R.string.result_show_less_warnings
+                else R.string.result_show_all_warnings
+            )
+        } else {
+            button.visibility = View.GONE
         }
     }
+
+    private fun addWarningRow(container: android.view.ViewGroup, text: String) {
+        val item = ItemWarningBinding.inflate(layoutInflater, container, false)
+        item.txtWarning.text = text.take(500)
+        container.addView(item.root)
+    }
+
+    private fun isTechnicalWarning(text: String): Boolean =
+        text.contains("/data/") || text.contains("/storage/") || text.contains("/sdcard/")
 
     private fun updateResultExtensionButtons() {
         val hasReport = extensionPreview?.report != null

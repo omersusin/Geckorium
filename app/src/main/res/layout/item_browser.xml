@@ -61,10 +61,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:ellipsize="end"
-                android:fontFamily="monospace"
+                android:fontFamily="sans-serif"
                 android:maxLines="1"
                 android:textAppearance="@style/TextAppearance.Geckorium.Body"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/txtBrowserEngine"

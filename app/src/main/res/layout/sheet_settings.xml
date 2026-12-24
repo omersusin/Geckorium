@@ -591,7 +591,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:fontFamily="monospace"
+            android:fontFamily="sans-serif"
             android:text="@string/settings_version"
             android:textAppearance="@style/TextAppearance.Geckorium.Body"
             android:textSize="12sp" />

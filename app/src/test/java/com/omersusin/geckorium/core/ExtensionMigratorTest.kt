@@ -70,6 +70,23 @@ class ExtensionMigratorTest {
     }
 
     @Test
+    fun reportUsesDynamicTargetBrowserNameInStoreWarnings() {
+        val source = listOf(extension("id-1", "Not Installed"))
+        val report = ExtensionMigrator.buildReport(
+            BrowserType.GECKO,
+            BrowserType.CHROMIUM,
+            source,
+            emptyList(),
+            targetPackage = "org.barebrowser"
+        )
+
+        assertTrue(report.warnings.any { it.contains("Bare Browser") })
+        assertTrue(report.html.contains("Add to Bare Browser"))
+        assertFalse(report.warnings.any { it.contains("Normal Chrome") })
+        assertFalse(report.html.contains("Add to Chrome"))
+    }
+
+    @Test
     fun missingExtensionKeepsStoreSearchLink() {
         val source = listOf(extension("id-1", "Not Installed"))
         val target = listOf(extension("id-2", "Something Else", engine = BrowserType.CHROMIUM))

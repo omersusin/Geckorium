@@ -21,7 +21,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:text="@string/transfer_receipt"
+            android:text="@string/result_summary_label"
             android:textAppearance="@style/TextAppearance.Geckorium.Eyebrow" />
 
         <FrameLayout
@@ -126,10 +126,10 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:fontFamily="monospace"
+                            android:fontFamily="sans-serif"
                             android:text="@string/result_duration"
                             android:textColor="@color/md_on_surface_variant"
-                            android:textSize="11sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -190,6 +190,15 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:orientation="vertical" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnWarningsMore"
+                    style="@style/Widget.Geckorium.Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/result_show_all_warnings"
+                    android:visibility="gone" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

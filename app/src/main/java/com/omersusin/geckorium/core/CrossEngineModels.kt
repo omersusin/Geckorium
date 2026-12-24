@@ -67,8 +67,42 @@ data class CookieReadResult(
     val encryptedHosts: List<String> = emptyList()
 )
 
+internal enum class CookieSkipReason {
+    BLANK_FIELDS,
+    INVALID_HOST_OR_PATH,
+    EXPIRED,
+    DUPLICATE,
+    WRITE_ERROR
+}
+
+internal data class CookieImportCounts(
+    val blankFields: Int = 0,
+    val invalidHostOrPath: Int = 0,
+    val expired: Int = 0,
+    val duplicates: Int = 0,
+    val writeErrors: Int = 0
+) {
+    val skippedTotal: Int
+        get() = blankFields + invalidHostOrPath + expired + writeErrors
+
+    fun messageFor(imported: Int, targetLabel: String, integrityOk: Boolean): String {
+        val counts = if (skippedTotal > 0 || duplicates > 0) {
+            " ($skippedTotal skipped: $blankFields blank fields, " +
+                "$invalidHostOrPath invalid host or path, $expired expired, " +
+                "$writeErrors write errors; $duplicates existing updated)"
+        } else {
+            ""
+        }
+        val integrity = if (integrityOk) "" else
+            " Warning: cookie database integrity check failed."
+        return "Imported $imported cookie(s) into $targetLabel$counts.$integrity"
+    }
+}
+
 internal data class CookieImportResult(
     val imported: Int,
     val skipped: Int,
-    val message: String
+    val message: String,
+    val counts: CookieImportCounts = CookieImportCounts(),
+    val integrityOk: Boolean = true
 )

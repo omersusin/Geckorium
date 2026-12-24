@@ -41,6 +41,62 @@ Latest code commit before this archival documentation commit: `c7ee88e`
   `omersusin/support/.github/FUNDING.yml` with verified `github: omersusin`
   and `buy_me_a_coffee: omersusin`; recommend deferring `SPONSORS.md` until a
   real opt-in sponsor exists (or adding a short no-donor-table policy).
+  Follow-up owner decisions: support repo `.github/FUNDING.yml` was approved
+  and added with the two verified channels only (commit `13348cd` in
+  `omersusin/support`); `SPONSORS.md` is deferred until a real opt-in
+  supporter exists. All 25 P1 proposals were answered: Wave 1 accepted and
+  implemented below; Phase 6 items (NF1-NF3, UI1-UI4) accepted for later;
+  R6, SP4, SP5 remainder and SP6 deferred.
+
+### 0.2 Wave 1 implementation (2026-12-24)
+
+Owner accepted Wave 1 in three batches, all pushed to `main`; no U1-U5
+updater code or Phase 6 UI was started; no device validation was run.
+
+- Decisions recorded in `docs/p1-proposal-report.md` and
+  `docs/implementation-plan.md` (commit `b7c65fe`).
+- Batch 1 (SP1, SP2, QW2, QW4): `8977058` (harden privileged logging and
+  align transfer copy) and `a96e483` (Sideraven catalog). Added `SafeLog`,
+  `MigrationCacheCleaner`, redacted/control-stripped log writes and script
+  export redaction, clear logs/temp Settings action preserving backups,
+  extension-name sanitization, transactional/idempotent support counters;
+  fixed password-transfer copy; added verified `app.sideraven.browser`.
+  CI `51595831277` green.
+- Batch 2 (R2, R4, R1, R3, R5): `06e2b19`. Added `SafeDbSwap` size/SHA-256
+  staged/installed verification with `.geckorium-old` retained until post-swap
+  verification, full cross-engine backup manifest verification,
+  `StorageSpacePolicy` `/data` preflight, `RecoveryPolicy` plus Mineral
+  recovery sheet wired to `DataMover.inspectJournal()` with Restore/Archive/
+  Not now, journal archive after restore, transaction-safe support prompt
+  counters with transfer-id idempotency and saved `lastFinishedShownAt`,
+  explicit `AppDatabase` migration framework/tests. CI `51599558191` green.
+- Batch 3 (QW1, QW3, QW6, SP3, QW5): `e452094` and `f7a2768`. Removed
+  remaining serif headings and legacy rocket/perforation/hero drawables,
+  aligned radii to 16dp/8dp, normalized migration icon fill, removed unused
+  strings/drawables/color aliases and empty `generate_zip.py`; added
+  contextual Android 13+ `POST_NOTIFICATIONS` rationale/request without
+  blocking migration and aligned README/PRIVACY; moved startup migration,
+  launcher reconcile, settings reads/writes and icon reads/selects off main
+  with `SettingsCache`, `StartupPrefsCache`, cached pre-super theme/language;
+  committed `gradlew`, `gradlew.bat`, `gradle-wrapper.jar` and distribution
+  SHA-256; CI now validates wrapper, uses verified current action tags
+  (`checkout v7.0.1`, `setup-java v6.3.0`, `gradle/actions v6.5.0`,
+  `upload-artifact v7.0.2`), read-only permissions, timeout/concurrency,
+  main-only push trigger, and uploads release `mapping.txt`.
+  Batch 3 CI run `51602800258` on `f7a2768` is green (test and build;
+  wrapper validation, mapping upload and all tests passed; only a Gradle 8.6
+  out-of-date advisory was emitted, tracked under deferred SP4).
+- QW2 evaluation for NF1: `includePasswords = true` still matches the
+  current Gecko-to-Gecko capability matrix but contradicts the old copy; the
+  2026-12-24 copy now states passwords copy only between supported Gecko
+  browsers. Recommend making passwords explicit opt-in (`false` default) when
+  NF1 adds per-category controls, rather than changing behavior silently
+  without a toggle.
+- Next step: verify batch 3 CI and device behavior on a fresh session if
+  context is high; remaining Wave 1 follow-ups are device validation
+  (recovery sheet, clear logs/temp, notification prompt, log redaction,
+  Sideraven catalog) and recorded deferred items. U1-U5 and Phase 6 remain
+  unstarted pending fresh-session capacity/order.
 
 ## 1. Identity, repository and order
 

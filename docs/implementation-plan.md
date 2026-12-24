@@ -463,3 +463,22 @@ Verbatim status summary recorded with full detail in
   `git add -A`; pre-existing local files untouched; old Trestle untouched.
   Stop and update `docs/handoff.md` if context exceeds about 72-75% after a
   clean pushed commit, before U1-U5 or Phase 6.
+
+### Wave 1 implementation status (2026-12-24)
+
+- [x] Batch 1: SP1 + SP2 + QW2 + QW4 (`8977058`, `a96e483`; CI
+      `51595831277` green). SafeLog/redaction/cache cleanup/clear logs UI,
+      sanitized extension names, password copy alignment, Sideraven entry.
+- [x] Batch 2: R2 + R4 + R1 + R3 + R5 (`06e2b19`; CI `51599558191` green).
+      SafeDbSwap, full cross-engine backup verification, free-space preflight,
+      journal recovery sheet/archive, idempotent transactional prompt
+      counters and Bundle state, explicit DB migration framework.
+- [x] Batch 3: QW1 + QW3 + QW6 + SP3 + QW5 (`e452094`, `f7a2768`; CI
+      `51602800258` green). Mineral cleanup, notification permission flow,
+      off-main settings/startup, verified Gradle wrapper and CI workflow,
+      docs/dead resource cleanup.
+- [ ] Device validation of Wave 1 behavior and remaining Wave 1 follow-ups;
+      no U1-U5 or Phase 6 work started. Context guardrail reached after
+      Wave 1; start a fresh session before U1-U5 or Phase 6. QW2 evaluation
+      recommends explicit opt-in (`includePasswords=false` default) when
+      NF1 adds toggles.

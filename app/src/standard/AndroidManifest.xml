@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Standard GitHub builds include the in-app updater. The fdroid flavor
+         compiles out these permissions, the receiver, the background check
+         service and all updater UI/network classes. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <application>
+        <!-- Explicit, non-exported callback target for PackageInstaller
+             session commits. Validated in InstallResultReceiver. -->
+        <receiver
+            android:name=".updater.InstallResultReceiver"
+            android:exported="false" />
+
+        <!-- Opt-in periodic update check (default off, 12h minimum). -->
+        <service
+            android:name=".updater.UpdaterJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>

@@ -1,0 +1,138 @@
+package com.omersusin.geckorium.core
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class UpdaterFlavorIsolationTest {
+
+    private fun root(): File {
+        val candidates = listOf(File("."), File(".."))
+        return candidates.firstOrNull { File(it, "app/src/main/AndroidManifest.xml").isFile }
+            ?: error("repository root not found from ${File(".").absolutePath}")
+    }
+
+    private fun read(relative: String): String = File(root(), relative).readText()
+
+    @Test
+    fun installPermissionsAndCallbackComponentsLiveOnlyInStandardFlavor() {
+        val mainManifest = read("app/src/main/AndroidManifest.xml")
+        val standardManifest = read("app/src/standard/AndroidManifest.xml")
+        val fdroidManifest = read("app/src/fdroid/AndroidManifest.xml")
+
+        listOf(
+            "android.permission.REQUEST_INSTALL_PACKAGES",
+            "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION",
+            ".updater.InstallResultReceiver",
+            ".updater.UpdaterJobService",
+            "android.permission.BIND_JOB_SERVICE"
+        ).forEach { forbidden ->
+            assertFalse("main manifest must not contain $forbidden", mainManifest.contains(forbidden))
+            assertFalse("fdroid manifest must not contain $forbidden", fdroidManifest.contains(forbidden))
+        }
+
+        listOf(
+            "android.permission.REQUEST_INSTALL_PACKAGES",
+            "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION",
+            "android:name=\".updater.InstallResultReceiver\"",
+            "android:exported=\"false\"",
+            "android:name=\".updater.UpdaterJobService\"",
+            "android:permission=\"android.permission.BIND_JOB_SERVICE\""
+        ).forEach { required ->
+            assertTrue("standard manifest missing $required", standardManifest.contains(required))
+        }
+        assertTrue(
+            "receiver must be non-exported",
+            Regex("<receiver[\\s\\S]*?android:exported=\"false\"").containsMatchIn(standardManifest)
+        )
+    }
+
+    @Test
+    fun fdroidFlavorContainsOnlyNoOpUpdaterFacade() {
+        val fdroidJava = File(root(), "app/src/fdroid/java")
+        val files = fdroidJava.walkTopDown().filter { it.isFile }.map { it.name }.toList()
+        assertTrue(files.contains("UpdaterController.kt"))
+        assertTrue(
+            "fdroid updater sources must stay a no-op facade: $files",
+            files.all { it == "UpdaterController.kt" }
+        )
+        val source = File(fdroidJava, "com/omersusin/geckorium/updater/UpdaterController.kt").readText()
+        listOf("HttpURLConnection", "PackageInstaller", "Intent", "BroadcastReceiver", "JobService")
+            .forEach { forbidden ->
+                assertFalse("fdroid facade must not reference $forbidden", source.contains(forbidden))
+            }
+        assertFalse(File(root(), "app/src/fdroid/res").exists())
+    }
+
+    @Test
+    fun standardFlavorOwnsUpdaterUiAndSecurityPrimitives() {
+        val required = listOf(
+            "app/src/standard/res/layout/sheet_updater.xml",
+            "app/src/standard/res/layout/row_updater_settings.xml",
+            "app/src/standard/res/values/strings.xml",
+            "app/src/standard/res/values-tr/strings.xml",
+            "app/src/standard/java/com/omersusin/geckorium/updater/UpdaterCore.kt",
+            "app/src/standard/java/com/omersusin/geckorium/updater/UpdaterInstaller.kt",
+            "app/src/standard/java/com/omersusin/geckorium/updater/InstallResultReceiver.kt",
+            "app/src/standard/java/com/omersusin/geckorium/updater/UpdaterJobService.kt",
+            "app/src/standard/java/com/omersusin/geckorium/updater/UpdaterController.kt"
+        )
+        required.forEach { relative ->
+            assertTrue("missing $relative", File(root(), relative).isFile)
+        }
+        val installer = read("app/src/standard/java/com/omersusin/geckorium/updater/UpdaterInstaller.kt")
+        listOf(
+            "MODE_FULL_INSTALL",
+            "setAppPackageName",
+            "setSize",
+            "INSTALL_REASON_USER",
+            "PACKAGE_SOURCE_DOWNLOADED_FILE",
+            "USER_ACTION_NOT_REQUIRED",
+            "FLAG_MUTABLE"
+        ).forEach { needle ->
+            assertTrue("installer missing $needle", installer.contains(needle))
+        }
+        val receiver = read("app/src/standard/java/com/omersusin/geckorium/updater/InstallResultReceiver.kt")
+        assertTrue(receiver.contains("IntentSanitizer"))
+        assertTrue(receiver.contains("STATUS_PENDING_USER_ACTION") || receiver.contains("PENDING_USER_ACTION"))
+        assertTrue(receiver.contains("EXTRA_SESSION_ID"))
+        assertTrue(installer.contains("PendingIntent.FLAG_MUTABLE"))
+        assertTrue(installer.contains("InstallResultReceiver::class.java"))
+    }
+
+    @Test
+    fun gradleIsolatesUpdaterVersionCodeFromFdroid() {
+        val gradle = read("app/build.gradle.kts")
+        assertTrue(gradle.contains("26_000_000"))
+        assertTrue(gradle.contains("flavorDimensions += \"distribution\""))
+        assertTrue(gradle.contains("create(\"standard\")"))
+        assertTrue(gradle.contains("create(\"fdroid\")"))
+        assertTrue(gradle.contains("versionCode = fdroidVersionCode"))
+        assertTrue(gradle.contains("fdroidVersionCode"))
+        assertTrue(gradle.contains("UPDATER_BUILD_NUMBER"))
+    }
+
+    @Test
+    fun workflowSignsOnlyTrustedRefsAndPublishesBothChannels() {
+        val workflow = read(".github/workflows/build.yml")
+        assertTrue(workflow.contains("github.repository == 'omersusin/Geckorium' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"))
+        assertTrue(workflow.contains("contents: write"))
+        assertTrue(workflow.contains("actions/download-artifact@v8.0.2"))
+        assertTrue(workflow.contains("publish_release.sh"))
+        assertTrue(workflow.contains("immutable-releases") || read("scripts/publish_release.sh").contains("immutable-releases"))
+        assertTrue(workflow.contains("schedule:"))
+        assertTrue(workflow.contains("workflow_dispatch:"))
+        assertFalse(workflow.contains("nightly.link"))
+    }
+
+    @Test
+    fun mainActivityUsesFlavorFacadeWithoutDirectUpdaterDependencies() {
+        val main = read("app/src/main/java/com/omersusin/geckorium/MainActivity.kt")
+        assertTrue(main.contains("import com.omersusin.geckorium.updater.UpdaterController"))
+        assertTrue(main.contains("updaterController?.attachSettings"))
+        assertTrue(main.contains("updaterController?.onResume()"))
+        assertFalse(main.contains("HttpURLConnection"))
+        assertFalse(main.contains("PackageInstaller"))
+    }
+}

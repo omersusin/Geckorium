@@ -91,6 +91,7 @@ import com.omersusin.geckorium.model.BrowserType
 import com.omersusin.geckorium.model.MigrationResult
 import com.omersusin.geckorium.root.RootHelper
 import com.omersusin.geckorium.root.ShizukuShell
+import com.omersusin.geckorium.updater.UpdaterController
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -175,6 +176,7 @@ class MainActivity : AppCompatActivity() {
     private var recoverySheetShowing = false
     private var recoveryChecked = false
     private var launchCountJob: Job? = null
+    private var updaterController: UpdaterController? = null
     private var lastAccessMode: RootHelper.AccessMode = RootHelper.AccessMode.NONE
     private var lastVmLogCount = 0
     private var lastRestoreLogCount = 0
@@ -232,6 +234,7 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
+        updaterController = UpdaterController(this)
         val frameworkLocale = frameworkLanguageTag()
         startupJob = lifecycleScope.launch(Dispatchers.IO) {
             runCatching { LauncherIconManager.reconcile(applicationContext) }
@@ -307,6 +310,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updaterController?.onResume()
+    }
+
     override fun onStop() {
         super.onStop()
         foregroundLaunchState = ForegroundLaunchPolicy.onStop(
@@ -335,6 +343,8 @@ class MainActivity : AppCompatActivity() {
         restorePrepJob?.cancel()
         tickerJob?.cancel()
         if (::b.isInitialized) b.screenProgress.txtLog.removeCallbacks(logFlushRunnable)
+        updaterController?.onDestroy()
+        updaterController = null
         ShizukuShell.release()
         super.onDestroy()
     }
@@ -2426,6 +2436,8 @@ class MainActivity : AppCompatActivity() {
             showDeveloperDialog()
         }
         binding.btnCloseSettings.setOnClickListener { dialog.dismiss() }
+        updaterController?.attachSettings(binding.settingsUpdaterContainer)
+        dialog.setOnDismissListener { updaterController?.detachSettings() }
         binding.btnSettingsRefresh.setOnClickListener {
             lifecycleScope.launch {
                 val (root, label) = refreshAccessNow(force = true)

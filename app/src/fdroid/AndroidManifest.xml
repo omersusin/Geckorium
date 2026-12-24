@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- F-Droid flavor: no updater permissions, receiver, service, network
+         classes or UI resources are merged into this manifest. -->
+</manifest>

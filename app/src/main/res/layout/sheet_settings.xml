@@ -440,6 +440,14 @@
             app:icon="@drawable/ic_description"
             app:iconGravity="textStart" />
 
+        <!-- Standard flavor mounts the updater row here; fdroid flavor
+             compiles the row UI, strings and logic out and leaves it empty. -->
+        <LinearLayout
+            android:id="@+id/settingsUpdaterContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

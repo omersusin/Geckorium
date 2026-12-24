@@ -3,6 +3,24 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Unified updater versioning. Standard builds use base + CI run number, set by
+// the trusted-ref workflow as UPDATER_BUILD_NUMBER only on push main,
+// schedule and workflow_dispatch. The F-Droid flavor never reads that variable
+// and stays reproducible with an explicit value or the fixed base.
+val updaterVersionCodeBase = 26_000_000
+val updaterVersionRaw = providers.environmentVariable("UPDATER_BUILD_NUMBER").orNull
+val updaterBuildNumber: Int? = updaterVersionRaw
+    ?.trim()
+    ?.toIntOrNull()
+    ?.takeIf { it > 0 }
+val fdroidVersionRaw = providers.gradleProperty("fdroidVersionCode").orNull
+    ?: providers.environmentVariable("FDROID_VERSION_CODE").orNull
+val fdroidVersionCode: Int = fdroidVersionRaw
+    ?.trim()
+    ?.toIntOrNull()
+    ?.takeIf { it > 0 }
+    ?: updaterVersionCodeBase
+
 android {
     namespace = "com.omersusin.geckorium"
     compileSdk = 36
@@ -11,8 +29,26 @@ android {
         applicationId = "com.omersusin.geckorium"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
+        versionCode = updaterVersionCodeBase
         versionName = "3.0.0"
+    }
+
+    flavorDimensions += "distribution"
+
+    productFlavors {
+        create("standard") {
+            dimension = "distribution"
+            // Stable and Nightly share this monotonic line.
+            versionCode = updaterVersionCodeBase + (updaterBuildNumber ?: 0)
+            versionName = "3.0.0"
+        }
+        create("fdroid") {
+            dimension = "distribution"
+            // F-Droid builds compile out the updater and never depend on
+            // GITHUB_RUN_NUMBER / UPDATER_BUILD_NUMBER.
+            versionCode = fdroidVersionCode
+            versionName = "3.0.0"
+        }
     }
 
     // Release signing material never lives in the repository. CI generates an

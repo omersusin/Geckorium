@@ -560,3 +560,97 @@ verified candidate for the same small PR.
   registration with package and signing certificate SHA-256; confirm GitHub
   Sponsors and final funding file; real README screenshots under
   `docs/screenshots/`; final R8/device matrix; old Trestle remains untouched.
+
+## Owner decisions (2026-12-24)
+
+All 25 proposals were reviewed. Exact decisions:
+
+### Accepted, Wave 1 (before U1-U5)
+
+- **SP1: kabul (highest priority)** - fix root shell injection in
+  `CrossEngineMigrator.appendLog` with shell-quoted printf/temp file, CR/LF/
+  control-char stripping, extension-name sanitization, and tests.
+- **SP2: kabul (pair with SP1)** - wire `redact_log` and `Privacy.redact`
+  into actual log writes, strip control chars, clear stale migration files in
+  app cache, and add a "clear logs/temp" option that preserves backups.
+- **QW2: kabul (immediate)** - fix misleading password-transfer copy to match
+  real behavior; evaluate whether `includePasswords` should default to `false`
+  (explicit opt-in) before locking NF1.
+- **QW1: kabul (immediate)** - remove 6 remaining serif headings, replace
+  `ic_rocket` and `bg_perforation`, clean 9/14/18/20dp radius deviations and
+  unused legacy drawable/color names.
+- **QW4: kabul (immediate)** - add verified `app.sideraven.browser` as `GECKO`
+  in `BrowserCatalog.KNOWN`, manifest `<queries>`, and tests; keep IronFox
+  (`org.ironfoxoss.ironfox`) for NF3 after verification.
+- **QW3: kabul** - add contextual `POST_NOTIFICATIONS` request/rationale on
+  Android 13+ without blocking transfer if denied, and align docs.
+- **QW5: kabul (coordinate with QW3 and SP3)** - fix README/CONTRIBUTING
+  mismatches, remove/define empty `generate_zip.py`, clean unused strings/
+  drawables; do not remove the Gradle wrapper claim if SP3 commits the wrapper.
+- **QW6: kabul** - move remaining UI/startup SQLite work (`readSetting`/
+  `writeSetting`, icon read, `LauncherIconManager.reconcile`,
+  `LegacyPrefsMigrator`) off the main thread onto `Dispatchers.IO`, keeping
+  pre-`super.onCreate` theme/language cache minimal and consistent.
+- **R2: kabul (high priority)** - verify staged size/hash before swap, keep
+  `.geckorium-old` until post-swap verification passes with rollback on
+  failure, and run full manifest verification on cross-engine backups.
+- **R4: kabul (right after R2)** - add `/data` free-space preflight in
+  `CrossEngineMigrator`.
+- **R1: kabul** - wire `DataMover.inspectJournal()` on launch with a
+  Mineral-styled Restore/Archive recovery sheet when an interrupted journal
+  backup actually exists.
+- **R3: kabul** - make `SupportPromptStore` transfer counting idempotent and
+  transactional, and save `lastFinishedShownAt` in Bundle.
+- **R5: kabul (mandatory before U2/U3 schema changes)** - add explicit
+  `AppDatabase.onUpgrade` migrations and schema tests before bumping
+  `DATABASE_VERSION`.
+- **SP3: kabul (before U1 CI publishing)** - commit Gradle wrapper
+  (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar` plus checksum), validate it
+  in CI, add read-only permissions, timeout/concurrency, drop stale branch
+  triggers, and upload `mapping.txt` from release builds. Guardrail: verify
+  the real latest GitHub Action versions/tags before editing.
+
+### Accepted, Phase 6 (not during Wave 1 or U1-U5)
+
+- **NF1: kabul (Phase 6)** - per-category selection toggles with explicit
+  saved-password consent.
+- **NF2: kabul (Phase 6)** - preflight readiness panel reusing existing probes.
+- **NF3: kabul (Phase 6 / post-verification)** - verify and add IronFox,
+  document fork-verification checklist, and wire
+  `SupportLinks.browserSupportUrl()` ("Request browser support") in the picker.
+- **UI1: kabul (Phase 6)** - approved four-tab adaptive shell (Home, Transfer,
+  History, Settings) with Mineral tokens.
+- **UI2: kabul (Phase 6)** - replace 520ms rotation / `OvershootInterpolator`
+  and horizontal slides with approved Mineral motion tokens and
+  reduced-motion snap.
+- **UI3: kabul (Phase 6)** - accessibility/heading focus announcements, 200%
+  font, 320dp, landscape, tablet, and TalkBack acceptance pass.
+- **UI4: kabul (Phase 6, after QW2)** - localize user-facing warnings and
+  result errors into EN/TR strings while keeping technical logs English.
+
+### Deferred (future maintenance/hardening rounds)
+
+- **R6: ertele** - Shizuku `pendingConnect` queue/mutex (later reliability PR).
+- **SP4: ertele** - Android 17 / API 37 / AGP 9.x / Kotlin 2.5 toolchain
+  upgrade; do not mix with Wave 1, updater or Phase 6; re-verify live stable
+  versions and Play requirements when starting.
+- **SP5: ertele (partial split)** - upload `mapping.txt` now as part of SP3;
+  defer R8 analyzer and narrowing keep rules until after SP4 and final R8
+  device validation.
+- **SP6: ertele (targeted post-U1 security PR)** - `Os.setgroups`/fail-closed
+  `setgid` in `FxaKeystoreBridge.dropToUid` and `MainActivity`
+  `exported=false`, device-verifying all four custom launcher icon aliases.
+
+### Execution order and context guardrail
+
+1. Records these decisions in `docs/p1-proposal-report.md` and
+   `docs/implementation-plan.md`.
+2. Wave 1 small grouped commits:
+   - Batch 1: SP1 + SP2 + QW2 + QW4.
+   - Batch 2: R2 + R4 + R1 + R3 + R5.
+   - Batch 3: QW1 + QW3 + QW6 + SP3 + QW5.
+3. Keep pre-existing local user files untouched (no `git add -A`) and never
+   touch/uninstall old Trestle on device. Watch context; if above 72-75% after
+   a clean pushed commit, stop, update `docs/handoff.md`, and move to a fresh
+   session before U1-U5 or Phase 6.
+4. Do not implement Phase 6 items (NF1-NF3, UI1-UI4) during Wave 1 or U1-U5.

@@ -441,3 +441,25 @@ instructions retained below):
   calls still on main thread; prompt eligibility evaluated only on successful
   result, not bare later launch; empty tracked `generate_zip.py`; Phase 6
   four-tab shell/design rollout still pending.
+
+### Owner decisions on P1 proposals (2026-12-24)
+
+Verbatim status summary recorded with full detail in
+`docs/p1-proposal-report.md`:
+
+- **Accepted Wave 1 (before U1-U5):** SP1, SP2, QW2, QW1, QW4, QW3, QW5,
+  QW6, R2, R4, R1, R3, R5, SP3. SP3 must verify live GitHub Action
+  versions/tags before editing and is required before U1 CI publishing; SP5
+  `mapping.txt` upload is included in SP3.
+- **Accepted Phase 6 (not during Wave 1 or U1-U5):** NF1, NF2, NF3, UI1,
+  UI2, UI3, UI4.
+- **Deferred:** R6 (later reliability PR), SP4 (Android 17/API 37 and
+  toolchain upgrade after Wave 1/updater/Phase 6 with live re-verification),
+  SP5 remainder (R8 analyzer and keep-rule narrowing after SP4 and final R8
+  device validation), SP6 (post-U1 targeted security PR with device
+  verification of all four launcher aliases).
+- **Execution order:** Batch 1 SP1 + SP2 + QW2 + QW4; Batch 2 R2 + R4 + R1 +
+  R3 + R5; Batch 3 QW1 + QW3 + QW6 + SP3 + QW5. Small grouped commits; no
+  `git add -A`; pre-existing local files untouched; old Trestle untouched.
+  Stop and update `docs/handoff.md` if context exceeds about 72-75% after a
+  clean pushed commit, before U1-U5 or Phase 6.

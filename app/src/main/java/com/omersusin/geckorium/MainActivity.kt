@@ -2397,7 +2397,6 @@ class MainActivity : AppCompatActivity() {
         val labels = actions.map { getString(it.first) }.toTypedArray()
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.settings_support_contribute)
-            .setMessage(R.string.settings_support_desc)
             .setItems(labels) { _, which -> actions[which].second() }
             .setNegativeButton(R.string.close, null)
             .show()
@@ -2413,7 +2412,6 @@ class MainActivity : AppCompatActivity() {
         val labels = actions.map { getString(it.first) }.toTypedArray()
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.settings_developer)
-            .setMessage(R.string.settings_developer_desc)
             .setItems(labels) { _, which -> openExternalUrl(actions[which].second) }
             .setNegativeButton(R.string.close, null)
             .show()

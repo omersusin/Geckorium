@@ -5,6 +5,13 @@ continuation source after context compaction. Read this first in a fresh
 session. Do not rely on the previous conversation for design direction or
 scope decisions.
 
+**Current fresh-session entry point (2026-12-24 archival pass):** read
+`docs/handoff.md` (self-contained full state, exact paths, evidence, research,
+19-item Todo and entry instructions) and `docs/implementation-plan.md`.
+Creating `omersusin/support` and enabling Pages is authorized for the fresh
+agent session, not yet executed; `omersusin/support` and its Pages URL still
+return 404 until then.
+
 Post-approval status (2026-12-24): the owner approved the Mineral design
 system and Original Geckorium monogram default; R3 and R4 code contracts
 landed with green CI (`ed0dc76`, `04db2dd`); the R5 Support Hub site is staged

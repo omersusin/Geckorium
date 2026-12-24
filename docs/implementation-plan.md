@@ -4,6 +4,11 @@ Status: approved by the user on 2026-12-23. Historical phases are recorded
 below; the Geckorium rebrand ledger (R0-R8) continues on `main` in
 `omersusin/Geckorium`. Updated 2026-12-24.
 
+**Fresh-session entry point:** read `docs/handoff.md` (self-contained full
+state, exact paths, evidence, research notes, Todo list and copy-paste entry
+instructions). Archival pass on 2026-12-24 intentionally did not run sponsor
+file changes, support-repository creation, updater implementation or P1 scan.
+
 This document is the durable copy of the approved plan. If conversation
 context is lost, resume from the first phase without a `complete` marker and
 trust `git log` over recollection.
@@ -118,8 +123,9 @@ burnt-orange/sage palette and visual language are rejected.
       `omersusin/trestle` to `omersusin/Geckorium`, switched default branch to
       `main`, verified all eight branches retained, and confirmed stable
       signing secrets `RELEASE_KEYSTORE_B64` / `RELEASE_STORE_PASSWORD` remain.
-      No branch was dropped. Owner still needs to create `omersusin/support`
-      and enable GitHub Pages.
+      No branch was dropped. Creating `omersusin/support` and enabling Pages
+      was originally an owner action; on 2026-12-24 the owner authorized the
+      fresh agent session to perform it (not executed as of archival pass).
 - [x] R1 Rebrand foundation: commit `e5a7419` (CI run `51433027639` green)
       moves the app to `com.omersusin.geckorium`, label/root project Geckorium,
       version `3.0.0` / code `26`, `geckorium.db`, work dir
@@ -176,8 +182,12 @@ burnt-orange/sage palette and visual language are rejected.
       canvas QR and zero external fetches. Local checks passed: Bun syntax and
       DOM-mock behavior tests (context routing, toggles, copy, QR, error state,
       addresses, links, no external fetch) and `scripts/verify_support_hub.py`.
-      Blocked on owner action: `omersusin/support` returns 404 and GitHub Pages
-      is not enabled (checked 2026-12-24).
+      Deployment pending: exact live status is `omersusin/support` API 404 and
+      `https://omersusin.github.io/support/` HTTP 404 (NOT live). Owner
+      authorized the fresh session on 2026-12-24 to create the public support
+      repository, push these files, enable Pages from `main` root and verify
+      HTTP 200 before live references; stop/report if token lacks permission.
+      This was not executed in the archival pass.
 - [ ] R6 In-app support/prompt/community/privacy/diagnostics/README: code in
       `7615aab` plus fix `e61e896` (CI run `51468723841` green) adds Settings
       Support & Contribute and Developer rows with external-link clipboard
@@ -205,8 +215,8 @@ burnt-orange/sage palette and visual language are rejected.
       `3325d2a...`). Remaining before marking complete: the authorized device
       is asleep/locked in pocket mode, so UI exercise (icon picker
       click-through, Trestle import trigger, support prompt, links,
-      diagnostics), real README screenshots, and owner creation of
-      `omersusin/support` with GitHub Pages enabled are still pending.
+      diagnostics), real README screenshots, and Support Hub deployment
+      (authorized fresh-session task) are still pending.
 
 ## Approved In-App Updater and Post-Rebrand Execution Plan
 
@@ -298,12 +308,16 @@ This section is the durable source of truth for the next session.
 
 ### Sponsor files and full-app proposal scan
 
-- [ ] S1 `.github/FUNDING.yml`: verify current GitHub syntax; add
-      `github: omersusin` only if Sponsors is live, `buy_me_a_coffee: omersusin`,
-      `custom: ["https://omersusin.github.io/support/"]` only after live URL
-      verification; evaluate support repo copy. Optional `SPONSORS.md`: strictly
+- [ ] S1 `.github/FUNDING.yml`: current file already contains
+      `github: omersusin`, `buy_me_a_coffee: omersusin`,
+      `custom: ["https://omersusin.github.io/support"]`; GitHub Sponsors
+      live/approved status and live URL are NOT verified (custom URL returns
+      404 until Support Hub deployment). Verify current GitHub syntax, keep
+      `github:` only if Sponsors live, keep `custom:` only after Pages returns
+      HTTP 200, evaluate support repo copy. Optional `SPONSORS.md`: strictly
       opt-in, no auto-listed donor names/emails/crypto addresses, honest empty
-      state, grounded tone; link from README/Support Hub if added.
+      state, grounded tone; link from README/Support Hub if added. Not changed
+      in archival pass.
 - [ ] P1 Full-app research-backed proposal scan (proposal-only, no unapproved
       code): scan all Geckorium architecture, migration engine, root/Shizuku,
       backup/restore, errors, tests, CI/CD, docs, localization, accessibility,
@@ -315,22 +329,109 @@ This section is the durable source of truth for the next session.
       Release. For each: what, why with code/evidence, value vs effort/risk,
       recommended timing. Wait for owner decisions; implement nothing unasked.
 
+### Authorized next-session Support Hub deployment (NOT executed in archival pass)
+
+Owner authorization recorded 2026-12-24 for the fresh session:
+
+- Create `omersusin/support` as a **public** GitHub repository using
+  authenticated `gh`/API, separate from `omersusin/Geckorium`.
+- Double-check finished R5 files at absolute local path
+  `/data/data/com.termux/files/home/trestle/docs/support-hub/` (MIT license,
+  exact copyright `Ömer Süsin, 2026`, static CSP, zero analytics, vendored MIT
+  `qrcode-generator` pinned `83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8`,
+  EN/TR defaults, exact addresses/public links), then push to that repo's
+  `main` root.
+- Enable GitHub Pages from `main` branch root; allow a minute or two and
+  verify `https://omersusin.github.io/support/` returns HTTP 200 before
+  referencing it as live in `.github/FUNDING.yml` or app links.
+- Evaluate whether `omersusin/support` needs its own `.github/FUNDING.yml`.
+- If current GitHub token lacks repository creation or Pages permission/scope
+  (403/scope error), stop immediately and report the exact gap; do not work
+  around it and do not modify `omersusin/Geckorium` settings.
+- Exact current failure/status: `omersusin/support` 404 and Pages URL 404;
+  this instruction was not executed during the archival pass.
+
 ### Current audit notes / context hygiene
 
 - Audit fixes A1-A4 are complete in `45c11d2` (CI run `51583389356` green,
       build artifact installed over existing Geckorium; old Trestle hashes
-      `c8c1b8e...` / `3325d2a...` unchanged). Remaining work has not started.
-- Context became tight after research plus audit fixes. Start a fresh session,
-      read this section, and continue in order: S1 sponsor/FUNDING verification,
-      U1-U5 updater, P1 proposal-only full-app scan, and remaining R8 checks.
-
-- Locked decisions, source links and findings are also in the conversation
-  research summary and Hafıza Defteri notes; if context is tight, start a fresh
-  session, read this section, set/resume the Todo list from these checkboxes.
+      `c8c1b8e...` / `3325d2a...` unchanged). Plan continuation commit
+      `c7ee88e` CI `51584540144` green. Remaining updater/sponsor/support/P1
+      work has not started.
+- Archival pass created `docs/handoff.md` and updated this plan; no support
+      repo creation, Pages change, FUNDING change, updater code or P1 scan was
+      executed.
+- Context became tight at 76%. Start a fresh session, read
+      `docs/handoff.md` and this section. Order: authorized Support Hub
+      deployment + S1 sponsor verification, P1 proposal-only full-app scan
+      (wait for owner decisions), U1-U5 updater, then device/R5/R8 acceptance.
 - R8 remains open: retest real Gecko transfer with latest APK, verify Trestle
-  backup re-import adopts safe legacy backups, rollback, support prompt,
-  support links, real README screenshots, and Support Hub deployment after
-  owner creates `omersusin/support` and enables Pages.
-- Android Developer Verification: owner should register package
-  `com.omersusin.geckorium` and signing certificate fingerprint in Android
-  Developer Console open-source registry before global 2027 rollout.
+      backup re-import adopts safe legacy backups, rollback, support prompt,
+      support links, real README screenshots. Support Hub deployment is now
+      authorized as fresh-session task, no longer an owner-only blocker.
+- Owner-only blockers still: Android Developer Console registration for
+      `com.omersusin.geckorium` + signing certificate SHA-256; confirm GitHub
+      Sponsors live/approved and `SPONSORS.md` decision; physical/owner
+      interactive R8 device checks and screenshot acceptance.
+
+### Exact 19-item Todo snapshot (2026-12-24 archival pass, 8 done / 11 pending)
+
+- [x] Completed R1-R3 rebrand foundation, approved Mineral design docs/icons, and device-verified icon picker
+- [x] Completed R4/R6/R7 code, diagnostics, backup symlink/timestamp fixes, docs and non-root guide
+- [x] Completed R5 Support Hub static files, local DOM checks and pre-publish check (deployment remains pending)
+- [x] Completed In-App Updater research and locked owner approval for Option A with guardrails
+- [x] Audit fix A1: Applied Mineral palette/typography/shape/theme tokens; removed legacy colors/serif (commit 45c11d2, CI green)
+- [x] Audit fix A2: Moved SupportPromptStore, diagnostics/history SQLite work off main thread to Dispatchers.IO
+- [x] Audit fix A3: Restricted diagnostics browser name/package/engine to BrowserCatalog entries only
+- [x] Audit fix A4: Count app_launch_count on cold launches or foreground returns after 30+ minute background gap
+- [ ] Add verified .github/FUNDING.yml and evaluate optional opt-in SPONSORS.md and support repo funding file
+- [ ] U1 CI publishing: Stable GitHub Releases plus Nightly/Beta rolling pre-release with raw APK, SHA256SUMS, digest, trusted-ref signing and immutable-release check
+- [ ] U2 Manifest/flavors/security: REQUEST_INSTALL_PACKAGES + UPDATE_PACKAGES_WITHOUT_USER_ACTION, fdroid isolation, PackageInstaller session and pending-user-action flow
+- [ ] U3 Updater core: channels, ETag/TTL cache, rate limits, versionCode policy, ABI selection, SHA-256 and signing cert rotation verification
+- [ ] U4 Updater UI and motion strictly within Mineral design system with honest progress/error/channel/downgrade states
+- [ ] U5 Updater tests and device acceptance for signed upgrade, channel switch, fallback and old Trestle untouched
+- [ ] P1 Full-app research-backed proposal scan only: architecture, migration, root/Shizuku, backup, tests, CI, docs, localization, accessibility, security, UI/UX; present prioritized report and wait for decisions
+- [ ] Owner action: register com.omersusin.geckorium and signing key fingerprint with Android Developer Console open-source registry
+- [ ] Device validation: retest Gecko transfer, verify safe legacy backup re-import, rollback, prompt, enriched diagnostics and links
+- [ ] R5 deployment: authorized fresh-session task to create public omersusin/support, push verified site, enable Pages from main root and verify HTTP 200; evaluate support FUNDING; NOT executed in archival session
+- [ ] R8 final acceptance: real README screenshots, final CI and device matrix with old Trestle untouched
+
+### Research inputs, skills and rejected approaches (full details in docs/handoff.md)
+
+- Android docs: PackageInstaller/SessionParams, `REQUEST_INSTALL_PACKAGES`,
+  normal-level `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, `canRequestPackageInstalls`,
+  `FLAG_MUTABLE` callback, pending user action fallback, Android 16 behavior
+  changes, Android Developer Verification timeline/registration.
+- GitHub docs: 60/hr unauthenticated REST limit per IP, ETag conditional
+  semantics, release asset `digest` sha256 field, Actions artifact auth and
+  90-day default retention, immutable releases conflict; `nightly.link`
+  rejected due third-party GitHub App/global rate limit/logs/zip/no digest.
+- FOSS references: Seal (`UpdateUtil.kt`, `AppUpdater.kt`, `UpdateDialog.kt`,
+  `app/build.gradle.kts`: release channel, ABI asset match, unknown-sources
+  flow, preview suffix, fdroid disable; reviewed path lacked checksum/ETag),
+  Obtainium (`stock_installer.dart`, `signing_cert_utils.dart`, `github.dart`,
+  `http_service.dart`: install permissions, silent conditions, cert rotation,
+  rate limits/ETag/fallback), Mihon (`PackageInstallerInstaller.kt`,
+  `AppUpdateChecker.kt`, `app/build.gradle.kts`: non-exported receiver,
+  explicit mutable PendingIntent, IntentSanitizer, session fsync/commit,
+  separate preview repo/.debug suffix, updater flag).
+- Skills invoked/consulted: `skill-radar`, `m3-expressive`,
+  `frontend-design`, `ui-ux-motion`, `design-motion-principles`,
+  `ui-ux-pro-max`, `android-permissions-security`, `android-intent-security`,
+  `mobile-security-skill`, `testing-setup`, `verification-before-completion`.
+  `r8-analyzer`/`android-cli` remain for code/build phase.
+- Rejected approaches: legacy warm paper/ink/orange/sage palette and serif;
+  `nightly.link`/third-party proxies/embedded tokens; separate `.nightly`
+  suffix; auto-attaching/URL-embedding logs; fake ADB/adb backup/run-as or
+  rootless direct migration; auto-uninstalling old Trestle; AI-generic cliché
+  UI/animations; implementing any P1 proposal without approval; placeholder
+  donor tables or guilt-pressure support copy.
+- Exact approved Mineral light/dark palette, typography, shape and motion
+  tokens and icon concepts are recorded in `docs/handoff.md` sections 6-8 and
+  `docs/design/design-system.md`; legacy colors/serif were removed in
+  `45c11d2`.
+- Notable open nuance for P1: `app.sideraven.browser` not in BrowserCatalog ->
+  diagnostics shows `UNKNOWN / GECKO`; `readSetting`/`writeSetting` SQLite
+  calls still on main thread; prompt eligibility evaluated only on successful
+  result, not bare later launch; empty tracked `generate_zip.py`; Phase 6
+  four-tab shell/design rollout still pending.

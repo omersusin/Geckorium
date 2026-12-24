@@ -40,6 +40,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.omersusin.geckorium.core.BrowserCatalog
 import com.omersusin.geckorium.core.DiagnosticInfo
 import com.omersusin.geckorium.core.DiagnosticSummary
+import com.omersusin.geckorium.core.ForegroundLaunchPolicy
+import com.omersusin.geckorium.core.ForegroundLaunchState
 import com.omersusin.geckorium.core.InstallMode
 import com.omersusin.geckorium.core.SupportLinks
 import com.omersusin.geckorium.core.SupportPromptPolicy
@@ -117,7 +119,7 @@ class MainActivity : AppCompatActivity() {
         const val STATE_ACCOUNT_CHOICE_SET = "state_account_choice_set"
         const val STATE_HAPTIC_FINISHED = "state_haptic_finished"
 
-        var launchCountRecorded = false
+        var foregroundLaunchState = ForegroundLaunchState()
     }
 
     private lateinit var b: ActivityMainBinding
@@ -157,6 +159,7 @@ class MainActivity : AppCompatActivity() {
     private var migrationStartedAt = 0L
     private var lastFinishedShownAt = 0L
     private var supportPromptShowing = false
+    private var launchCountJob: Job? = null
     private var lastAccessMode: RootHelper.AccessMode = RootHelper.AccessMode.NONE
     private var lastVmLogCount = 0
     private var lastRestoreLogCount = 0
@@ -206,10 +209,6 @@ class MainActivity : AppCompatActivity() {
             LegacyPrefsMigrator.themeForStartup(appDatabase, legacyPrefs)
         )
         super.onCreate(savedInstanceState)
-        if (!launchCountRecorded) {
-            launchCountRecorded = true
-            runCatching { SupportPromptStore.recordLaunch(this, System.currentTimeMillis()) }
-        }
         val migrated = runCatching {
             LegacyPrefsMigrator.migrateIfNeeded(
                 appDatabase,
@@ -249,6 +248,32 @@ class MainActivity : AppCompatActivity() {
         refreshAccessState()
         setupObservers()
         restoreSelection()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val (nextState, shouldCount) = ForegroundLaunchPolicy.onStart(
+            foregroundLaunchState,
+            System.currentTimeMillis()
+        )
+        foregroundLaunchState = nextState
+        if (shouldCount) {
+            val previousJob = launchCountJob
+            launchCountJob = lifecycleScope.launch(Dispatchers.IO) {
+                previousJob?.join()
+                runCatching {
+                    SupportPromptStore.recordLaunch(this@MainActivity, System.currentTimeMillis())
+                }
+            }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        foregroundLaunchState = ForegroundLaunchPolicy.onStop(
+            foregroundLaunchState,
+            System.currentTimeMillis()
+        )
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -461,40 +486,45 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHistory() {
-        val entries = runCatching { historyRepository.recent(5) }.getOrDefault(emptyList())
-        val message = if (entries.isEmpty()) {
-            getString(R.string.history_empty)
-        } else {
-            entries.joinToString("\n\n") { record ->
-                val raw = record.rawLegacy
-                if (raw != null) {
-                    raw
-                } else {
-                    val source = record.sourceLabel.ifBlank { record.sourcePackage }
-                    val target = record.targetLabel.ifBlank { record.targetPackage }
-                    val header = if (source.isBlank() && target.isBlank()) {
-                        record.summary
+        lifecycleScope.launch {
+            val entries = withContext(Dispatchers.IO) {
+                runCatching { historyRepository.recent(5) }.getOrDefault(emptyList())
+            }
+            if (isFinishing || isDestroyed) return@launch
+            val message = if (entries.isEmpty()) {
+                getString(R.string.history_empty)
+            } else {
+                entries.joinToString("\n\n") { record ->
+                    val raw = record.rawLegacy
+                    if (raw != null) {
+                        raw
                     } else {
-                        getString(
-                            R.string.history_item,
-                            source.ifBlank { getString(R.string.not_available) },
-                            target.ifBlank { getString(R.string.not_available) },
-                            historyStatusLabel(record.status)
-                        )
+                        val source = record.sourceLabel.ifBlank { record.sourcePackage }
+                        val target = record.targetLabel.ifBlank { record.targetPackage }
+                        val header = if (source.isBlank() && target.isBlank()) {
+                            record.summary
+                        } else {
+                            getString(
+                                R.string.history_item,
+                                source.ifBlank { getString(R.string.not_available) },
+                                target.ifBlank { getString(R.string.not_available) },
+                                historyStatusLabel(record.status)
+                            )
+                        }
+                        val stamp = record.legacyStamp.ifBlank {
+                            SimpleDateFormat("d MMM · HH:mm", Locale.getDefault())
+                                .format(Date(record.createdAt))
+                        }
+                        "$header\n$stamp"
                     }
-                    val stamp = record.legacyStamp.ifBlank {
-                        SimpleDateFormat("d MMM · HH:mm", Locale.getDefault())
-                            .format(Date(record.createdAt))
-                    }
-                    "$header\n$stamp"
                 }
             }
+            MaterialAlertDialogBuilder(this@MainActivity)
+                .setTitle(R.string.history_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.close, null)
+                .show()
         }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.history_title)
-            .setMessage(message)
-            .setPositiveButton(R.string.close, null)
-            .show()
     }
 
     private fun historyStatusLabel(status: HistoryStatus): String = when (status) {
@@ -564,26 +594,25 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             .orEmpty()
-        runCatching {
-            historyRepository.insert(
-                HistoryRecord(
-                    createdAt = createdAt,
-                    sourcePackage = source.packageName,
-                    sourceLabel = source.label,
-                    sourceEngine = sourceEngine.name,
-                    targetPackage = target.packageName,
-                    targetLabel = target.label,
-                    targetEngine = targetEngine.name,
-                    route = route,
-                    mode = mode.name,
-                    selectedCategories = selectedCategories,
-                    extensionDecisions = extensionDecisions,
-                    status = status,
-                    errorCode = errorCode,
-                    summary = summary,
-                    safeLog = log.joinToString("\n")
-                )
-            )
+        val record = HistoryRecord(
+            createdAt = createdAt,
+            sourcePackage = source.packageName,
+            sourceLabel = source.label,
+            sourceEngine = sourceEngine.name,
+            targetPackage = target.packageName,
+            targetLabel = target.label,
+            targetEngine = targetEngine.name,
+            route = route,
+            mode = mode.name,
+            selectedCategories = selectedCategories,
+            extensionDecisions = extensionDecisions,
+            status = status,
+            errorCode = errorCode,
+            summary = summary,
+            safeLog = log.joinToString("\n")
+        )
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { historyRepository.insert(record) }
         }
     }
 
@@ -1805,9 +1834,6 @@ class MainActivity : AppCompatActivity() {
         lastFinishedShownAt = state.finishedAt
         if (migrationViewModel.claimHistorySave()) {
             saveHistory(state.result, state.options, state.log, state.finishedAt)
-            if (state.result is MigrationResult.Success) {
-                runCatching { SupportPromptStore.recordSuccessfulTransfer(this) }
-            }
         }
         showResult(state.result, (state.finishedAt - state.startedAt).coerceAtLeast(0L))
         if (lastResultHapticAt != state.finishedAt) {
@@ -1820,7 +1846,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (extensionPreview == null) loadExtensionsOnly()
-        maybeShowSupportPrompt(state)
+        scheduleSupportPrompt(state)
     }
 
     private fun renderRestoreRunning(state: MigrationViewModel.RestoreState.Running) {
@@ -2418,21 +2444,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showDiagnosticsDialog() {
-        val info = buildDiagnosticInfo()
-        val summary = DiagnosticSummary.render(info)
-        val issueUrl = DiagnosticSummary.bugReportUrl(SupportLinks.GITHUB_NEW_ISSUE, info)
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.diagnostics_title)
-            .setMessage(summary + "\n\n" + getString(R.string.diagnostics_note))
-            .setPositiveButton(R.string.diagnostics_open_issue) { _, _ ->
-                openExternalUrl(issueUrl)
-            }
-            .setNeutralButton(R.string.diagnostics_copy) { _, _ ->
-                copyToClipboard(getString(R.string.diagnostics_clipboard_label), summary)
-                toast(getString(R.string.diagnostics_copied))
-            }
-            .setNegativeButton(R.string.close, null)
-            .show()
+        lifecycleScope.launch {
+            val info = withContext(Dispatchers.IO) { buildDiagnosticInfo() }
+            if (isFinishing || isDestroyed) return@launch
+            val summary = DiagnosticSummary.render(info)
+            val issueUrl = DiagnosticSummary.bugReportUrl(SupportLinks.GITHUB_NEW_ISSUE, info)
+            MaterialAlertDialogBuilder(this@MainActivity)
+                .setTitle(R.string.diagnostics_title)
+                .setMessage(summary + "\n\n" + getString(R.string.diagnostics_note))
+                .setPositiveButton(R.string.diagnostics_open_issue) { _, _ ->
+                    openExternalUrl(issueUrl)
+                }
+                .setNeutralButton(R.string.diagnostics_copy) { _, _ ->
+                    copyToClipboard(getString(R.string.diagnostics_clipboard_label), summary)
+                    toast(getString(R.string.diagnostics_copied))
+                }
+                .setNegativeButton(R.string.close, null)
+                .show()
+        }
     }
 
     private fun buildDiagnosticInfo(): DiagnosticInfo {
@@ -2468,10 +2497,8 @@ class MainActivity : AppCompatActivity() {
             androidRelease = Build.VERSION.RELEASE.orEmpty(),
             androidSdk = Build.VERSION.SDK_INT,
             installMode = installModeFor(lastAccessMode),
-            sourceLabel = recent?.sourceLabel.orEmpty(),
             sourcePackage = recent?.sourcePackage.orEmpty(),
             sourceEngine = recent?.sourceEngine.orEmpty(),
-            targetLabel = recent?.targetLabel.orEmpty(),
             targetPackage = recent?.targetPackage.orEmpty(),
             targetEngine = recent?.targetEngine.orEmpty(),
             lastStatus = recent?.status?.name.orEmpty(),
@@ -2524,27 +2551,49 @@ class MainActivity : AppCompatActivity() {
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
-    private fun maybeShowSupportPrompt(state: MigrationViewModel.MigrationState.Finished) {
-        if (supportPromptShowing || isFinishing || isDestroyed) return
-        val data = runCatching { SupportPromptStore.read(this) }.getOrNull() ?: return
-        val now = System.currentTimeMillis()
-        val eligible = SupportPromptPolicy.shouldShow(
-            data = data,
-            nowMillis = now,
-            isSuccessResult = state.result is MigrationResult.Success,
-            isMigrating = isMigrating,
-            isRestoring = isRestoring
-        )
-        if (!eligible) return
-        supportPromptShowing = true
-        runCatching { SupportPromptStore.recordShown(this, now, versionName()) }
-        showSupportPromptSheet()
+    private fun scheduleSupportPrompt(state: MigrationViewModel.MigrationState.Finished) {
+        val isSuccess = state.result is MigrationResult.Success
+        val migrating = isMigrating
+        val restoring = isRestoring
+        val promptAlreadyShowing = supportPromptShowing
+        lifecycleScope.launch {
+            val showPrompt = withContext(Dispatchers.IO) {
+                launchCountJob?.join()
+                if (isSuccess) {
+                    runCatching {
+                        SupportPromptStore.recordSuccessfulTransfer(this@MainActivity)
+                    }
+                }
+                if (promptAlreadyShowing) return@withContext false
+                val data = runCatching { SupportPromptStore.read(this@MainActivity) }
+                    .getOrNull() ?: return@withContext false
+                val now = System.currentTimeMillis()
+                val eligible = SupportPromptPolicy.shouldShow(
+                    data = data,
+                    nowMillis = now,
+                    isSuccessResult = isSuccess,
+                    isMigrating = migrating,
+                    isRestoring = restoring
+                )
+                if (!eligible) return@withContext false
+                runCatching {
+                    SupportPromptStore.recordShown(this@MainActivity, now, versionName())
+                }
+                true
+            }
+            if (!showPrompt || isFinishing || isDestroyed) return@launch
+            if (!supportPromptShowing) {
+                supportPromptShowing = true
+                showSupportPromptSheet()
+            }
+        }
     }
 
     private fun showSupportPromptSheet() {
         val binding = SheetSupportPromptBinding.inflate(layoutInflater)
         val dialog = BottomSheetDialog(this)
         dialog.setContentView(binding.root)
+        var skipSnoozeOnDismiss = false
 
         binding.btnSupportPromptMore.setOnClickListener {
             val expand = binding.groupSupportPromptMore.visibility != View.VISIBLE
@@ -2569,11 +2618,15 @@ class MainActivity : AppCompatActivity() {
             open(SupportLinks.CONTRIBUTING)
         }
         binding.btnSupportPromptBug.setOnClickListener {
-            open(
-                DiagnosticSummary.bugReportUrl(
-                    SupportLinks.GITHUB_NEW_ISSUE, buildDiagnosticInfo()
-                )
-            )
+            dialog.dismiss()
+            lifecycleScope.launch {
+                val info = withContext(Dispatchers.IO) { buildDiagnosticInfo() }
+                if (!isFinishing && !isDestroyed) {
+                    openExternalUrl(
+                        DiagnosticSummary.bugReportUrl(SupportLinks.GITHUB_NEW_ISSUE, info)
+                    )
+                }
+            }
         }
         binding.btnSupportPromptFeature.setOnClickListener {
             open(SupportLinks.featureRequestUrl())
@@ -2583,15 +2636,22 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnSupportPromptNotNow.setOnClickListener { dialog.dismiss() }
         binding.btnSupportPromptNever.setOnClickListener {
-            runCatching {
-                SupportPromptStore.recordDontShowAgain(this, System.currentTimeMillis())
+            skipSnoozeOnDismiss = true
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching {
+                    SupportPromptStore.recordDontShowAgain(this@MainActivity, System.currentTimeMillis())
+                }
             }
             dialog.dismiss()
         }
         dialog.setOnDismissListener {
             supportPromptShowing = false
-            runCatching {
-                SupportPromptStore.recordSnooze(this, System.currentTimeMillis())
+            if (!skipSnoozeOnDismiss) {
+                lifecycleScope.launch(Dispatchers.IO) {
+                    runCatching {
+                        SupportPromptStore.recordSnooze(this@MainActivity, System.currentTimeMillis())
+                    }
+                }
             }
         }
         dialog.show()

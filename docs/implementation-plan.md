@@ -207,3 +207,115 @@ burnt-orange/sage palette and visual language are rejected.
       click-through, Trestle import trigger, support prompt, links,
       diagnostics), real README screenshots, and owner creation of
       `omersusin/support` with GitHub Pages enabled are still pending.
+
+## Approved In-App Updater and Post-Rebrand Execution Plan
+
+Owner approved Option A with guardrails on 2026-12-24. Execute in this order.
+This section is the durable source of truth for the next session.
+
+### Audit fixes first (before updater UI/code)
+
+- [ ] A1 Apply approved Mineral design tokens/theme to actual app resources:
+      remove legacy warm-paper/orange colors and serif headings from
+      `colors.xml`, `values-night/colors.xml`, `themes.xml`; keep all roles,
+      system fonts, shape and surface mappings from `docs/design/design-system.md`.
+- [ ] A2 Move MainActivity DB/SQLite work off the main thread onto
+      `Dispatchers.IO`: `SupportPromptStore.recordLaunch`,
+      `recordSuccessfulTransfer`, `read`, `recordShown`, `recordDontShowAgain`,
+      `recordSnooze`; `historyRepository.recent(10)` for diagnostics;
+      history list read and history insert; prompt sheet bug-report build.
+- [ ] A3 Tighten diagnostics allowlist: browser name/package/engine must come
+      only from `BrowserCatalog` entries. Drop custom/unknown package names and
+      free-text labels; unknown packages render `UNKNOWN / <safe engine>`.
+- [ ] A4 Count `app_launch_count` on cold launches or foreground returns after
+      a meaningful background gap (30 minutes), not quick app switches while
+      migrating between browsers. Pure policy + tests.
+
+### In-App Updater (Option A locked)
+
+- [ ] U1 CI publishing:
+      - Stable: non-prerelease GitHub Releases on `omersusin/Geckorium`;
+        app checks `/releases/latest`.
+      - Nightly/Beta: single rolling pre-release (`nightly` tag) with raw
+        signed APKs + `SHA256SUMS.txt`; app also verifies GitHub API asset
+        `digest` (sha256).
+      - No `nightly.link`, no embedded GitHub token, no third-party download
+        proxy. Browser fallback to release/actions page remains retained.
+      - Both Stable and Nightly use the same monotonic `versionCode` scheme
+        (for example base 26000000 + CI run number, documented and isolated
+        from `fdroid` reproducible builds). Same package
+        `com.omersusin.geckorium`, same stable keystore, same signing secrets.
+      - Signing/publishing workflow runs only on trusted refs: push to `main`,
+        schedule, manual `workflow_dispatch`; never `pull_request`/forks.
+      - Verify check/tag target: repository immutable releases conflict with
+        rolling asset replacement; choose unique pre-release tags or keep
+        immutable releases disabled, and document the chosen state.
+- [ ] U2 Manifest/flavors/security:
+      - Add `REQUEST_INSTALL_PACKAGES` and
+        `UPDATE_PACKAGES_WITHOUT_USER_ACTION` only as needed; check
+        `canRequestPackageInstalls()` and direct users to
+        `ACTION_MANAGE_UNKNOWN_APP_SOURCES` when needed.
+      - Add flavor/build-config isolation so `fdroid` builds compile out
+        updater UI/network/receiver entirely and reproducible versioning does
+        not depend on `GITHUB_RUN_NUMBER`.
+      - PackageInstaller session with `MODE_FULL_INSTALL`, `setSize`,
+        `setInstallReason(USER)`, `setPackageSource(DOWNLOADED_FILE)`;
+        `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` on API 31+ with full
+        `STATUS_PENDING_USER_ACTION` fallback.
+      - Explicit package/component mutable callback PendingIntent
+        (`FLAG_MUTABLE` on API 31+), non-exported receiver, sanitize
+        `EXTRA_INTENT` before launching installer UI; validate session id.
+      - Persist pending update versionCode/channel; recover if process dies
+        during self-update; detect downgrade and explain returning to Stable
+        requires a newer Stable build or backup/reinstall.
+- [ ] U3 Updater core:
+      - GitHub API channels, ETag + body + timestamp cache, 12-24h opt-in
+        background minimum, manual check, honest 403/429 Retry-After/reset
+        state; no token/analytics.
+      - SHA-256 checksum (API digest + SHA256SUMS) then package name,
+        `versionCode` strictly newer, signing certificate match incl. rotation
+        history; reject tampered/mismatched APK.
+      - ABI-aware asset selection (`Build.SUPPORTED_ABIS`, arm64 preferred,
+        universal fallback); current app is universal with no `lib/` entries.
+      - UI states: checking, up-to-date, update available + release notes,
+        downloading with real progress, verifying, ready/user-action, installing,
+        restart required, offline/rate-limited/checksum/signature/installer
+        errors; no fake progress or broken buttons.
+- [ ] U4 Updater UI/motion: strictly Mineral roles/typography/shapes, real
+      progress only, reduced motion, 48dp targets, live-region status, no
+      legacy Trestle visuals, no decorative looping/bounce/confetti.
+- [ ] U5 Tests: pure JVM tests for metadata/cache/rate states/version/ABI/
+      signer matching/install decision, shell tests for CI publish/versionCode,
+      device acceptance for actual signed upgrade and channel switch.
+
+### Sponsor files and full-app proposal scan
+
+- [ ] S1 `.github/FUNDING.yml`: verify current GitHub syntax; add
+      `github: omersusin` only if Sponsors is live, `buy_me_a_coffee: omersusin`,
+      `custom: ["https://omersusin.github.io/support/"]` only after live URL
+      verification; evaluate support repo copy. Optional `SPONSORS.md`: strictly
+      opt-in, no auto-listed donor names/emails/crypto addresses, honest empty
+      state, grounded tone; link from README/Support Hub if added.
+- [ ] P1 Full-app research-backed proposal scan (proposal-only, no unapproved
+      code): scan all Geckorium architecture, migration engine, root/Shizuku,
+      backup/restore, errors, tests, CI/CD, docs, localization, accessibility,
+      security and UI/UX. Research current Android 16/API 36 quirks, browser
+      profile migration pain points, FOSS/community issues and relevant
+      installed skills/Skill Radar. Deliver prioritized report groups:
+      High-Impact Quick Wins; Reliability/Safety/Data-Loss; Meaningful New
+      Features; UI/UX & Motion (Mineral only); Security/Privacy/Performance/
+      Release. For each: what, why with code/evidence, value vs effort/risk,
+      recommended timing. Wait for owner decisions; implement nothing unasked.
+
+### Current audit notes / context hygiene
+
+- Locked decisions, source links and findings are also in the conversation
+  research summary and Hafıza Defteri notes; if context is tight, start a fresh
+  session, read this section, set/resume the Todo list from these checkboxes.
+- R8 remains open: retest real Gecko transfer with latest APK, verify Trestle
+  backup re-import adopts safe legacy backups, rollback, support prompt,
+  support links, real README screenshots, and Support Hub deployment after
+  owner creates `omersusin/support` and enables Pages.
+- Android Developer Verification: owner should register package
+  `com.omersusin.geckorium` and signing certificate fingerprint in Android
+  Developer Console open-source registry before global 2027 rollout.

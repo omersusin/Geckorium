@@ -1,46 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="md_primary">#FF8A5B</color>
-    <color name="md_on_primary">#3A1205</color>
-    <color name="md_primary_container">#54200D</color>
-    <color name="md_on_primary_container">#FFDBCB</color>
+    <!-- Geckorium Mineral palette, dark theme. Approved 2026-12-24. -->
+    <color name="md_primary">#7ED9CE</color>
+    <color name="md_on_primary">#003731</color>
+    <color name="md_primary_container">#005049</color>
+    <color name="md_on_primary_container">#9BF2E7</color>
 
-    <color name="md_secondary">#9BCBB8</color>
-    <color name="md_on_secondary">#0E2A22</color>
-    <color name="md_secondary_container">#244A3D</color>
-    <color name="md_on_secondary_container">#C9E9DC</color>
+    <color name="md_secondary">#BFC4F0</color>
+    <color name="md_on_secondary">#282E58</color>
+    <color name="md_secondary_container">#3F4670</color>
+    <color name="md_on_secondary_container">#DDE1FF</color>
 
-    <color name="md_tertiary">#AFC0FF</color>
-    <color name="md_on_tertiary">#132456</color>
-    <color name="md_tertiary_container">#2A3C73</color>
-    <color name="md_on_tertiary_container">#DDE3FF</color>
+    <color name="md_tertiary">#C1CE66</color>
+    <color name="md_on_tertiary">#2D3500</color>
+    <color name="md_tertiary_container">#444F00</color>
+    <color name="md_on_tertiary_container">#DDEB7A</color>
 
     <color name="md_error">#FFB4AB</color>
     <color name="md_on_error">#690005</color>
-    <color name="md_error_container">#5F1412</color>
+    <color name="md_error_container">#93000A</color>
     <color name="md_on_error_container">#FFDAD6</color>
 
-    <color name="md_background">#11100D</color>
-    <color name="md_on_background">#F2EDE4</color>
-    <color name="md_surface">#191713</color>
-    <color name="md_on_surface">#F2EDE4</color>
-    <color name="md_surface_variant">#3A342D</color>
-    <color name="md_on_surface_variant">#BDB5A8</color>
+    <color name="md_background">#0E1513</color>
+    <color name="md_on_background">#DDE5E1</color>
+    <color name="md_surface">#0E1513</color>
+    <color name="md_on_surface">#DDE5E1</color>
+    <color name="md_surface_variant">#3D4946</color>
+    <color name="md_on_surface_variant">#BDC9C4</color>
 
-    <color name="md_surface_container_lowest">#0C0B09</color>
-    <color name="md_surface_container_low">#1D1A16</color>
-    <color name="md_surface_container">#24201B</color>
-    <color name="md_surface_container_high">#2C2720</color>
-    <color name="md_surface_container_highest">#352F27</color>
+    <color name="md_surface_container_lowest">#090F0E</color>
+    <color name="md_surface_container_low">#161D1B</color>
+    <color name="md_surface_container">#1A211F</color>
+    <color name="md_surface_container_high">#242C2A</color>
+    <color name="md_surface_container_highest">#2F3735</color>
 
-    <color name="md_outline">#8C8579</color>
-    <color name="md_outline_variant">#3B342C</color>
+    <color name="md_outline">#87938F</color>
+    <color name="md_outline_variant">#3D4946</color>
 
-    <color name="md_success">#8FD6A8</color>
-    <color name="md_warning">#F0C27A</color>
-    <color name="md_info">#8ECDFF</color>
+    <color name="md_inverse_surface">#DDE5E1</color>
+    <color name="md_inverse_on_surface">#293230</color>
+    <color name="md_inverse_primary">#006A62</color>
+
+    <color name="md_success">#7ED9CE</color>
+    <color name="md_warning">#C1CE66</color>
+    <color name="md_info">#BFC4F0</color>
     <color name="md_scrim">#000000</color>
 
-    <color name="hero_gradient_start">#11100D</color>
-    <color name="hero_gradient_end">#11100D</color>
+    <color name="hero_gradient_start">#161D1B</color>
+    <color name="hero_gradient_end">#161D1B</color>
 </resources>

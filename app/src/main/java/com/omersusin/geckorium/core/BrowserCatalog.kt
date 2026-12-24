@@ -12,6 +12,13 @@ import com.omersusin.geckorium.core.source.SourceAdapterId
 import com.omersusin.geckorium.core.source.WebViewSourceAdapters
 import java.util.Locale
 
+/** Trusted, catalog-defined browser identity used by diagnostics allowlists. */
+data class BrowserCatalogEntry(
+    val packageName: String,
+    val label: String,
+    val engine: EngineKind
+)
+
 /** An engine app that is actually installed on the device. */
 data class InstalledBrowser(
     val packageName: String,
@@ -198,6 +205,12 @@ object BrowserCatalog {
     }
 
     fun labelFor(pkg: String): String = knownByPackage[pkg]?.label ?: pkg
+
+    /** Catalog-only lookup for trust boundaries such as diagnostics. */
+    fun catalogEntry(pkg: String): BrowserCatalogEntry? =
+        knownByPackage[pkg.trim()]?.let {
+            BrowserCatalogEntry(it.pkg, it.label, it.engine)
+        }
 
     /** Explicit source adapter registered for [pkg], if any. */
     fun adapterIdFor(pkg: String): String? =

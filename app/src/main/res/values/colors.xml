@@ -1,45 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Warm paper, ink and a single burnt-orange accent. -->
-    <color name="md_primary">#C2410C</color>
+    <!-- Geckorium Mineral palette, light theme. Approved 2026-12-24. -->
+    <color name="md_primary">#006A62</color>
     <color name="md_on_primary">#FFFFFF</color>
-    <color name="md_primary_container">#F8DCC8</color>
-    <color name="md_on_primary_container">#5F1C04</color>
+    <color name="md_primary_container">#9BF2E7</color>
+    <color name="md_on_primary_container">#00201D</color>
 
-    <color name="md_secondary">#2F5D50</color>
+    <color name="md_secondary">#565E8A</color>
     <color name="md_on_secondary">#FFFFFF</color>
-    <color name="md_secondary_container">#D8E7DF</color>
-    <color name="md_on_secondary_container">#14362C</color>
+    <color name="md_secondary_container">#DDE1FF</color>
+    <color name="md_on_secondary_container">#131A43</color>
 
-    <color name="md_tertiary">#243F8F</color>
+    <color name="md_tertiary">#596800</color>
     <color name="md_on_tertiary">#FFFFFF</color>
-    <color name="md_tertiary_container">#DFE5FB</color>
-    <color name="md_on_tertiary_container">#12224F</color>
+    <color name="md_tertiary_container">#DDEB7A</color>
+    <color name="md_on_tertiary_container">#1A1D00</color>
 
-    <color name="md_error">#A31F17</color>
+    <color name="md_error">#BA1A1A</color>
     <color name="md_on_error">#FFFFFF</color>
-    <color name="md_error_container">#F9DEDC</color>
-    <color name="md_on_error_container">#410E0B</color>
+    <color name="md_error_container">#FFDAD6</color>
+    <color name="md_on_error_container">#410002</color>
 
-    <color name="md_background">#F3EFE6</color>
-    <color name="md_on_background">#191814</color>
-    <color name="md_surface">#FBF8F1</color>
-    <color name="md_on_surface">#1B1A17</color>
-    <color name="md_surface_variant">#E7DFD2</color>
-    <color name="md_on_surface_variant">#57524A</color>
+    <color name="md_background">#F6FAF8</color>
+    <color name="md_on_background">#141C1A</color>
+    <color name="md_surface">#F6FAF8</color>
+    <color name="md_on_surface">#141C1A</color>
+    <color name="md_surface_variant">#D9E5E1</color>
+    <color name="md_on_surface_variant">#3D4946</color>
 
-    <color name="md_surface_container_lowest">#FFFCF6</color>
-    <color name="md_surface_container_low">#EEE8DD</color>
-    <color name="md_surface_container">#E8E1D4</color>
-    <color name="md_surface_container_high">#DED5C5</color>
-    <color name="md_surface_container_highest">#D5CBB9</color>
+    <color name="md_surface_container_lowest">#FFFFFF</color>
+    <color name="md_surface_container_low">#EFF5F2</color>
+    <color name="md_surface_container">#E9F0ED</color>
+    <color name="md_surface_container_high">#E3EAE7</color>
+    <color name="md_surface_container_highest">#DDE4E1</color>
 
-    <color name="md_outline">#857E72</color>
-    <color name="md_outline_variant">#D6CCBC</color>
+    <color name="md_outline">#6D7975</color>
+    <color name="md_outline_variant">#BDC9C4</color>
 
-    <color name="md_success">#2F7D4F</color>
-    <color name="md_warning">#B45309</color>
-    <color name="md_info">#1F6FB2</color>
+    <color name="md_inverse_surface">#293230</color>
+    <color name="md_inverse_on_surface">#EBF2EF</color>
+    <color name="md_inverse_primary">#7ED9CE</color>
+
+    <!-- Product status accents stay paired with icons and text, never color alone. -->
+    <color name="md_success">#006A62</color>
+    <color name="md_warning">#596800</color>
+    <color name="md_info">#565E8A</color>
     <color name="md_scrim">#000000</color>
 
     <color name="white">#FFFFFF</color>
@@ -50,14 +55,14 @@
     <color name="icon_geckotab_background">#3F4670</color>
     <color name="icon_dualtone_background">#0E1513</color>
     <color name="icon_monogram_background">#DDEB7A</color>
-    <color name="hero_gradient_start">#F3EFE6</color>
-    <color name="hero_gradient_end">#F3EFE6</color>
+    <color name="hero_gradient_start">#EFF5F2</color>
+    <color name="hero_gradient_end">#EFF5F2</color>
 
-    <!-- Legacy aliases kept for existing launcher/drawable resources. -->
+    <!-- Legacy aliases kept for existing layout/drawable references; values follow the new roles. -->
     <color name="bg_dark">@color/md_background</color>
-    <color name="bg_card">@color/md_surface_container</color>
-    <color name="accent_blue">@color/md_tertiary</color>
-    <color name="accent_green">@color/md_success</color>
+    <color name="bg_card">@color/md_surface_container_low</color>
+    <color name="accent_blue">@color/md_secondary</color>
+    <color name="accent_green">@color/md_primary</color>
     <color name="accent_orange">@color/md_primary</color>
     <color name="accent_red">@color/md_error</color>
     <color name="text_primary">@color/md_on_background</color>

@@ -12,9 +12,10 @@ enum class InstallMode {
 }
 
 /**
- * Only allowlisted technical fields may be passed here. Every string is
- * re-validated against a strict pattern or fixed enum before it is rendered or
- * put into a GitHub issue-form URL.
+ * Only allowlisted technical fields may be passed here. Browser identity is
+ * resolved exclusively through BrowserCatalog, never from free-text labels or
+ * arbitrary package strings. Every other value is re-validated against a
+ * strict pattern or fixed enum before rendering or URL prefill.
  */
 data class DiagnosticInfo(
     val appVersionName: String,
@@ -22,10 +23,8 @@ data class DiagnosticInfo(
     val androidRelease: String,
     val androidSdk: Int,
     val installMode: InstallMode,
-    val sourceLabel: String = "",
     val sourcePackage: String = "",
     val sourceEngine: String = "",
-    val targetLabel: String = "",
     val targetPackage: String = "",
     val targetEngine: String = "",
     val lastStatus: String = "",
@@ -36,13 +35,12 @@ data class DiagnosticInfo(
 /**
  * Builds a short, allowlist-only diagnostic summary and a prefilled GitHub
  * issue-form URL. It never accepts logs, history text, URLs, cookies, tokens,
- * emails or paths: unknown values are replaced with fixed safe fallbacks.
+ * emails, free-text browser labels or paths: unknown values are replaced with
+ * fixed safe fallbacks.
  */
 object DiagnosticSummary {
     private val SAFE_VERSION = Regex("^[0-9A-Za-z._-]{1,24}$")
     private val SAFE_ANDROID = Regex("^[0-9A-Za-z ._-]{1,32}$")
-    private val SAFE_PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+$")
-    private val SAFE_LABEL = Regex("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._+()&'\\-]{0,47}$")
     private val ENGINE_VALUES = setOf("GECKO", "CHROMIUM", "WEBVIEW", "UNKNOWN")
     private val STATUS_VALUES = setOf("COMPLETE", "PARTIAL", "FAILED", "CANCELLED", "UNKNOWN")
     private val ROUTE_VALUES = setOf(
@@ -81,14 +79,6 @@ object DiagnosticSummary {
     fun safeRoute(raw: String): String =
         raw.trim().uppercase().takeIf { it in ROUTE_VALUES } ?: "UNKNOWN"
 
-    fun safePackage(raw: String): String =
-        raw.trim().takeIf { it.length <= 128 && SAFE_PACKAGE.matches(it) } ?: "unknown"
-
-    fun safeLabel(raw: String): String {
-        val label = raw.trim().replace(Regex("\\s+"), " ")
-        return label.takeIf { it.length <= 48 && SAFE_LABEL.matches(it) } ?: "unknown"
-    }
-
     fun safeCategories(raw: List<String>): List<String> {
         val selected = raw.map { it.trim().uppercase() }.toSet()
         return CATEGORY_VALUES.filterKeys { it in selected }.values.toList()
@@ -101,16 +91,16 @@ object DiagnosticSummary {
 
     private fun hasTransfer(info: DiagnosticInfo): Boolean = info.lastStatus.isNotBlank()
 
-    private fun browserDisplay(label: String, pkg: String, engine: String): String {
-        val safeName = safeLabel(label)
-        val safePackage = safePackage(pkg)
-        val name = when {
-            safeName != "unknown" && safePackage != "unknown" -> "$safeName ($safePackage)"
-            safeName != "unknown" -> safeName
-            safePackage != "unknown" -> safePackage
-            else -> "UNKNOWN"
+    /**
+     * Only a BrowserCatalog entry can supply a browser name, package and engine.
+     * Unknown/custom packages keep just a validated engine enum, or UNKNOWN.
+     */
+    private fun browserDisplay(packageName: String, recordedEngine: String): String {
+        val entry = BrowserCatalog.catalogEntry(packageName)
+        if (entry != null) {
+            return "${entry.label} (${entry.packageName}) / ${entry.engine.name}".take(96)
         }
-        return "$name / ${safeEngine(engine)}".take(96)
+        return "UNKNOWN / ${safeEngine(recordedEngine)}".take(96)
     }
 
     private fun categoriesDisplay(raw: List<String>): String =
@@ -127,16 +117,8 @@ object DiagnosticSummary {
                 append("Last transfer: NONE")
             } else {
                 appendLine("Last transfer: ${safeStatus(info.lastStatus)} · ${safeRoute(info.lastRoute)}")
-                appendLine(
-                    "Source: " + browserDisplay(
-                        info.sourceLabel, info.sourcePackage, info.sourceEngine
-                    )
-                )
-                appendLine(
-                    "Target: " + browserDisplay(
-                        info.targetLabel, info.targetPackage, info.targetEngine
-                    )
-                )
+                appendLine("Source: " + browserDisplay(info.sourcePackage, info.sourceEngine))
+                appendLine("Target: " + browserDisplay(info.targetPackage, info.targetEngine))
                 append("Categories: " + categoriesDisplay(info.selectedCategories))
             }
         }
@@ -149,12 +131,12 @@ object DiagnosticSummary {
         val source = if (!hasTransfer) {
             "NONE"
         } else {
-            browserDisplay(info.sourceLabel, info.sourcePackage, info.sourceEngine)
+            browserDisplay(info.sourcePackage, info.sourceEngine)
         }
         val target = if (!hasTransfer) {
             "NONE"
         } else {
-            browserDisplay(info.targetLabel, info.targetPackage, info.targetEngine)
+            browserDisplay(info.targetPackage, info.targetEngine)
         }
         val result = if (!hasTransfer) {
             "NONE"

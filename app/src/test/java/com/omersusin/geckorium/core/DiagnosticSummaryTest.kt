@@ -13,11 +13,9 @@ class DiagnosticSummaryTest {
         release: String = "16",
         sdk: Int = 36,
         mode: InstallMode = InstallMode.ROOT_SU,
-        sourceLabel: String = "Iceraven",
         sourcePackage: String = "io.github.forkmaintainers.iceraven",
         source: String = "GECKO",
-        targetLabel: String = "Sideraven",
-        targetPackage: String = "app.sideraven.browser",
+        targetPackage: String = "org.mozilla.firefox",
         target: String = "GECKO",
         status: String = "FAILED",
         route: String = "SAME_ENGINE",
@@ -31,10 +29,8 @@ class DiagnosticSummaryTest {
         androidRelease = release,
         androidSdk = sdk,
         installMode = mode,
-        sourceLabel = sourceLabel,
         sourcePackage = sourcePackage,
         sourceEngine = source,
-        targetLabel = targetLabel,
         targetPackage = targetPackage,
         targetEngine = target,
         lastStatus = status,
@@ -43,7 +39,7 @@ class DiagnosticSummaryTest {
     )
 
     @Test
-    fun rendersAllowlistedTransferDetailsAndBrowserPackages() {
+    fun rendersCatalogResolvedBrowserDetailsAndCategories() {
         val summary = DiagnosticSummary.render(info())
         assertEquals(
             "Geckorium diagnostics\n" +
@@ -52,7 +48,7 @@ class DiagnosticSummaryTest {
                 "Access: Root (su)\n" +
                 "Last transfer: FAILED · SAME_ENGINE\n" +
                 "Source: Iceraven (io.github.forkmaintainers.iceraven) / GECKO\n" +
-                "Target: Sideraven (app.sideraven.browser) / GECKO\n" +
+                "Target: Firefox (org.mozilla.firefox) / GECKO\n" +
                 "Categories: History, Bookmarks, Open tabs, Cookies, Passwords, Extensions, Firefox Account",
             summary
         )
@@ -68,7 +64,7 @@ class DiagnosticSummaryTest {
             )
         )
         assertTrue(
-            url.contains("target_browser=Sideraven%20%28app.sideraven.browser%29%20%2F%20GECKO")
+            url.contains("target_browser=Firefox%20%28org.mozilla.firefox%29%20%2F%20GECKO")
         )
         assertTrue(url.contains("transfer_result=FAILED%20%2F%20SAME_ENGINE"))
         assertTrue(
@@ -80,15 +76,44 @@ class DiagnosticSummaryTest {
     }
 
     @Test
+    fun unknownPackagesAndNonCatalogLabelsAreDropped() {
+        val custom = info(
+            sourcePackage = "com.example.custombrowser",
+            source = "GECKO",
+            targetPackage = "app.sideraven.browser",
+            target = "GECKO"
+        )
+        val summary = DiagnosticSummary.render(custom)
+        assertTrue(summary.contains("Source: UNKNOWN / GECKO"))
+        assertTrue(summary.contains("Target: UNKNOWN / GECKO"))
+        assertFalse(summary.contains("custombrowser"))
+        assertFalse(summary.contains("sideraven"))
+        val params = DiagnosticSummary.prefillParams(custom)
+        assertEquals("UNKNOWN / GECKO", params["source_browser"])
+        assertEquals("UNKNOWN / GECKO", params["target_browser"])
+    }
+
+    @Test
+    fun catalogSuppliesAuthoritativeLabelAndEngineForKnownPackage() {
+        val forged = info(
+            sourcePackage = "org.mozilla.firefox",
+            source = "CHROMIUM",
+            targetPackage = "com.android.chrome",
+            target = "CHROMIUM"
+        )
+        val summary = DiagnosticSummary.render(forged)
+        assertTrue(summary.contains("Source: Firefox (org.mozilla.firefox) / GECKO"))
+        assertTrue(summary.contains("Target: Chrome (com.android.chrome) / CHROMIUM"))
+    }
+
+    @Test
     fun sensitiveFixturesAreReplacedBeforeRenderingOrUrlEncoding() {
         val unsafe = info(
             version = "3.0.0?token=SECRET123",
             release = "16; /data/user/0/com.example path",
-            sourceLabel = "Account Name a@b.example",
-            sourcePackage = "com.evil?cookie=abc",
+            sourcePackage = "Account Name a@b.example",
             source = "GECKO cookie=abc123",
-            targetLabel = "https://evil.example",
-            targetPackage = "user@example.com",
+            targetPackage = "com.evil?cookie=abc",
             target = "a@b.example",
             status = "COMPLETE email=user@example.com",
             route = "SAME_ENGINE https://example.com",
@@ -103,7 +128,7 @@ class DiagnosticSummaryTest {
         listOf(
             "SECRET123", "SECRET", "a@b.example", "cookie=abc", "user@example.com",
             "/data/user/0", "https://evil.example", "https://example.com",
-            "token=", "email=", "Account Name"
+            "token=", "email=", "Account Name", "com.evil"
         ).forEach { needle ->
             assertFalse("leaked $needle", combined.contains(needle))
         }

@@ -48,7 +48,8 @@ internal object ApkInspector {
             pm.getPackageArchiveInfo(apk.absolutePath, flags)
         } ?: return null
         val signing = extractSigning(info)
-        val packageName = info.packageName ?: return null
+        val packageName = info.packageName
+        if (packageName.isBlank()) return null
         return ApkInfoData(
             packageName = packageName,
             versionCode = versionCodeOf(info),

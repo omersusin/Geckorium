@@ -13,8 +13,8 @@ class UpdaterCoreTest {
     private fun assetJson(
         name: String,
         tag: String = "stable-26000042",
-        size: Long = 12_345_678L,
-        digest: String = "sha256:" + "a".repeat(64),
+        size: Long = if (name == UpdaterConstants.CHECKSUM_ASSET) 128L else 12_345_678L,
+        digest: String = "sha256:" + (if (name == UpdaterConstants.CHECKSUM_ASSET) "b" else "a").repeat(64),
         url: String = "https://github.com/omersusin/Geckorium/releases/download/$tag/$name"
     ): JSONObject = JSONObject()
         .put("name", name)

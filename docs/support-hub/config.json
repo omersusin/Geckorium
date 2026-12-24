@@ -1,0 +1,380 @@
+{
+  "site": {
+    "defaultLanguage": "en",
+    "languages": ["en", "tr"],
+    "name": "omersusin / support",
+    "title": {
+      "en": "Support independent tools",
+      "tr": "Bağımsız araçları destekle"
+    },
+    "description": {
+      "en": "A quiet, local support page for independent software maintained by one developer.",
+      "tr": "Tek bir geliştiricinin sürdürdüğü bağımsız yazılımlar için sade, yerel bir destek sayfası."
+    }
+  },
+  "developer": {
+    "name": "Ömer Süsin",
+    "handle": "omersusin",
+    "bio": {
+      "en": "Solo Android developer building local-first utilities, mostly from a phone and a lot of Termux sessions.",
+      "tr": "Çoğunlukla bir telefondan ve bolca Termux oturumundan yerel öncelikli yardımcı araçlar geliştiren tek kişilik Android geliştiricisi."
+    }
+  },
+  "developerSocials": [
+    {
+      "id": "github",
+      "label": "GitHub",
+      "handle": "@omersusin",
+      "url": "https://github.com/omersusin"
+    },
+    {
+      "id": "instagram",
+      "label": "Instagram",
+      "handle": "@omersusin",
+      "url": "https://www.instagram.com/omersusin/"
+    },
+    {
+      "id": "x",
+      "label": "X",
+      "handle": "@Omersusin",
+      "url": "https://x.com/Omersusin"
+    },
+    {
+      "id": "telegram",
+      "label": "Telegram",
+      "handle": "@OM3RSUSIN",
+      "url": "https://t.me/OM3RSUSIN"
+    }
+  ],
+  "payments": [
+    {
+      "id": "github-sponsors",
+      "title": "GitHub Sponsors",
+      "description": {
+        "en": "Support ongoing work through GitHub Sponsors.",
+        "tr": "Devam eden çalışmayı GitHub Sponsors üzerinden destekleyin."
+      },
+      "url": "https://github.com/sponsors/omersusin",
+      "action": {
+        "en": "Open GitHub Sponsors",
+        "tr": "GitHub Sponsors sayfasını aç"
+      }
+    },
+    {
+      "id": "bmc",
+      "title": "Buy Me a Coffee",
+      "description": {
+        "en": "Leave a small one-off tip for the developer.",
+        "tr": "Geliştiriciye küçük bir tek seferlik bahşiş bırakın."
+      },
+      "url": "https://buymeacoffee.com/omersusin",
+      "action": {
+        "en": "Open Buy Me a Coffee",
+        "tr": "Buy Me a Coffee sayfasını aç"
+      }
+    }
+  ],
+  "crypto": [
+    {
+      "id": "btc",
+      "symbol": "BTC",
+      "name": "Bitcoin",
+      "network": "Bitcoin",
+      "badge": "BTC · Bitcoin",
+      "address": "bc1qnfn0x78v0nmsfxq2hz7zyy4v84khmsa525cjx0",
+      "addressType": {
+        "en": "Bitcoin native SegWit",
+        "tr": "Bitcoin yerel SegWit"
+      },
+      "warning": {
+        "en": "Send only BTC on the Bitcoin network.",
+        "tr": "Yalnızca Bitcoin ağında BTC gönderin."
+      }
+    },
+    {
+      "id": "ltc",
+      "symbol": "LTC",
+      "name": "Litecoin",
+      "network": "Litecoin",
+      "badge": "LTC · Litecoin",
+      "address": "ltc1q60wn39racmkuagfe6lmn0gsx3hat859lvlvzxp",
+      "addressType": {
+        "en": "Litecoin native SegWit",
+        "tr": "Litecoin yerel SegWit"
+      },
+      "warning": {
+        "en": "Send only LTC on the Litecoin network.",
+        "tr": "Yalnızca Litecoin ağında LTC gönderin."
+      }
+    },
+    {
+      "id": "eth",
+      "symbol": "ETH / EVM",
+      "name": "Ethereum / EVM",
+      "network": "EVM",
+      "badge": "ETH · EVM",
+      "address": "0xa4A6fa25ad919dD597c8660BAD4C67bCd92a8f92",
+      "addressType": {
+        "en": "Shared EVM address",
+        "tr": "Ortak EVM adresi"
+      },
+      "networks": [
+        "Ethereum",
+        "Arbitrum",
+        "Optimism",
+        "Base",
+        "Polygon",
+        "BNB Smart Chain"
+      ],
+      "warning": {
+        "en": "Send only on an EVM-compatible network: Ethereum, Arbitrum, Optimism, Base, Polygon or BNB Smart Chain. Never send BTC, LTC, XMR, TRX or SOL here.",
+        "tr": "Yalnızca EVM uyumlu bir ağda gönderin: Ethereum, Arbitrum, Optimism, Base, Polygon veya BNB Smart Chain. Buraya asla BTC, LTC, XMR, TRX veya SOL göndermeyin."
+      }
+    },
+    {
+      "id": "xmr",
+      "symbol": "XMR",
+      "name": "Monero",
+      "network": "Monero",
+      "badge": "XMR · Monero",
+      "address": "4AWxrLJRLEzfj4xMw9LLm8ZpgRmR7NfxHEsppP15gbrKaJeqXL9cqKmhExGQBTRonLizpTFW9NgneKTD7ERNBxLePzQGX5v",
+      "addressType": {
+        "en": "Monero mainnet",
+        "tr": "Monero ana ağı"
+      },
+      "warning": {
+        "en": "Send only XMR on the Monero network.",
+        "tr": "Yalnızca Monero ağında XMR gönderin."
+      }
+    },
+    {
+      "id": "trx",
+      "symbol": "TRX",
+      "name": "TRON",
+      "network": "TRON",
+      "badge": "TRX · TRON",
+      "address": "TTLUecNEirNsfqA2Ry2V9QBx75kvLYzUzH",
+      "addressType": {
+        "en": "TRON mainnet",
+        "tr": "TRON ana ağı"
+      },
+      "warning": {
+        "en": "Send only TRX on the TRON network.",
+        "tr": "Yalnızca TRON ağında TRX gönderin."
+      }
+    },
+    {
+      "id": "sol",
+      "symbol": "SOL",
+      "name": "Solana",
+      "network": "Solana",
+      "badge": "SOL · Solana",
+      "address": "2e6viUEL58J2q4MewDwhqASYWZeFDcjeDD55PWZXDh9L",
+      "addressType": {
+        "en": "Solana mainnet",
+        "tr": "Solana ana ağı"
+      },
+      "warning": {
+        "en": "Send only SOL on the Solana network.",
+        "tr": "Yalnızca Solana ağında SOL gönderin."
+      }
+    }
+  ],
+  "projects": {
+    "geckorium": {
+      "name": "Geckorium",
+      "tagline": {
+        "en": "Local-first browser data transfer for Android.",
+        "tr": "Android için yerel öncelikli tarayıcı verisi aktarımı."
+      },
+      "description": {
+        "en": "Move bookmarks, history, open tabs, extensions and site sessions between installed browsers on your device. No cloud upload, no account, no tracking.",
+        "tr": "Yer imlerini, geçmişi, açık sekmeleri, uzantıları ve site oturumlarını cihazındaki yüklü tarayıcılar arasında taşı. Bulut yüklemesi, hesap veya izleme yok."
+      },
+      "repo": "https://github.com/omersusin/Geckorium",
+      "issues": "https://github.com/omersusin/Geckorium/issues",
+      "channel": {
+        "label": {
+          "en": "Telegram channel",
+          "tr": "Telegram kanalı"
+        },
+        "url": "https://t.me/Geckorium"
+      },
+      "group": {
+        "label": {
+          "en": "Telegram group",
+          "tr": "Telegram grubu"
+        },
+        "url": "https://t.me/GeckoriumChat"
+      }
+    }
+  },
+  "general": {
+    "title": {
+      "en": "Support independent tools",
+      "tr": "Bağımsız araçları destekle"
+    },
+    "description": {
+      "en": "Support my open-source work on GitHub or with crypto. Pick a project link below for project-specific community channels.",
+      "tr": "Açık kaynak çalışmalarımı GitHub veya kripto ile destekleyin. Projeye özel topluluk kanalları için aşağıdaki proje bağlantılarına bakın."
+    }
+  },
+  "ui": {
+    "skip": {
+      "en": "Skip to content",
+      "tr": "İçeriğe geç"
+    },
+    "languageToggle": {
+      "en": "Türkçe",
+      "tr": "English"
+    },
+    "languageToggleAria": {
+      "en": "Switch to Turkish",
+      "tr": "İngilizceye geç"
+    },
+    "themeAuto": {
+      "en": "Theme: auto",
+      "tr": "Tema: otomatik"
+    },
+    "themeLight": {
+      "en": "Theme: light",
+      "tr": "Tema: açık"
+    },
+    "themeDark": {
+      "en": "Theme: dark",
+      "tr": "Tema: koyu"
+    },
+    "themeToggleAria": {
+      "en": "Change color theme. Current: {theme}",
+      "tr": "Renk temasını değiştir. Şu an: {theme}"
+    },
+    "headerTag": {
+      "en": "Support desk",
+      "tr": "Destek masası"
+    },
+    "supporting": {
+      "en": "Supporting {project}",
+      "tr": "{project} desteği"
+    },
+    "generalLabel": {
+      "en": "Independent projects",
+      "tr": "Bağımsız projeler"
+    },
+    "backToGeneral": {
+      "en": "General support",
+      "tr": "Genel destek"
+    },
+    "supportHeading": {
+      "en": "Ways to support",
+      "tr": "Destek yolları"
+    },
+    "supportLead": {
+      "en": "Direct support helps keep these tools maintained and free of ads or tracking.",
+      "tr": "Doğrudan destek, bu araçların bakımını sürdürmeyi ve reklamsız, izlemesiz kalmasını sağlar."
+    },
+    "paymentsHeading": {
+      "en": "Direct support",
+      "tr": "Doğrudan destek"
+    },
+    "cryptoHeading": {
+      "en": "Crypto",
+      "tr": "Kripto"
+    },
+    "cryptoLead": {
+      "en": "Send only the matching asset on the listed network. Copy the address or scan the locally generated QR code.",
+      "tr": "Yalnızca eşleşen varlığı listelenen ağda gönderin. Adresi kopyalayın veya cihazda oluşturulan QR kodunu tarayın."
+    },
+    "addressLabel": {
+      "en": "Address",
+      "tr": "Adres"
+    },
+    "networksLabel": {
+      "en": "Supported networks",
+      "tr": "Desteklenen ağlar"
+    },
+    "wrongChain": {
+      "en": "Wrong-chain transfers can be lost permanently.",
+      "tr": "Yanlış ağa yapılan aktarımlar kalıcı olarak kaybolabilir."
+    },
+    "copy": {
+      "en": "Copy address",
+      "tr": "Adresi kopyala"
+    },
+    "copied": {
+      "en": "Address copied",
+      "tr": "Adres kopyalandı"
+    },
+    "copyFailed": {
+      "en": "Copy failed. Select the address manually.",
+      "tr": "Kopyalama başarısız. Adresi elle seçin."
+    },
+    "showQr": {
+      "en": "Show QR",
+      "tr": "QR göster"
+    },
+    "hideQr": {
+      "en": "Hide QR",
+      "tr": "QR gizle"
+    },
+    "qrAria": {
+      "en": "QR code for the {name} address on {network}",
+      "tr": "{network} ağındaki {name} adresi için QR kod"
+    },
+    "opensNew": {
+      "en": "opens in a new tab",
+      "tr": "yeni sekmede açılır"
+    },
+    "projectLinks": {
+      "en": "Project links",
+      "tr": "Proje bağlantıları"
+    },
+    "repo": {
+      "en": "Source code",
+      "tr": "Kaynak kodu"
+    },
+    "issues": {
+      "en": "Issues and bug reports",
+      "tr": "Sorunlar ve hata bildirimleri"
+    },
+    "communityHeading": {
+      "en": "Community",
+      "tr": "Topluluk"
+    },
+    "routingNote": {
+      "en": "For bugs, logs or project questions, use GitHub Issues or the project Telegram group, not personal DMs.",
+      "tr": "Hatalar, günlükler veya proje soruları için kişisel mesajlar yerine GitHub Issues veya proje Telegram grubunu kullanın."
+    },
+    "developerHeading": {
+      "en": "Developer",
+      "tr": "Geliştirici"
+    },
+    "developerSocials": {
+      "en": "Elsewhere online",
+      "tr": "Diğer çevrimiçi hesaplar"
+    },
+    "otherProjects": {
+      "en": "Project index",
+      "tr": "Proje dizini"
+    },
+    "loading": {
+      "en": "Loading support options…",
+      "tr": "Destek seçenekleri yükleniyor…"
+    },
+    "error": {
+      "en": "Could not load support options. Refresh the page or open the configuration file directly.",
+      "tr": "Destek seçenekleri yüklenemedi. Sayfayı yenileyin veya yapılandırma dosyasını doğrudan açın."
+    },
+    "retry": {
+      "en": "Retry",
+      "tr": "Yeniden dene"
+    },
+    "privacy": {
+      "en": "This page has no analytics, ads or third-party requests. GitHub Pages receives standard web request data under GitHub's privacy statement.",
+      "tr": "Bu sayfada analiz, reklam veya üçüncü taraf isteği yoktur. GitHub Pages, GitHub gizlilik bildirimi kapsamında standart web isteği verilerini alır."
+    },
+    "license": {
+      "en": "MIT License",
+      "tr": "MIT Lisansı"
+    }
+  }
+}

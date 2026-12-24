@@ -43,4 +43,54 @@ class FirefoxStorageReaderTest {
         val prefs = "user_pref(\"extensions.webextensions.uuids\", \"{}\");"
         assertTrue(FirefoxStorageReader.parseExtensionUuidMap(prefs).isEmpty())
     }
+
+    @Test
+    fun selectsStorageLocalSiblingInsteadOfCacheOnlyDatabase() {
+        val uuid = "d8d20b79-fe64-4a2e-86fd-eea881650abd"
+        val base = "/profile/storage/default"
+        val cacheDir = "$base/moz-extension+++$uuid"
+        val dataDir = "$base/moz-extension+++$uuid^userContextId=4294967295"
+        val otherDir = "$base/moz-extension+++f01f750f-9cb7-4299-8e3b-ec58991198bc"
+
+        val candidates = FirefoxStorageReader.idbCandidateDirs(
+            listOf(cacheDir, dataDir, otherDir),
+            uuid
+        )
+        assertEquals(2, candidates.size)
+        assertTrue(candidates.contains(cacheDir))
+        assertTrue(candidates.contains(dataDir))
+
+        val cacheIdb = "$cacheDir/idb"
+        val dataIdb = "$dataDir/idb"
+        val values = mapOf(
+            cacheIdb to emptyMap<String, Any?>(),
+            dataIdb to mapOf("filters" to "storage-local-data")
+        )
+        val selected = FirefoxStorageReader.selectStorageLocalIdb(
+            listOf(cacheIdb, dataIdb)
+        ) { values[it] }
+
+        assertEquals(dataIdb, selected?.first)
+        assertEquals("storage-local-data", selected?.second?.get("filters"))
+    }
+
+    @Test
+    fun skipsCacheOnlyDatabaseAndReturnsNullWhenNoStorageLocalExists() {
+        val cacheIdb = "/profile/storage/default/moz-extension+++uuid/idb"
+        val selected = FirefoxStorageReader.selectStorageLocalIdb(
+            listOf(cacheIdb)
+        ) { emptyMap() }
+        assertEquals(null, selected)
+
+        // Reordering the valid sibling still lets selectStorageLocalIdb find it.
+        val reversed = FirefoxStorageReader.selectStorageLocalIdb(
+            listOf(cacheIdb, "/profile/storage/default/moz-extension+++uuid^userContextId=1/idb")
+        ) { dir ->
+            when {
+                dir.endsWith("^userContextId=1/idb") -> mapOf("key" to 1)
+                else -> null
+            }
+        }
+        assertTrue(reversed?.first?.endsWith("^userContextId=1/idb") == true)
+    }
 }

@@ -364,7 +364,7 @@
     <string name="core_target_no_extension_ui_build">%1$s may block extension installs depending on its build. An extension-capable Chromium build supports extension store packages, CRX files, and unpacked extensions.</string>
     <string name="core_extensions_none_found">No source extensions were found.</string>
     <string name="core_extensions_inventoried">%1$s source extension(s) were inventoried. Store links and source data paths are in the extension report; Gecko to Chromium also runs the storage bridge.</string>
-    <string name="core_extensions_already_installed">%1$s extension(s) are already installed in the target; their store links are hidden and matching settings are converted when data is available.</string>
+    <string name="core_extensions_already_installed">%1$s extension(s) are already installed in the target; their store links are hidden; matching settings are merged only for missing keys and existing target settings are preserved.</string>
     <string name="core_extensions_selected">%1$s of %2$s extension(s) are selected for transfer.</string>
     <string name="core_extensions_ineligible">%1$s extension(s) are not eligible on this pair; read the reason in the extension report.</string>
     <string name="core_extensions_none_inventory">No source extensions were found to inventory.</string>
@@ -475,4 +475,9 @@
     <string name="core_cross_engine_error">Cross-engine transfer error: %1$s</string>
     <string name="core_webview_migration_error">WebView transfer error: %1$s</string>
     <string name="result_backup_saved">Target backup saved on this device. Use Restore backup if needed.</string>
+    <string name="core_ext_installed_merged">%1$s: already installed in target; imported %2$s new setting(s); preserved %3$s existing target setting(s)</string>
+    <string name="core_ext_installed_preserved">%1$s: already installed in target; existing settings preserved; no new settings imported</string>
+    <string name="core_ext_merge_imported_preserved">%1$s: imported %2$s new setting(s); preserved %3$s existing target setting(s)</string>
+    <string name="core_ext_preserved_no_new">%1$s: existing target settings preserved; no new keys to import</string>
+    <string name="core_ext_store_lookup_blocked">%1$s: store lookup was blocked for %2$s; open manual search to choose the extension</string>
 </resources>

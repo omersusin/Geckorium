@@ -1519,7 +1519,8 @@ class CrossEngineMigrator(private val context: Context) {
                 imported = storageImport.imported,
                 noData = storageImport.noData,
                 failed = storageImport.failed,
-                warning = storageImport.warning
+                warning = storageImport.warning,
+                existingPreserved = storageImport.existingPreserved
             )
             return BridgeOutcome(
                 sourceName = ext.name,
@@ -1533,8 +1534,16 @@ class CrossEngineMigrator(private val context: Context) {
             )
         }
 
-        val store = ExtensionBridge.resolveStore(ext.name)
-            ?: run {
+        val store = when (val resolved = ExtensionBridge.resolveStore(ext.name)) {
+            is StoreResolution.Found -> resolved.match
+            is StoreResolution.Blocked -> {
+                val searchUrl = ExtensionBridge.storeSearchUrl(ext.name)
+                return BridgeOutcome(
+                    ext.name, "", ext.name, searchUrl, 0, null,
+                    warning = ExtensionOutcomeMessages.lookupBlockedWarning(targetLabel)
+                )
+            }
+            StoreResolution.NotFound -> {
                 // Equivalent add-ons sometimes use a different store title.
                 // Keep the search URL in the report and open it with the
                 // other store pages after the target tab restore.
@@ -1544,6 +1553,7 @@ class CrossEngineMigrator(private val context: Context) {
                     warning = ExtensionOutcomeMessages.unmatchedWarning(targetLabel)
                 )
             }
+        }
 
         val storageImport = importFirefoxStorage(
             sourceGecko, targetChromium, targetPkg, ext, store.id, warnings
@@ -1582,7 +1592,8 @@ class CrossEngineMigrator(private val context: Context) {
         val imported: Int,
         val warning: String? = null,
         val noData: Boolean = false,
-        val failed: Boolean = false
+        val failed: Boolean = false,
+        val existingPreserved: Int = 0
     )
 
     /**
@@ -1625,16 +1636,21 @@ class CrossEngineMigrator(private val context: Context) {
             targetName = ext.name,
             values = storage.values,
             source = storage.source,
-            cacheDir = cacheRoot
+            cacheDir = cacheRoot,
+            preserveExisting = true
         ) ?: return StorageImport(
             imported = 0,
             warning = "storage conversion produced no values",
             failed = true
         )
+        val preservedOnly = result.valuesImported == 0 &&
+            result.existingPreserved > 0 &&
+            result.warning == "existing target settings preserved; no new keys to import"
         return StorageImport(
             imported = result.valuesImported,
             warning = result.warning,
-            failed = result.warning != null && result.valuesImported == 0
+            failed = result.warning != null && result.valuesImported == 0 && !preservedOnly,
+            existingPreserved = result.existingPreserved
         )
     }
 

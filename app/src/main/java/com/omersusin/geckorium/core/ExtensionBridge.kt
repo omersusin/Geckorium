@@ -7,7 +7,9 @@ import org.iq80.leveldb.impl.Iq80DBFactory
 import org.iq80.leveldb.Options
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
@@ -28,6 +30,12 @@ import java.util.Locale
  * installs require a user gesture. Downloaded packages stay app-private;
  * sharing or exporting them is an explicit user action.
  */
+internal sealed interface StoreResolution {
+    data class Found(val match: ExtensionBridge.StoreMatch) : StoreResolution
+    data class Blocked(val reason: String) : StoreResolution
+    data object NotFound : StoreResolution
+}
+
 internal object ExtensionBridge {
 
     data class StoreMatch(
@@ -36,13 +44,36 @@ internal object ExtensionBridge {
         val storeUrl: String
     )
 
+    sealed interface SearchClassification {
+        data class Candidates(val ids: List<String>) : SearchClassification
+        data object NoResults : SearchClassification
+        data class Blocked(val reason: String) : SearchClassification
+    }
+
+    private val WELL_KNOWN_STORE_MATCHES: Map<String, StoreMatch> = listOf(
+        Triple(
+            "I still don't care about cookies",
+            "edibdbjcniadpccecjdfdjjppcpchdlm",
+            "I still don't care about cookies"
+        ),
+        Triple("Dark Reader", "eimadpbcbfnmbkopoojfekhnkhdbieeh", "Dark Reader"),
+        Triple("Privacy Badger", "pkehgijcmpdhfbdbbnkijodmdjhbjlgp", "Privacy Badger")
+    ).associate { (sourceName, id, title) ->
+        normalizeName(sourceName) to StoreMatch(
+            id = id,
+            name = title,
+            storeUrl = "https://chromewebstore.google.com/detail/$id"
+        )
+    }
+
     data class ImportResult(
         val targetId: String,
         val targetName: String,
         val valuesImported: Int,
         val source: String,
         val crxPath: String? = null,
-        val warning: String? = null
+        val warning: String? = null,
+        val existingPreserved: Int = 0
     )
 
     private const val UA =
@@ -51,18 +82,71 @@ internal object ExtensionBridge {
 
     /**
      * Find the Chrome Web Store counterpart by name. DuckDuckGo's HTML search
-     * is used instead of the store's JS-only search endpoint.
+     * is used instead of the store's JS-only search endpoint. Anti-bot pages
+     * and empty responses are reported as blocked rather than "no match".
      */
-    suspend fun resolveStore(name: String): StoreMatch? {
-        if (name.isBlank()) return null
+    suspend fun resolveStore(name: String): StoreResolution {
+        if (name.isBlank()) return StoreResolution.NotFound
+        val fallback = fallbackStoreMatch(name)
         val query = "site:chromewebstore.google.com/detail \"$name\""
         val encoded = try {
             URLEncoder.encode(query, "UTF-8")
         } catch (_: Exception) {
             query.replace(" ", "+")
         }
-        val html = httpText("https://html.duckduckgo.com/html/?q=$encoded") ?: return null
+        val response = httpTextResult("https://html.duckduckgo.com/html/?q=$encoded")
+        val classification = if (response == null) {
+            SearchClassification.Blocked("network")
+        } else {
+            classifyStoreSearch(response.code, response.body)
+        }
+        if (classification is SearchClassification.Blocked) {
+            return resolutionForBlockedSearch(name, classification.reason)
+        }
+        if (classification is SearchClassification.Candidates) {
+            var titleFailures = 0
+            for (id in classification.ids.take(8)) {
+                val storeUrl = "https://chromewebstore.google.com/detail/$id"
+                val title = storeTitle(id)
+                if (title == null) {
+                    titleFailures++
+                    continue
+                }
+                if (namesMatch(name, title)) {
+                    return StoreResolution.Found(StoreMatch(id, title, storeUrl))
+                }
+            }
+            if (titleFailures > 0 && titleFailures == classification.ids.take(8).size) {
+                return resolutionForBlockedSearch(name, "store-page-unavailable")
+            }
+        }
+        fallback?.let { return StoreResolution.Found(it) }
+        // Never fall back to the first search hit: a wrong extension ID would
+        // write Firefox data into another extension's LevelDB, which is worse
+        // than reporting that no counterpart was found.
+        return StoreResolution.NotFound
+    }
 
+    internal fun classifyStoreSearch(code: Int, body: String): SearchClassification {
+        if (code != 200) return SearchClassification.Blocked("http-$code")
+        if (body.isBlank()) return SearchClassification.Blocked("empty")
+        val lower = body.lowercase(Locale.US)
+        if (lower.contains("anomaly.js") ||
+            lower.contains("challenge-form") ||
+            lower.contains("captcha") ||
+            lower.contains("unusual traffic")
+        ) {
+            return SearchClassification.Blocked("anti-bot")
+        }
+        val ids = extractStoreIds(body)
+        if (ids.isNotEmpty()) return SearchClassification.Candidates(ids)
+        if (lower.contains("no results") || lower.contains("result__a")) {
+            return SearchClassification.NoResults
+        }
+        return SearchClassification.Blocked("unexpected-page")
+    }
+
+    internal fun extractStoreIds(html: String): List<String> {
         val ids = LinkedHashSet<String>()
         for (match in Regex("uddg=([^&\"']+)").findAll(html)) {
             val url = try {
@@ -76,19 +160,15 @@ internal object ExtensionBridge {
             .findAll(html)) {
             extensionIdFromUrl(match.value)?.let { ids.add(it) }
         }
-
-        for (id in ids.take(8)) {
-            val storeUrl = "https://chromewebstore.google.com/detail/$id"
-            val title = storeTitle(id) ?: continue
-            if (namesMatch(name, title)) {
-                return StoreMatch(id, title, storeUrl)
-            }
-        }
-        // Never fall back to the first search hit: a wrong extension ID would
-        // write Firefox data into another extension's LevelDB, which is worse
-        // than reporting that no counterpart was found.
-        return null
+        return ids.toList()
     }
+
+    internal fun fallbackStoreMatch(name: String): StoreMatch? =
+        WELL_KNOWN_STORE_MATCHES[normalizeName(name)]
+
+    internal fun resolutionForBlockedSearch(name: String, reason: String): StoreResolution =
+        fallbackStoreMatch(name)?.let { StoreResolution.Found(it) }
+            ?: StoreResolution.Blocked(reason)
 
     /** Open the store's own search when there is no exact name match. */
     fun storeSearchUrl(name: String): String {
@@ -106,7 +186,10 @@ internal object ExtensionBridge {
     }
 
     private fun storeTitle(id: String): String? {
-        val html = httpText("https://chromewebstore.google.com/detail/$id?hl=en") ?: return null
+        val result = httpTextResult("https://chromewebstore.google.com/detail/$id?hl=en")
+            ?: return null
+        if (result.code != 200) return null
+        val html = result.body
         Regex("<title>(.*?)</title>", RegexOption.DOT_MATCHES_ALL)
             .find(html)?.groupValues?.get(1)
             ?.let { raw ->
@@ -130,7 +213,7 @@ internal object ExtensionBridge {
         return overlap >= maxOf(1, minOf(at.size, bt.size) / 2)
     }
 
-    private fun normalizeName(value: String): String = value
+    internal fun normalizeName(value: String): String = value
         .lowercase(Locale.US)
         .replace(Regex("[^a-z0-9]+"), " ")
         .replace(
@@ -223,7 +306,8 @@ internal object ExtensionBridge {
         targetName: String,
         values: Map<String, Any?>,
         source: String,
-        cacheDir: File
+        cacheDir: File,
+        preserveExisting: Boolean = true
     ): ImportResult? {
         if (values.isEmpty()) return null
         val targetDir = "$targetProfileDir/Local Extension Settings/$targetId"
@@ -297,19 +381,26 @@ internal object ExtensionBridge {
             }
 
             var imported = 0
+            var existingPreserved = 0
             var warning: String? = null
             try {
+                val plan = ExtensionStorageMerge.plan(
+                    values = values,
+                    preserveExisting = preserveExisting
+                ) { key ->
+                    db.get(key.toByteArray(StandardCharsets.UTF_8)) != null
+                }
+                existingPreserved = plan.existingPreserved
                 val batch = db.createWriteBatch()
                 try {
-                    for ((key, value) in values) {
-                        if (key.isBlank()) continue
+                    for ((key, value) in plan.toImport) {
                         batch.put(
                             key.toByteArray(StandardCharsets.UTF_8),
                             jsonString(value).toByteArray(StandardCharsets.UTF_8)
                         )
                         imported++
                     }
-                    db.write(batch)
+                    if (imported > 0) db.write(batch)
                 } finally {
                     try { batch.close() } catch (_: Exception) {}
                 }
@@ -324,8 +415,16 @@ internal object ExtensionBridge {
 
             if (imported == 0) {
                 return ImportResult(
-                    targetId, targetName, 0, source,
-                    warning = warning ?: "Extension data conversion produced no values."
+                    targetId = targetId,
+                    targetName = targetName,
+                    valuesImported = 0,
+                    source = source,
+                    warning = warning ?: if (existingPreserved > 0) {
+                        "existing target settings preserved; no new keys to import"
+                    } else {
+                        "Extension data conversion produced no values."
+                    },
+                    existingPreserved = existingPreserved
                 )
             }
 
@@ -376,7 +475,13 @@ internal object ExtensionBridge {
                 targetName = targetName,
                 valuesImported = imported,
                 source = source,
-                warning = warning
+                warning = warning ?: if (existingPreserved > 0) {
+                    "imported $imported new setting(s); preserved $existingPreserved " +
+                        "existing target setting(s)"
+                } else {
+                    null
+                },
+                existingPreserved = existingPreserved
             )
         } catch (e: CancellationException) {
             throw e
@@ -404,34 +509,50 @@ internal object ExtensionBridge {
         else -> JSONObject.quote(value.toString())
     }
 
-    private fun httpText(url: String): String? {
-        val conn = open(url) ?: return null
+    private data class HttpTextResult(val code: Int, val body: String)
+
+    private fun httpTextResult(url: String): HttpTextResult? {
+        val conn = try {
+            URL(url).openConnection() as HttpURLConnection
+        } catch (_: Exception) {
+            return null
+        }
+        conn.instanceFollowRedirects = true
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 25_000
+        conn.requestMethod = "GET"
+        conn.setRequestProperty("User-Agent", UA)
+        conn.setRequestProperty("Accept", "*/*")
+        conn.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
         return try {
-            val bytes = conn.inputStream.use { input ->
-                val chunks = mutableListOf<ByteArray>()
-                val buffer = ByteArray(32 * 1024)
-                var total = 0
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    total += n
-                    if (total > 2 * 1024 * 1024) return@use null
-                    chunks.add(buffer.copyOf(n))
-                }
-                val all = ByteArray(total)
-                var offset = 0
-                for (chunk in chunks) {
-                    chunk.copyInto(all, offset)
-                    offset += chunk.size
-                }
-                all
-            } ?: return null
-            String(bytes, StandardCharsets.UTF_8)
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = if (stream == null) {
+                ""
+            } else {
+                stream.use { input -> readLimitedText(input, 2 * 1024 * 1024) }
+                    ?: return null
+            }
+            HttpTextResult(code, body)
         } catch (_: Exception) {
             null
         } finally {
             try { conn.disconnect() } catch (_: Exception) {}
         }
+    }
+
+    private fun readLimitedText(input: InputStream, maxBytes: Int): String? {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(32 * 1024)
+        var total = 0
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) break
+            total += n
+            if (total > maxBytes) return null
+            out.write(buffer, 0, n)
+        }
+        return out.toString(Charsets.UTF_8.name())
     }
 
     private fun open(url: String): HttpURLConnection? {

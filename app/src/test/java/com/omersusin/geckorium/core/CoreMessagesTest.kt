@@ -17,6 +17,57 @@ class CoreMessagesTest {
     }
 
     @Test
+    fun installedMergeOutcomeMapsCountsAndPreservedPolicy() {
+        val raw = "uBlock Origin: " + ExtensionOutcomeMessages.installedWarning(
+            imported = 5,
+            noData = false,
+            failed = false,
+            warning = null,
+            existingPreserved = 10
+        )
+        val message = CoreMessages.parse(raw).filterIsInstance<CoreSegment.Message>().single()
+        assertEquals(CoreMessageId.EXT_INSTALLED_MERGED, message.id)
+        assertEquals(listOf("uBlock Origin", "5", "10"), message.args)
+    }
+
+    @Test
+    fun installedPreservedOnlyOutcomeMapsToStableId() {
+        val raw = "uBlock Origin: " + ExtensionOutcomeMessages.installedWarning(
+            imported = 0,
+            noData = false,
+            failed = false,
+            warning = "existing target settings preserved; no new keys to import",
+            existingPreserved = 42
+        )
+        val message = CoreMessages.parse(raw).filterIsInstance<CoreSegment.Message>().single()
+        assertEquals(CoreMessageId.EXT_INSTALLED_PRESERVED, message.id)
+        assertEquals(listOf("uBlock Origin"), message.args)
+    }
+
+    @Test
+    fun storeLookupBlockedMapsToStableId() {
+        val raw = "Some Extension: " + ExtensionOutcomeMessages.lookupBlockedWarning("Bare Browser")
+        val message = CoreMessages.parse(raw).filterIsInstance<CoreSegment.Message>().single()
+        assertEquals(CoreMessageId.EXT_STORE_LOOKUP_BLOCKED, message.id)
+        assertEquals(listOf("Some Extension", "Bare Browser"), message.args)
+    }
+
+    @Test
+    fun storePathPreservedMergeMessagesMapToStableIds() {
+        val merged = CoreMessages.parse(
+            "Some Extension: imported 3 new setting(s); preserved 4 existing target setting(s)"
+        ).filterIsInstance<CoreSegment.Message>().single()
+        assertEquals(CoreMessageId.EXT_MERGE_IMPORTED_PRESERVED, merged.id)
+        assertEquals(listOf("Some Extension", "3", "4"), merged.args)
+
+        val preserved = CoreMessages.parse(
+            "Some Extension: existing target settings preserved; no new keys to import"
+        ).filterIsInstance<CoreSegment.Message>().single()
+        assertEquals(CoreMessageId.EXT_PRESERVED_NO_NEW, preserved.id)
+        assertEquals(listOf("Some Extension"), preserved.args)
+    }
+
+    @Test
     fun unmatchedExtensionUsesTargetNameAndStableId() {
         val raw = "Some Extension: " + ExtensionOutcomeMessages.unmatchedWarning("Bare Browser")
         val message = CoreMessages.parse(raw).filterIsInstance<CoreSegment.Message>().single()

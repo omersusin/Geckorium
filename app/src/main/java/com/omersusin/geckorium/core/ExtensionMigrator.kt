@@ -406,7 +406,8 @@ internal object ExtensionMigrator {
         if (matched.isNotEmpty()) {
             warnings.add(
                 "${matched.size} extension(s) are already installed in the target; their store " +
-                    "links are hidden; matching settings are converted when data is available."
+                    "links are hidden; matching settings are merged only for missing keys and " +
+                    "existing target settings are preserved."
             )
         }
         if (targetEngine == BrowserType.CHROMIUM) {
@@ -502,7 +503,7 @@ th{background:#222} code{color:#ffcc80}.warn{color:#ffb74d}.ok{color:#81c784}
 <p class="warn">Firefox → Chromium: matching extension store entries are resolved, downloaded
 as CRX, and their storage.local values are converted to Chromium's LevelDB. The final
 <b>Add to ${escape(targetLabel)}</b> confirmation tap is required by the store. Extensions already installed in the target
-are skipped by the store bridge and only their settings are converted when data is available.</p>
+are skipped by the store bridge and only their missing settings keys are merged; existing target settings are preserved.</p>
 <p>Source: ${source.size} extension(s), target installed: ${target.size}, already in target: ${matches.values.count { it != null }}.</p>
 <p>Target match means the extension is already installed in the target browser. Extension store matching, CRX download and storage conversion are run separately for Firefox → Chromium.</p>
 <table><thead><tr><th>Name</th><th>ID</th><th>Version</th><th>Installed in target</th><th>Eligibility</th><th>Store</th><th>Source data paths</th></tr></thead>

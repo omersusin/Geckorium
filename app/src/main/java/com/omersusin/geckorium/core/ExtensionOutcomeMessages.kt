@@ -11,12 +11,21 @@ object ExtensionOutcomeMessages {
         imported: Int,
         noData: Boolean,
         failed: Boolean,
-        warning: String?
+        warning: String?,
+        existingPreserved: Int = 0
     ): String = when {
         noData -> "already installed in the target; no transferable settings data"
 
         failed -> "already installed in the target; settings could not be imported" +
             (warning?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+
+        existingPreserved > 0 && imported > 0 ->
+            "already installed in the target; imported $imported new setting(s); " +
+                "preserved $existingPreserved existing target setting(s)"
+
+        existingPreserved > 0 ->
+            "already installed in the target; existing settings preserved; " +
+                "no new settings imported"
 
         imported == 0 -> "already installed in the target; no settings values were converted"
 
@@ -28,6 +37,9 @@ object ExtensionOutcomeMessages {
 
     fun unmatchedWarning(targetLabel: String): String =
         "no exact extension store match for $targetLabel; a store search page will open"
+
+    fun lookupBlockedWarning(targetLabel: String): String =
+        "store lookup was blocked for $targetLabel; open manual search to choose the extension"
 
     fun bridgeSummary(
         targetLabel: String,

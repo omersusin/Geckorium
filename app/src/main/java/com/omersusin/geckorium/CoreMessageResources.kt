@@ -57,7 +57,12 @@ internal fun coreMessageRes(id: CoreMessageId): Int = when (id) {
     CoreMessageId.EXT_INSTALLED_NO_DATA -> R.string.core_ext_installed_no_data
     CoreMessageId.EXT_SETTINGS_IMPORTED -> R.string.core_ext_settings_imported
     CoreMessageId.EXT_SETTINGS_IMPORT_FAILED -> R.string.core_ext_settings_import_failed
+    CoreMessageId.EXT_INSTALLED_MERGED -> R.string.core_ext_installed_merged
+    CoreMessageId.EXT_INSTALLED_PRESERVED -> R.string.core_ext_installed_preserved
+    CoreMessageId.EXT_MERGE_IMPORTED_PRESERVED -> R.string.core_ext_merge_imported_preserved
+    CoreMessageId.EXT_PRESERVED_NO_NEW -> R.string.core_ext_preserved_no_new
     CoreMessageId.EXT_NO_STORE_MATCH -> R.string.core_ext_no_store_match
+    CoreMessageId.EXT_STORE_LOOKUP_BLOCKED -> R.string.core_ext_store_lookup_blocked
     CoreMessageId.EXT_CRX_CACHED -> R.string.core_ext_crx_cached
     CoreMessageId.EXT_NO_STORAGE_DATA -> R.string.core_ext_no_storage_data
     CoreMessageId.EXT_BRIDGE_TIMEOUT -> R.string.core_ext_bridge_timeout

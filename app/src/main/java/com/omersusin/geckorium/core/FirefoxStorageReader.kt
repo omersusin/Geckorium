@@ -76,10 +76,15 @@ internal object FirefoxStorageReader {
         // Prefer IndexedDB because it is the live backend. Keep storage.js as
         // a fallback for old profiles and extensions not yet migrated.
         for (root in roots) {
-            val idbDir = findIdbDir(root, extensionId)
-            if (idbDir != null) {
-                val storage = readIdb(idbDir, cacheDir)
-                if (storage != null && storage.values.isNotEmpty()) return storage
+            val idbDirs = findIdbDirs(root, extensionId)
+            val selected = selectStorageLocalIdb(idbDirs) { idbDir ->
+                readIdbValues(idbDir, cacheDir)
+            }
+            if (selected != null) {
+                return Storage(
+                    values = selected.second,
+                    source = "${selected.first} (Firefox IndexedDB)"
+                )
             }
         }
 
@@ -112,29 +117,54 @@ internal object FirefoxStorageReader {
         return null
     }
 
-    private suspend fun findIdbDir(root: String, extensionId: String): String? {
-        val uuid = extensionUuid(root, extensionId)
+    /**
+     * Find every `moz-extension+++<uuid>*` sibling under the storage bases.
+     * Firefox can keep the extension's storage.local database in a sibling
+     * with `^userContextId=...` while another sibling only holds cache data,
+     * so callers must inspect all of them instead of stopping at the first.
+     */
+    internal fun idbCandidateDirs(storageDirs: List<String>, uuid: String): List<String> {
+        if (uuid.isBlank()) return emptyList()
+        val prefix = "moz-extension+++$uuid"
+        return storageDirs
+            .filter { it.substringAfterLast('/').startsWith(prefix) }
+            .sortedWith(
+                compareByDescending<String> {
+                    it.substringAfterLast('/').contains("^userContextId")
+                }.thenBy { it }
+            )
+    }
+
+    /**
+     * Probe candidates in order and return the first one whose SQLite database
+     * actually contains storage.local data. Cache-only databases return null
+     * or an empty map from [readValues] and are skipped.
+     */
+    internal fun selectStorageLocalIdb(
+        candidateIdbDirs: List<String>,
+        readValues: (String) -> Map<String, Any?>?
+    ): Pair<String, Map<String, Any?>>? {
+        for (idbDir in candidateIdbDirs) {
+            val values = readValues(idbDir) ?: continue
+            if (values.isNotEmpty()) return idbDir to values
+        }
+        return null
+    }
+
+    private suspend fun findIdbDirs(root: String, extensionId: String): List<String> {
         val bases = listOf("default", "permanent", "temporary")
             .map { "$root/storage/$it" }
+        val storageDirs = listStorageDirs(bases)
+        val out = LinkedHashSet<String>()
 
-        // Current Firefox: storage/<base>/moz-extension+++<uuid>. The UUID is
-        // stable per add-on but unrelated to the add-on ID (for example
-        // uBlock0@raymondhill.net -> d8d20b79-...). Resolve it through prefs.js.
-        if (!uuid.isNullOrBlank()) {
-            for (base in bases) {
-                val direct = "$base/moz-extension+++$uuid"
-                if (BrowserPaths.exists("$direct/idb")) return "$direct/idb"
-            }
-            // Some builds append ^userContextId=<n> or another origin suffix.
-            val dirs = listStorageDirs(bases)
-            for (dir in dirs) {
-                val name = dir.substringAfterLast('/')
-                if (name.startsWith("moz-extension+++$uuid")) return "$dir/idb"
-            }
+        val uuid = extensionUuid(root, extensionId)
+        for (dir in idbCandidateDirs(storageDirs, uuid.orEmpty())) {
+            val idb = "$dir/idb"
+            if (BrowserPaths.exists(idb)) out.add(idb)
         }
 
         // Legacy layout: moz-extension+++...^addonId=<url-encoded add-on id>.
-        for (dir in listStorageDirs(bases)) {
+        for (dir in storageDirs) {
             val encoded = dir.substringAfter("^addonId=", "")
             if (encoded.isEmpty()) continue
             val decoded = try {
@@ -142,9 +172,12 @@ internal object FirefoxStorageReader {
             } catch (_: Exception) {
                 encoded
             }
-            if (decoded == extensionId) return "$dir/idb"
+            if (decoded == extensionId) {
+                val idb = "$dir/idb"
+                if (BrowserPaths.exists(idb)) out.add(idb)
+            }
         }
-        return null
+        return out.toList()
     }
 
     private suspend fun listStorageDirs(bases: List<String>): List<String> {
@@ -218,7 +251,10 @@ internal object FirefoxStorageReader {
         }
     }
 
-    private suspend fun readIdb(idbDir: String, cacheDir: File): Storage? {
+    private suspend fun readIdbValues(
+        idbDir: String,
+        cacheDir: File
+    ): Map<String, Any?>? {
         val local = File(cacheDir, "firefox_idb_${System.currentTimeMillis()}")
         try {
             local.deleteRecursively()
@@ -235,16 +271,19 @@ internal object FirefoxStorageReader {
             ))
             if (!copied.success) return null
 
-            val dbFile = local.listFiles()
+            val dbFiles = local.listFiles()
                 ?.filter { it.isFile && it.name.endsWith(".sqlite", true) }
-                ?.maxByOrNull { it.length() }
-                ?: return null
+                ?.sortedByDescending { it.length() }
+                .orEmpty()
+            if (dbFiles.isEmpty()) return null
 
-            val values = readSqlite(dbFile) ?: return null
-            return Storage(
-                values = values,
-                source = "$idbDir/${dbFile.name} (Firefox IndexedDB)"
-            )
+            val merged = LinkedHashMap<String, Any?>()
+            for (dbFile in dbFiles) {
+                val values = readSqlite(dbFile) ?: continue
+                if (values.isEmpty()) continue
+                for ((key, value) in values) merged.putIfAbsent(key, value)
+            }
+            return merged.takeIf { it.isNotEmpty() }
         } catch (_: Exception) {
             return null
         } finally {

@@ -364,7 +364,7 @@
     <string name="core_target_no_extension_ui_build">%1$s derlemesine göre uzantı yüklemeyi engelleyebilir. Uzantı destekli bir Chromium derlemesi mağaza paketlerini, CRX dosyalarını ve paketlenmemiş uzantıları destekler.</string>
     <string name="core_extensions_none_found">Kaynak uzantı bulunamadı.</string>
     <string name="core_extensions_inventoried">%1$s kaynak uzantı listelendi. Mağaza bağlantıları ve kaynak veri yolları uzantı raporunda; Gecko\'dan Chromium\'a aktarımda depolama köprüsü de çalışır.</string>
-    <string name="core_extensions_already_installed">%1$s uzantı hedefte zaten kurulu; mağaza bağlantıları gizlendi ve veri varsa eşleşen ayarlar dönüştürülür.</string>
+    <string name="core_extensions_already_installed">%1$s uzantı hedefte zaten kurulu; mağaza bağlantıları gizlendi, eşleşen ayarlar yalnızca eksik anahtarlar için birleştirilir ve hedefteki mevcut ayarlar korunur.</string>
     <string name="core_extensions_selected">%2$s uzantıdan %1$s tanesi aktarım için seçildi.</string>
     <string name="core_extensions_ineligible">%1$s uzantı bu tarayıcı çiftinde aktarılamaz; nedenini uzantı raporunda okuyun.</string>
     <string name="core_extensions_none_inventory">Listelenecek kaynak uzantı bulunamadı.</string>
@@ -475,4 +475,9 @@
     <string name="core_cross_engine_error">Tarayıcılar arası aktarım hatası: %1$s</string>
     <string name="core_webview_migration_error">WebView aktarım hatası: %1$s</string>
     <string name="result_backup_saved">Hedef yedeği bu cihazda saklandı. Gerekirse Yedeği geri yükle\'yi kullanın.</string>
+    <string name="core_ext_installed_merged">%1$s: hedefte zaten kurulu; %2$s yeni ayar içe aktarıldı, hedefteki %3$s mevcut ayar korundu</string>
+    <string name="core_ext_installed_preserved">%1$s: hedefte zaten kurulu; mevcut ayarlar korundu, yeni ayar içe aktarılmadı</string>
+    <string name="core_ext_merge_imported_preserved">%1$s: %2$s yeni ayar içe aktarıldı, hedefteki %3$s mevcut ayar korundu</string>
+    <string name="core_ext_preserved_no_new">%1$s: hedefteki mevcut ayarlar korundu; içe aktarılacak yeni anahtar yok</string>
+    <string name="core_ext_store_lookup_blocked">%1$s: %2$s için mağaza araması engellendi; uzantıyı seçmek için elle aramayı açın</string>
 </resources>

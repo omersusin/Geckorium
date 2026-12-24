@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="24dp">
+
+        <View
+            android:layout_width="32dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:background="@drawable/bg_sheet_handle" />
+
+        <TextView
+            android:id="@+id/txtRecoveryTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="@string/recovery_title"
+            android:textAppearance="@style/TextAppearance.Geckorium.Headline"
+            android:textSize="24sp" />
+
+        <TextView
+            android:id="@+id/txtRecoveryBody"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/recovery_body"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/txtRecoveryDetail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_summary_strip"
+            android:padding="12dp"
+            android:textAppearance="@style/TextAppearance.Geckorium.Body"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRecoveryRestore"
+            style="@style/Widget.Geckorium.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:minHeight="48dp"
+            android:text="@string/recovery_restore"
+            app:icon="@drawable/ic_restore"
+            app:iconGravity="textStart" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRecoveryArchive"
+            style="@style/Widget.Geckorium.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minHeight="48dp"
+            android:text="@string/recovery_archive" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRecoveryLater"
+            style="@style/Widget.Geckorium.Button.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="48dp"
+            android:text="@string/recovery_later" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

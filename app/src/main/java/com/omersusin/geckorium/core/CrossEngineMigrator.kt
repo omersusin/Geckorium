@@ -331,6 +331,17 @@ class CrossEngineMigrator(private val context: Context) {
                 )
             }
 
+            val spaceError = checkFreeSpace(
+                sourceGecko?.let { it.profileDir ?: it.filesDir },
+                sourceChromium?.profileDir,
+                targetGecko?.let { it.profileDir ?: it.filesDir },
+                targetChromium?.profileDir
+            )
+            if (spaceError != null) {
+                journal.end(20)
+                return@withContext failWithLog(spaceError)
+            }
+
             emit(onProgress, 0, "Cross-engine", "Stopping browsers...", 10)
             // Browsers flush their live tab session and preferences from
             // onStop(); a plain force-stop loses the newest tabs. Pause the
@@ -735,6 +746,15 @@ class CrossEngineMigrator(private val context: Context) {
                     "No readable WebView data was found for the selected categories in " +
                         "$sourcePkg. Open the source app once where supported, then retry."
                 )
+            }
+
+            val spaceError = checkFreeSpace(
+                targetGecko?.let { it.profileDir ?: it.filesDir },
+                targetChromium?.profileDir
+            )
+            if (spaceError != null) {
+                journal.end(20)
+                return@withContext failWithLog(spaceError)
             }
 
             emit(onProgress, 0, "WebView source", "Backing up target data...", 14)
@@ -2036,16 +2056,39 @@ class CrossEngineMigrator(private val context: Context) {
         val result = RootHelper.exec(backupCmd)
         if (!result.success) return null
         val verify = RootHelper.exec(
-            "test -f ${BrowserPaths.q("$backup/manifest.txt")} && " +
-                "test -f ${BrowserPaths.q("$backup/COMPLETE")} && " +
-                "grep -qx 'SCHEMA=GECKORIUM_BACKUP_V2' ${BrowserPaths.q("$backup/manifest.txt")} && " +
-                "grep -qx ${BrowserPaths.q("BACKUP_ID=$backupId")} ${BrowserPaths.q("$backup/manifest.txt")} && " +
-                "grep -q '^FILE_COUNT=' ${BrowserPaths.q("$backup/manifest.txt")} && " +
-                "grep -q '^TOTAL_BYTES=' ${BrowserPaths.q("$backup/manifest.txt")} && " +
-                "test -n \"\$(find ${BrowserPaths.q(dest)} -type f 2>/dev/null | head -1)\" && " +
-                "echo BACKUP_OK"
+            ". ${BrowserPaths.q("$SCRIPTS_DIR/common.sh")} >/dev/null 2>&1 || exit 1; " +
+                "verify_backup_dir ${BrowserPaths.q(backup)} >/dev/null 2>&1 && " +
+                "echo BACKUP_VERIFIED"
         )
-        return if (verify.success && verify.stdout.contains("BACKUP_OK")) backup else null
+        return if (verify.success && verify.stdout.contains("BACKUP_VERIFIED")) backup else null
+    }
+
+    private suspend fun checkFreeSpace(vararg paths: String?): String? {
+        val valid = paths.mapNotNull { it?.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (valid.isEmpty()) return null
+        val q: (String) -> String = { BrowserPaths.q(it) }
+        val command = buildString {
+            append("total=0; ")
+            append("avail=\$(df /data 2>/dev/null | tail -1 | awk '{print \$4}'); ")
+            for (path in valid) {
+                append("n=\$(du -sk ${q(path)} 2>/dev/null | awk '{print \$1}'); ")
+                append("case \"\$n\" in ''|*[!0-9]*) n=0;; esac; ")
+                append("total=\$((total + n)); ")
+            }
+            append("echo SPACE total=\$total avail=\$avail")
+        }
+        val result = RootHelper.exec(command)
+        val line = result.stdout.lineSequence().firstOrNull { it.contains("SPACE ") } ?: return null
+        val total = StorageSpacePolicy.parseKeyValue(line, "total") ?: return null
+        val avail = StorageSpacePolicy.parseKeyValue(line, "avail") ?: return null
+        val required = StorageSpacePolicy.requiredKb(total)
+        return if (StorageSpacePolicy.fits(avail, required)) {
+            null
+        } else {
+            StorageSpacePolicy.failureMessage(avail, required)
+        }
     }
 
     /**
@@ -2128,135 +2171,8 @@ class CrossEngineMigrator(private val context: Context) {
         }
     }
 
-    private suspend fun writeToTarget(local: String, target: String, pkg: String): Boolean {
-        val uid = BrowserPaths.uid(pkg)
-        val staged = "$target.geckorium-new"
-        val old = "$target.geckorium-old"
-        val sidecars = listOf("-wal", "-shm", "-journal")
-        val suffixes = listOf("") + sidecars
-        val q: (String) -> String = { BrowserPaths.q(it) }
-
-        // The target file and its old sidecars are moved aside first. The
-        // new database and its matching sidecars are installed as one unit;
-        // any failure restores every original file before returning false.
-        // Old sidecars are only discarded after the swap fully succeeded.
-        val restoreOld = buildString {
-            for (s in suffixes) {
-                append("rm -f ${q(target + s)} 2>/dev/null; ")
-            }
-            for (s in suffixes) {
-                append(
-                    "if [ -e ${q(old + s)} ]; then mv -f ${q(old + s)} " +
-                        "${q(target + s)} 2>/dev/null || true; fi; "
-                )
-            }
-        }
-
-        val prep = buildString {
-            append("rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} 2>/dev/null; ")
-            append("if cp -f ${q(local)} ${q(staged)} 2>/dev/null; then ")
-            append("chmod 600 ${q(staged)} 2>/dev/null || true; ")
-            if (!uid.isNullOrBlank()) {
-                append("chown $uid:$uid ${q(staged)} 2>/dev/null || true; ")
-            }
-            for (s in sidecars) {
-                append("if [ -f ${q(local + s)} ]; then ")
-                append("if cp -f ${q(local + s)} ${q(staged + s)} 2>/dev/null; then ")
-                append("chmod 600 ${q(staged + s)} 2>/dev/null || true; ")
-                if (!uid.isNullOrBlank()) {
-                    append("chown $uid:$uid ${q(staged + s)} 2>/dev/null || true; ")
-                }
-                append("else rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} ")
-                append("${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; ")
-                append("echo __STAGE_FAILED__; exit 0; fi; fi; ")
-            }
-            append(
-                "command -v restorecon >/dev/null 2>&1 && " +
-                    "restorecon -F ${q(staged)} 2>/dev/null || true; " +
-                    "echo __STAGED__; else echo __STAGE_FAILED__; fi"
-            )
-        }
-        if (!RootHelper.exec(prep).stdout.contains("__STAGED__")) {
-            RootHelper.exec(
-                "rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} " +
-                    "${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null || true"
-            )
-            return false
-        }
-
-        val swap = buildString {
-            append("rm -f ${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; ")
-            append("failed=0; ")
-            for (s in suffixes) {
-                append(
-                    "if [ -e ${q(target + s)} ]; then mv -f ${q(target + s)} " +
-                        "${q(old + s)} 2>/dev/null || failed=1; fi; "
-                )
-            }
-            append("if [ \"\$failed\" = 1 ]; then ")
-            for (s in suffixes) {
-                append(
-                    "if [ -e ${q(old + s)} ]; then mv -f ${q(old + s)} " +
-                        "${q(target + s)} 2>/dev/null || true; fi; "
-                )
-            }
-            append("echo __BACKUP_FAILED__; exit 0; fi; ")
-            append("if ! mv -f ${q(staged)} ${q(target)} 2>/dev/null; then ")
-            append(restoreOld)
-            append("echo __SWAP_FAILED__; exit 0; fi; ")
-            for (s in sidecars) {
-                append("if [ -e ${q(staged + s)} ]; then ")
-                append("if ! mv -f ${q(staged + s)} ${q(target + s)} 2>/dev/null; then ")
-                append(restoreOld)
-                append("echo __SWAP_FAILED__; exit 0; fi; fi; ")
-            }
-            append(
-                "rm -f ${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; " +
-                    "echo __SWAPPED__"
-            )
-        }
-        if (!RootHelper.exec(swap).stdout.contains("__SWAPPED__")) {
-            RootHelper.exec(
-                "rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} " +
-                    "${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null || true"
-            )
-            return false
-        }
-
-        val post = mutableListOf<String>()
-        if (!uid.isNullOrBlank()) {
-            post.add("chown $uid:$uid ${q(target)} 2>/dev/null || true")
-        }
-        post.add("chmod 600 ${q(target)} 2>/dev/null || true")
-        post.add(
-            "command -v restorecon >/dev/null 2>&1 && " +
-                "restorecon -F ${q(target)} 2>/dev/null || true"
-        )
-        for (suffix in sidecars) {
-            if (!uid.isNullOrBlank()) {
-                post.add(
-                    "if [ -f ${q(target + suffix)} ]; then " +
-                        "chown $uid:$uid ${q(target + suffix)} 2>/dev/null || true; fi"
-                )
-            }
-            post.add(
-                "if [ -f ${q(target + suffix)} ]; then " +
-                    "command -v restorecon >/dev/null 2>&1 && " +
-                    "restorecon -F ${q(target + suffix)} 2>/dev/null || true; fi"
-            )
-        }
-        RootHelper.execMultiple(post)
-
-        val size = try {
-            RootHelper.exec("stat -c %s ${q(target)} 2>/dev/null")
-                .stdout.trim().toLongOrNull()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-        return size != null && size == File(local).length()
-    }
+    private suspend fun writeToTarget(local: String, target: String, pkg: String): Boolean =
+        SafeDbSwap.install(local, target, BrowserPaths.uid(pkg))
 
     private suspend fun writeTextToTarget(content: String, target: String, pkg: String): Boolean {
         cacheRoot.mkdirs()

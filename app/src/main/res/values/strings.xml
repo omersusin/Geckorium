@@ -252,6 +252,14 @@
     <string name="confirm_prune_backups_msg_keep">Only the %1$d newest backups stay. Older rollback points are deleted permanently.</string>
     <string name="prune_backups">Remove old</string>
     <string name="pruned_backups">Deleted %1$d old backup(s).</string>
+    <string name="recovery_title">Interrupted transfer found</string>
+    <string name="recovery_body">A previous browser transfer did not finish. A verified backup can restore the target browser if it was changed.</string>
+    <string name="recovery_detail">Target: %1$s · %2$s\nBackup: %3$s</string>
+    <string name="recovery_restore">Restore backup</string>
+    <string name="recovery_archive">Archive journal</string>
+    <string name="recovery_later">Not now</string>
+    <string name="recovery_archive_done">Recovery journal archived</string>
+    <string name="recovery_archive_failed">Could not archive the recovery journal</string>
     <string name="restore_title">Restore latest backup?</string>
     <string name="restore_msg">The target browser will be stopped and its profile restored from %1$s.</string>
     <string name="restore">Restore</string>

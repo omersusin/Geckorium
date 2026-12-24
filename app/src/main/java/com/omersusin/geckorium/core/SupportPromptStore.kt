@@ -16,25 +16,33 @@ object SupportPromptStore {
     const val META_PROMPT_LAST_SHOWN_VERSION = "support_prompt_last_shown_version"
     const val META_PROMPT_SNOOZED_UNTIL = "support_prompt_snoozed_until"
     const val META_PROMPT_DONT_SHOW = "support_prompt_dont_show"
+    const val META_LAST_COUNTED_TRANSFER = "support_prompt_last_counted_transfer"
 
     fun read(context: Context): SupportPromptData {
         val db = AppDatabase.getInstance(context.applicationContext).readableDatabase
-        return SupportPromptData(
+        return read(db)
+    }
+
+    private fun read(db: SQLiteDatabase): SupportPromptData =
+        SupportPromptData(
             installFirstSeenAt = readLong(db, META_INSTALL_FIRST_SEEN),
             appLaunchCount = readInt(db, META_APP_LAUNCH_COUNT),
             successfulTransferCount = readInt(db, META_SUCCESSFUL_TRANSFER_COUNT),
             lastShownAt = readLong(db, META_PROMPT_LAST_SHOWN_AT),
             lastShownVersion = readString(db, META_PROMPT_LAST_SHOWN_VERSION),
             snoozedUntil = readLong(db, META_PROMPT_SNOOZED_UNTIL),
-            dontShow = readString(db, META_PROMPT_DONT_SHOW) == "1"
+            dontShow = readString(db, META_PROMPT_DONT_SHOW) == "1",
+            lastCountedTransferId = readString(db, META_LAST_COUNTED_TRANSFER)
         )
-    }
 
     fun recordLaunch(context: Context, nowMillis: Long): SupportPromptData =
         mutate(context) { SupportPromptPolicy.recordLaunch(it, nowMillis) }
 
-    fun recordSuccessfulTransfer(context: Context): SupportPromptData =
-        mutate(context) { SupportPromptPolicy.recordSuccessfulTransfer(it) }
+    fun recordSuccessfulTransfer(
+        context: Context,
+        transferId: String? = null
+    ): SupportPromptData =
+        mutate(context) { SupportPromptPolicy.recordSuccessfulTransfer(it, transferId) }
 
     fun recordShown(context: Context, nowMillis: Long, versionName: String): SupportPromptData =
         mutate(context) { SupportPromptPolicy.recordShown(it, nowMillis, versionName) }
@@ -51,10 +59,10 @@ object SupportPromptStore {
     ): SupportPromptData {
         val app = context.applicationContext
         val db = AppDatabase.getInstance(app).writableDatabase
-        val current = read(app)
-        val next = transform(current)
         db.beginTransaction()
         try {
+            val current = read(db)
+            val next = transform(current)
             put(db, META_INSTALL_FIRST_SEEN, next.installFirstSeenAt.toString())
             put(db, META_APP_LAUNCH_COUNT, next.appLaunchCount.toString())
             put(db, META_SUCCESSFUL_TRANSFER_COUNT, next.successfulTransferCount.toString())
@@ -62,11 +70,12 @@ object SupportPromptStore {
             put(db, META_PROMPT_LAST_SHOWN_VERSION, next.lastShownVersion)
             put(db, META_PROMPT_SNOOZED_UNTIL, next.snoozedUntil.toString())
             put(db, META_PROMPT_DONT_SHOW, if (next.dontShow) "1" else "0")
+            put(db, META_LAST_COUNTED_TRANSFER, next.lastCountedTransferId)
             db.setTransactionSuccessful()
+            return next
         } finally {
             db.endTransaction()
         }
-        return next
     }
 
     private fun readString(db: SQLiteDatabase, key: String): String =

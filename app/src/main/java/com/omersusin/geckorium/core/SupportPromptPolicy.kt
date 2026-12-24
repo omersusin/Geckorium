@@ -7,7 +7,8 @@ data class SupportPromptData(
     val lastShownAt: Long = 0L,
     val lastShownVersion: String = "",
     val snoozedUntil: Long = 0L,
-    val dontShow: Boolean = false
+    val dontShow: Boolean = false,
+    val lastCountedTransferId: String = ""
 )
 
 /**
@@ -32,8 +33,19 @@ object SupportPromptPolicy {
             appLaunchCount = data.appLaunchCount + 1
         )
 
-    fun recordSuccessfulTransfer(data: SupportPromptData): SupportPromptData =
-        data.copy(successfulTransferCount = data.successfulTransferCount + 1)
+    fun recordSuccessfulTransfer(
+        data: SupportPromptData,
+        transferId: String? = null
+    ): SupportPromptData {
+        if (!transferId.isNullOrBlank() && data.lastCountedTransferId == transferId) {
+            return data
+        }
+        return data.copy(
+            successfulTransferCount = data.successfulTransferCount + 1,
+            lastCountedTransferId = transferId?.takeIf { it.isNotBlank() }
+                ?: data.lastCountedTransferId
+        )
+    }
 
     fun recordShown(
         data: SupportPromptData,

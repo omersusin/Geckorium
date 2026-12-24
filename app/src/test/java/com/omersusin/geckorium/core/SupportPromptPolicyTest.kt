@@ -51,6 +51,17 @@ class SupportPromptPolicyTest {
     }
 
     @Test
+    fun transferCounterIsIdempotentForSameTransferId() {
+        val first = SupportPromptPolicy.recordSuccessfulTransfer(eligibleBase(), "transfer-1")
+        val duplicate = SupportPromptPolicy.recordSuccessfulTransfer(first, "transfer-1")
+        val next = SupportPromptPolicy.recordSuccessfulTransfer(duplicate, "transfer-2")
+        assertEquals(4, first.successfulTransferCount)
+        assertEquals(4, duplicate.successfulTransferCount)
+        assertEquals(5, next.successfulTransferCount)
+        assertEquals("transfer-2", next.lastCountedTransferId)
+    }
+
+    @Test
     fun partialFailedCancelledOrRestoreOutcomesNeverShow() {
         val base = eligibleBase()
         assertFalse(SupportPromptPolicy.shouldShow(base, now, false, false, false))

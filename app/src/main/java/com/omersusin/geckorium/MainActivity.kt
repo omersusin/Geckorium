@@ -57,6 +57,7 @@ import com.omersusin.geckorium.core.LauncherIcon
 import com.omersusin.geckorium.core.MigrationCacheCleaner
 import com.omersusin.geckorium.core.MigrationOptions
 import com.omersusin.geckorium.core.PackageValidator
+import com.omersusin.geckorium.core.RecoveryPolicy
 import com.omersusin.geckorium.core.SafeLog
 import com.omersusin.geckorium.core.TrestleImportState
 import com.omersusin.geckorium.core.TrestleImporter
@@ -79,6 +80,7 @@ import com.omersusin.geckorium.databinding.ItemBrowserBinding
 import com.omersusin.geckorium.databinding.ItemExtensionBinding
 import com.omersusin.geckorium.databinding.ItemWarningBinding
 import com.omersusin.geckorium.databinding.SheetBrowserPickerBinding
+import com.omersusin.geckorium.databinding.SheetRecoveryBinding
 import com.omersusin.geckorium.databinding.SheetSettingsBinding
 import com.omersusin.geckorium.databinding.SheetSupportPromptBinding
 import com.omersusin.geckorium.model.BrowserType
@@ -120,6 +122,8 @@ class MainActivity : AppCompatActivity() {
         const val STATE_SWITCH_ACCOUNT = "state_switch_account"
         const val STATE_ACCOUNT_CHOICE_SET = "state_account_choice_set"
         const val STATE_HAPTIC_FINISHED = "state_haptic_finished"
+        const val STATE_FINISHED_SHOWN_AT = "state_finished_shown_at"
+        const val STATE_RECOVERY_CHECKED = "state_recovery_checked"
 
         var foregroundLaunchState = ForegroundLaunchState()
     }
@@ -161,6 +165,8 @@ class MainActivity : AppCompatActivity() {
     private var migrationStartedAt = 0L
     private var lastFinishedShownAt = 0L
     private var supportPromptShowing = false
+    private var recoverySheetShowing = false
+    private var recoveryChecked = false
     private var launchCountJob: Job? = null
     private var lastAccessMode: RootHelper.AccessMode = RootHelper.AccessMode.NONE
     private var lastVmLogCount = 0
@@ -292,6 +298,8 @@ class MainActivity : AppCompatActivity() {
         outState.putBoolean(STATE_SWITCH_ACCOUNT, b.screenReview.switchAccount.isChecked)
         outState.putBoolean(STATE_ACCOUNT_CHOICE_SET, userAccountChoice != null)
         outState.putLong(STATE_HAPTIC_FINISHED, lastResultHapticAt)
+        outState.putLong(STATE_FINISHED_SHOWN_AT, lastFinishedShownAt)
+        outState.putBoolean(STATE_RECOVERY_CHECKED, recoveryChecked)
     }
 
     override fun onDestroy() {
@@ -824,12 +832,64 @@ class MainActivity : AppCompatActivity() {
                     userAccountChoice = saved.getBoolean(STATE_SWITCH_ACCOUNT, true)
                 }
                 lastResultHapticAt = saved.getLong(STATE_HAPTIC_FINISHED, 0L)
+                lastFinishedShownAt = saved.getLong(STATE_FINISHED_SHOWN_AT, 0L)
+                recoveryChecked = saved.getBoolean(STATE_RECOVERY_CHECKED, false)
             }
             selectionRestored = true
             updateUi()
             syncFromViewModel()
             restoreSavedScreen(saved)
+            maybeCheckInterruptedTransfer()
         }
+    }
+
+    private fun maybeCheckInterruptedTransfer() {
+        if (recoveryChecked || isMigrating || isRestoring) return
+        recoveryChecked = true
+        lifecycleScope.launch {
+            val snapshot = withContext(Dispatchers.IO) {
+                runCatching { mover.inspectJournal() }.getOrNull()
+            }
+            if (isFinishing || isDestroyed) return@launch
+            val prompt = RecoveryPolicy.promptFor(snapshot) ?: return@launch
+            if (!isMigrating && !isRestoring && !recoverySheetShowing && !supportPromptShowing) {
+                showRecoverySheet(prompt)
+            }
+        }
+    }
+
+    private fun showRecoverySheet(prompt: RecoveryPolicy.Prompt) {
+        val binding = SheetRecoveryBinding.inflate(layoutInflater)
+        val dialog = BottomSheetDialog(this)
+        dialog.setContentView(binding.root)
+        binding.txtRecoveryDetail.text = getString(
+            R.string.recovery_detail,
+            prompt.targetLabel,
+            prompt.engine,
+            prompt.backupPath
+        )
+        binding.btnRecoveryRestore.setOnClickListener {
+            dialog.dismiss()
+            restoreBackup(prompt.backupPath)
+            toast(getString(R.string.restoring))
+        }
+        binding.btnRecoveryArchive.setOnClickListener {
+            dialog.dismiss()
+            lifecycleScope.launch {
+                val ok = mover.archiveRecoveryJournal()
+                toast(
+                    getString(
+                        if (ok) R.string.recovery_archive_done
+                        else R.string.recovery_archive_failed
+                    )
+                )
+            }
+        }
+        binding.btnRecoveryLater.setOnClickListener { dialog.dismiss() }
+        dialog.setOnDismissListener { recoverySheetShowing = false }
+        recoverySheetShowing = true
+        dialog.show()
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
     }
 
     private fun restoreSavedScreen(saved: Bundle?) {
@@ -1837,10 +1897,12 @@ class MainActivity : AppCompatActivity() {
         migrationStartedAt = state.startedAt
         updateStartButton()
         appendNewLogLines(state.log)
-        if (lastFinishedShownAt == state.finishedAt) return
-        lastFinishedShownAt = state.finishedAt
-        if (migrationViewModel.claimHistorySave()) {
-            saveHistory(state.result, state.options, state.log, state.finishedAt)
+        val firstFinishedRender = lastFinishedShownAt != state.finishedAt
+        if (firstFinishedRender) {
+            lastFinishedShownAt = state.finishedAt
+            if (migrationViewModel.claimHistorySave()) {
+                saveHistory(state.result, state.options, state.log, state.finishedAt)
+            }
         }
         showResult(state.result, (state.finishedAt - state.startedAt).coerceAtLeast(0L))
         if (lastResultHapticAt != state.finishedAt) {
@@ -1853,7 +1915,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (extensionPreview == null) loadExtensionsOnly()
-        scheduleSupportPrompt(state)
+        if (firstFinishedRender) scheduleSupportPrompt(state)
     }
 
     private fun renderRestoreRunning(state: MigrationViewModel.RestoreState.Running) {
@@ -1873,6 +1935,9 @@ class MainActivity : AppCompatActivity() {
             if (state.ok) {
                 confirmHaptic(view)
                 toast(getString(R.string.restored))
+                lifecycleScope.launch(Dispatchers.IO) {
+                    runCatching { mover.archiveRecoveryJournal() }
+                }
             } else {
                 rejectHaptic(view)
                 toast(getString(R.string.restore_failed))
@@ -2568,12 +2633,16 @@ class MainActivity : AppCompatActivity() {
         val migrating = isMigrating
         val restoring = isRestoring
         val promptAlreadyShowing = supportPromptShowing
+        val transferId = "${state.startedAt}_${state.finishedAt}"
         lifecycleScope.launch {
             val showPrompt = withContext(Dispatchers.IO) {
                 launchCountJob?.join()
                 if (isSuccess) {
                     runCatching {
-                        SupportPromptStore.recordSuccessfulTransfer(this@MainActivity)
+                        SupportPromptStore.recordSuccessfulTransfer(
+                            this@MainActivity,
+                            transferId
+                        )
                     }
                 }
                 if (promptAlreadyShowing) return@withContext false

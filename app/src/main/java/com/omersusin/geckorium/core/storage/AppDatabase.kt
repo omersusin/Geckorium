@@ -29,13 +29,46 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the initial schema. Future versions migrate forward
-        // with explicit ALTER/table-rebuild steps; never drop user history.
+        for (step in migrationSteps(oldVersion, newVersion)) {
+            for (sql in step.statements) db.execSQL(sql)
+        }
     }
 
     companion object {
         const val DATABASE_NAME = "geckorium.db"
         const val DATABASE_VERSION = 1
+
+        internal data class SchemaMigration(
+            val fromVersion: Int,
+            val toVersion: Int,
+            val statements: List<String>
+        )
+
+        /**
+         * Explicit forward-only migrations keyed by the schema version they
+         * upgrade from. Add a step here and bump DATABASE_VERSION together;
+         * never drop user history or meta rows.
+         */
+        private val MIGRATIONS: Map<Int, SchemaMigration> = emptyMap()
+
+        internal fun migrationSteps(fromVersion: Int, toVersion: Int): List<SchemaMigration> {
+            require(fromVersion >= 1) { "Invalid database version $fromVersion" }
+            require(toVersion >= fromVersion) {
+                "Database downgrade is not supported: $fromVersion -> $toVersion"
+            }
+            val steps = ArrayList<SchemaMigration>()
+            var version = fromVersion
+            while (version < toVersion) {
+                val step = MIGRATIONS[version]
+                    ?: error("Missing database migration from $version to ${version + 1}")
+                require(step.toVersion == version + 1) {
+                    "Migration from $version must target ${version + 1}"
+                }
+                steps.add(step)
+                version = step.toVersion
+            }
+            return steps
+        }
 
         const val TABLE_SETTINGS = "settings"
         const val TABLE_HISTORY = "history"

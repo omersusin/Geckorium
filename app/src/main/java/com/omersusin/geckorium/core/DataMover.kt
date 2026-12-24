@@ -440,6 +440,31 @@ class DataMover(private val context: Context) {
         readJournalSnapshot()
     }
 
+    /**
+     * Preserve an interrupted journal under a timestamped archive name after
+     * the user restores or explicitly dismisses recovery. Complete journals
+     * are left for the next transfer's normal initialization.
+     */
+    suspend fun archiveRecoveryJournal(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val result = RootHelper.exec(
+                "f=${BrowserPaths.q(JOURNAL_FILE)}; " +
+                    "[ -s \"\$f\" ] || { echo __NO_JOURNAL__; exit 0; }; " +
+                    "grep -q '^END' \"\$f\" 2>/dev/null && { echo __NO_RECOVERY__; exit 0; }; " +
+                    "d=${BrowserPaths.q(WORK_DIR)}; " +
+                    "stamp=\$(date +%Y%m%d_%H%M%S 2>/dev/null || echo unknown); " +
+                    "base=\"\$d/journal_interrupted_\${stamp}\"; " +
+                    "dest=\"\${base}.tsv\"; n=1; " +
+                    "while [ -e \"\$dest\" ]; do dest=\"\${base}_\${n}.tsv\"; n=\$((n + 1)); done; " +
+                    "mv -f \"\$f\" \"\$dest\" && chmod 600 \"\$dest\" 2>/dev/null || true; " +
+                    "echo __ARCHIVED__"
+            )
+            result.success && result.stdout.contains("__ARCHIVED__")
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Request cooperative cancellation of the running script. */
     suspend fun requestCancel(): Boolean = withContext(Dispatchers.IO) {
         RootHelper.exec(
@@ -1051,110 +1076,7 @@ class DataMover(private val context: Context) {
         local: String,
         target: String,
         ownerUid: String?
-    ): Boolean {
-        if (!File(local).isFile || File(local).length() <= 0) return false
-        val staged = "$target.geckorium-new"
-        val old = "$target.geckorium-old"
-        val sidecars = DATABASE_SIDECARS
-        val suffixes = DATABASE_SIDECARS_WITH_MAIN
-        val q: (String) -> String = { BrowserPaths.q(it) }
-
-        // Stage the merged copy first. Only a complete, non-empty stage is
-        // allowed anywhere near the target database.
-        val prep = buildString {
-            append("rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} 2>/dev/null; ")
-            append("if cp -f ${q(local)} ${q(staged)} 2>/dev/null && ")
-            append("[ -s ${q(staged)} ]; then ")
-            append("chmod 600 ${q(staged)} 2>/dev/null || true; ")
-            if (!ownerUid.isNullOrBlank()) {
-                append("chown $ownerUid:$ownerUid ${q(staged)} 2>/dev/null || true; ")
-            }
-            append(
-                "command -v restorecon >/dev/null 2>&1 && " +
-                    "restorecon -F ${q(staged)} 2>/dev/null || true; " +
-                    "echo __STAGED__; else echo __STAGE_FAILED__; fi"
-            )
-        }
-        if (!RootHelper.exec(prep).stdout.contains("__STAGED__")) {
-            RootHelper.exec(
-                "rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} 2>/dev/null || true"
-            )
-            return false
-        }
-
-        // Move the original database and its WAL/journal aside, install the
-        // merged database, then drop the old files. Any failed move restores
-        // every original file and leaves the target as it was.
-        val restoreOld = buildString {
-            for (s in suffixes) {
-                append("rm -f ${q(target + s)} 2>/dev/null; ")
-            }
-            for (s in suffixes) {
-                append(
-                    "if [ -e ${q(old + s)} ]; then mv -f ${q(old + s)} " +
-                        "${q(target + s)} 2>/dev/null || true; fi; "
-                )
-            }
-        }
-        val swap = buildString {
-            append("rm -f ${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; ")
-            append("failed=0; ")
-            for (s in suffixes) {
-                append(
-                    "if [ -e ${q(target + s)} ]; then mv -f ${q(target + s)} " +
-                        "${q(old + s)} 2>/dev/null || failed=1; fi; "
-                )
-            }
-            append("if [ \"\$failed\" = 1 ]; then ")
-            for (s in suffixes) {
-                append(
-                    "if [ -e ${q(old + s)} ]; then mv -f ${q(old + s)} " +
-                        "${q(target + s)} 2>/dev/null || true; fi; "
-                )
-            }
-            append("echo __BACKUP_FAILED__; exit 0; fi; ")
-            append("if ! mv -f ${q(staged)} ${q(target)} 2>/dev/null; then ")
-            append(restoreOld)
-            append("echo __SWAP_FAILED__; exit 0; fi; ")
-            // Original target sidecars were moved aside above, so no stale
-            // WAL can replay against the merged database.
-            append(
-                "rm -f ${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null; " +
-                    "echo __SWAPPED__"
-            )
-        }
-        val swapped = RootHelper.exec(swap)
-        if (!swapped.stdout.contains("__SWAPPED__")) {
-            RootHelper.exec(
-                "rm -f ${q(staged)} ${sidecars.joinToString(" ") { q(staged + it) }} " +
-                    "${q(old)} ${sidecars.joinToString(" ") { q(old + it) }} 2>/dev/null || true"
-            )
-            return false
-        }
-
-        val post = mutableListOf<String>()
-        if (!ownerUid.isNullOrBlank()) {
-            post.add(
-                "chown $ownerUid:$ownerUid ${q(target)} 2>/dev/null || true"
-            )
-        }
-        post.add("chmod 600 ${q(target)} 2>/dev/null || true")
-        post.add(
-            "command -v restorecon >/dev/null 2>&1 && " +
-                "restorecon -F ${q(target)} 2>/dev/null || true"
-        )
-        RootHelper.execMultiple(post)
-
-        val size = try {
-            RootHelper.exec("stat -c %s ${q(target)} 2>/dev/null")
-                .stdout.trim().toLongOrNull()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-        return size != null && size == File(local).length()
-    }
+    ): Boolean = SafeDbSwap.install(local, target, ownerUid)
 
     private suspend fun cleanupStagedFiles(target: String) {
         RootHelper.exec(

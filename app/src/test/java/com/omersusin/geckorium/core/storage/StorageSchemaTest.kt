@@ -54,4 +54,26 @@ class StorageSchemaTest {
         assertTrue(meta.contains("${AppDatabase.COL_META_VALUE} TEXT NOT NULL"))
         assertEquals(1, AppDatabase.DATABASE_VERSION)
     }
+
+    @Test
+    fun migrationPathIsExplicitAndMissingStepsFailLoudly() {
+        assertTrue(AppDatabase.migrationSteps(1, 1).isEmpty())
+        val error = try {
+            AppDatabase.migrationSteps(1, 2)
+            null
+        } catch (e: IllegalStateException) {
+            e
+        }
+        assertTrue(
+            "Missing migration must fail loudly",
+            error?.message?.contains("Missing database migration from 1 to 2") == true
+        )
+        val badVersion = try {
+            AppDatabase.migrationSteps(0, 1)
+            null
+        } catch (e: IllegalArgumentException) {
+            e
+        }
+        assertTrue(badVersion != null)
+    }
 }

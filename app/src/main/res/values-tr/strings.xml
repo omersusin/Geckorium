@@ -252,6 +252,14 @@
     <string name="confirm_prune_backups_msg_keep">Yalnızca en yeni %1$d yedek kalır. Daha eski geri dönüş noktaları kalıcı olarak silinir.</string>
     <string name="prune_backups">Eskileri sil</string>
     <string name="pruned_backups">%1$d eski yedek silindi.</string>
+    <string name="recovery_title">Kesintiye uğramış aktarım bulundu</string>
+    <string name="recovery_body">Önceki tarayıcı aktarımı tamamlanmadı. Hedef tarayıcı değiştiyse doğrulanmış bir yedek onu geri yükleyebilir.</string>
+    <string name="recovery_detail">Hedef: %1$s · %2$s\nYedek: %3$s</string>
+    <string name="recovery_restore">Yedeği geri yükle</string>
+    <string name="recovery_archive">Günlüğü arşivle</string>
+    <string name="recovery_later">Şimdi değil</string>
+    <string name="recovery_archive_done">Kurtarma günlüğü arşivlendi</string>
+    <string name="recovery_archive_failed">Kurtarma günlüğü arşivlenemedi</string>
     <string name="restore_title">En son yedek geri yüklensin mi?</string>
     <string name="restore_msg">Hedef tarayıcı durdurulacak ve profili %1$s konumundan geri yüklenecek.</string>
     <string name="restore">Geri yükle</string>

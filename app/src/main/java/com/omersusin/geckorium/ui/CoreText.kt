@@ -15,7 +15,10 @@ import com.omersusin.geckorium.coreMessageRes
  */
 object CoreText {
 
-    /** Notes for the user, split from notes that only help a developer. */
+    /**
+     * [main] is what the user should know or do. [technical] is the rest: file
+     * paths, and facts that the table of results already shows as numbers.
+     */
     data class Notes(val main: List<String>, val technical: List<String>) {
         val isEmpty: Boolean get() = main.isEmpty() && technical.isEmpty()
     }
@@ -46,19 +49,34 @@ object CoreText {
     /** Localised, redacted, without duplicates. Repeats become "text (x3)". */
     fun notes(context: Context, raw: List<String>): Notes {
         val counted = LinkedHashMap<String, Int>()
+        val quiet = HashSet<String>()
         for (item in raw) {
             val text = SafeLog.redactLine(localize(context, item.trim()), 500).trim()
-            if (text.isNotEmpty()) counted[text] = (counted[text] ?: 0) + 1
+            if (text.isEmpty()) continue
+            counted[text] = (counted[text] ?: 0) + 1
+            if (isTechnical(item)) quiet += text
         }
-        val lines = counted.map { (text, times) ->
-            if (times > 1) context.getString(R.string.result_warning_repeated, text, times) else text
+        val (technical, main) = counted.entries.partition { it.key in quiet }
+        val line = { note: Map.Entry<String, Int> ->
+            if (note.value == 1) note.key
+            else context.getString(R.string.result_warning_repeated, note.key, note.value)
         }
-        val (technical, main) = lines.partition(::isTechnical)
-        return Notes(main, technical)
+        return Notes(main.map(line), technical.map(line))
     }
 
-    private fun isTechnical(text: String) =
-        text.contains("/data/") || text.contains("/storage/") || text.contains("/sdcard/")
+    /** True when a note asks nothing of the user. Unknown text is never hidden. */
+    internal fun isTechnical(raw: String): Boolean {
+        if (PATHS.any { it in raw }) return true
+        val messages = CoreMessages.parse(raw).filterIsInstance<CoreSegment.Message>()
+        return messages.isNotEmpty() && messages.all { it.id in FACTS && !hasLoss(it) }
+    }
+
+    /** Expired cookies are no loss. Cookies that could not be written are. */
+    private fun hasLoss(message: CoreSegment.Message): Boolean {
+        if (message.id != CoreMessageId.COOKIES_IMPORTED) return false
+        val writeErrors = message.args.getOrNull(6)?.toIntOrNull() ?: 0
+        return writeErrors > 0
+    }
 
     private fun render(context: Context, message: CoreSegment.Message): String {
         val args = message.args
@@ -70,4 +88,39 @@ object CoreText {
             context.getString(coreMessageRes(message.id), *args.toTypedArray())
         }.getOrDefault(message.fallback)
     }
+
+    private val PATHS = listOf("/data/", "/storage/", "/sdcard/")
+
+    /** Good news and bookkeeping. Everything that is not listed here is shown. */
+    private val FACTS = setOf(
+        CoreMessageId.BACKUP_NOTE,
+        CoreMessageId.CROSS_COMPLETED,
+        CoreMessageId.WEBVIEW_COMPLETED,
+        CoreMessageId.PROFILE_COPIED,
+        CoreMessageId.IMPORTED_GECKO,
+        CoreMessageId.IMPORTED_CHROMIUM,
+        CoreMessageId.BOOKMARKS_MERGED,
+        CoreMessageId.COOKIES_IMPORTED,
+        CoreMessageId.COOKIES_GOOGLE_ACCOUNT,
+        CoreMessageId.EXTENSIONS_INVENTORIED,
+        CoreMessageId.EXTENSIONS_ALREADY_INSTALLED,
+        CoreMessageId.EXTENSIONS_SELECTED,
+        CoreMessageId.EXTENSIONS_NONE_FOUND,
+        CoreMessageId.EXTENSIONS_NONE_INVENTORY,
+        CoreMessageId.EXTENSION_BRIDGE_SUMMARY,
+        CoreMessageId.EXT_SETTINGS_IMPORTED,
+        CoreMessageId.EXT_INSTALLED_NO_DATA,
+        CoreMessageId.EXT_INSTALLED_MERGED,
+        CoreMessageId.EXT_INSTALLED_PRESERVED,
+        CoreMessageId.EXT_MERGE_IMPORTED_PRESERVED,
+        CoreMessageId.EXT_PRESERVED_NO_NEW,
+        CoreMessageId.EXT_CRX_CACHED,
+        CoreMessageId.EXT_NO_STORAGE_DATA,
+        CoreMessageId.EXT_REPORT_PATH,
+        CoreMessageId.EXT_BRIDGE_LOG_PATH,
+        CoreMessageId.EXT_RAW_BACKUP_PATH,
+        CoreMessageId.OPEN_TAB_LIST_PATH,
+        CoreMessageId.TABS_REDATED,
+        CoreMessageId.TAB_DATES_WAIT
+    )
 }

@@ -91,7 +91,7 @@ class HistoryDetailFragment :
         }
         val notes = CoreText.notes(context, raw)
         b.detailNotesTitle.isVisible = !notes.isEmpty
-        ResultRows.notes(b.detailNotes, notes)
+        ResultRows.notes(b.detailNotes, notes.main + notes.technical)
 
         drawActions(record, backups)
         if (drawnId != record.id) {

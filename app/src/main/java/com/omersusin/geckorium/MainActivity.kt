@@ -221,6 +221,7 @@ class MainActivity : AppCompatActivity(), Shell {
         }
         tab = id
         back.isEnabled = hasBackTarget()
+        renderWorkBar()
     }
 
     // --------------------------------------------------------------- overlays
@@ -374,8 +375,10 @@ class MainActivity : AppCompatActivity(), Shell {
         }
     }
 
-    private fun renderWorkBar() =
-        binding.workBar.render(app.transfers.state.value, covered = overlays().any { it is RunFragment })
+    /** Home has its own big button for running work, so the bar stays away there. */
+    private fun renderWorkBar() = binding.workBar.render(
+        app.transfers.state.value, covered = tab == R.id.tab_home || overlays().any { it is RunFragment }
+    )
 
     override fun resultClosed(complete: Boolean) {
         app.transfers.dismiss()

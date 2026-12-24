@@ -19,7 +19,8 @@
         android:layout_gravity="bottom"
         android:gravity="center"
         android:orientation="vertical"
-        android:paddingVertical="16dp">
+        android:paddingTop="32dp"
+        android:paddingBottom="16dp">
 
         <com.omersusin.geckorium.ui.kit.MorphButton
             android:id="@+id/runStop"

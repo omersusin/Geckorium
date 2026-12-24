@@ -6,6 +6,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.dynamicanimation.animation.DynamicAnimation
+import com.google.android.material.R as M
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.core.capability.TransferCategory
 import com.omersusin.geckorium.core.storage.SettingsSchema
@@ -25,8 +26,10 @@ import com.omersusin.geckorium.ui.kit.ConfirmSheet
 import com.omersusin.geckorium.ui.kit.Haptics
 import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Motion
+import com.omersusin.geckorium.ui.kit.ShadeDrawable
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.TransferMapView
+import com.omersusin.geckorium.ui.kit.attrColor
 import com.omersusin.geckorium.ui.kit.children
 import com.omersusin.geckorium.ui.kit.collect
 import com.omersusin.geckorium.ui.kit.dp
@@ -54,6 +57,13 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
         binding.head.root.insetPadding(top = true)
         binding.runFoot.insetPadding(bottom = true)
         binding.runPanel.insetPadding(top = twoColumns, bottom = true)
+        if (!twoColumns) {
+            binding.runPanel.fade.color = binding.root.attrColor(M.attr.colorSurfaceContainerLow)
+            // The route scrolls behind both bars, so they need a ground.
+            val ground = binding.root.attrColor(android.R.attr.colorBackground)
+            binding.head.root.background = ShadeDrawable(ground, binding.root.dp(24f), fadeAtTop = false)
+            binding.runFoot.background = ShadeDrawable(ground, binding.root.dp(24f), fadeAtTop = true)
+        }
         binding.head.runPercent.setPattern(getString(R.string.progress_percent, 0))
         binding.head.runHide.setOnClickListener { leave() }
         binding.head.runLog.setOnClickListener { shell.push(LogFragment()) }
@@ -159,7 +169,8 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
         if (!isBound || resultShown) return
         if (twoColumns) binding.runMap.setInsets(0f, 0f)
         else binding.runMap.setInsets(
-            binding.head.root.bottom.toFloat(), (binding.root.height - binding.runFoot.top).toFloat()
+            binding.head.root.bottom.toFloat(),
+            (binding.root.height - binding.runFoot.top).toFloat()
         )
     }
 
@@ -290,8 +301,8 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
         if (moved) ResultRows.tallies(r.resultTallies, work.tallies.map { it.toHistory() })
         val raw = if (failure == null) HistoryRecorder.warnings(work.result) else listOf(CoreText.error(context, failure.error))
         val notes = CoreText.notes(context, raw)
-        r.resultNotesTitle.isVisible = !notes.isEmpty
-        ResultRows.notes(r.resultNotes, notes)
+        r.resultNotesTitle.isVisible = notes.main.isNotEmpty()
+        ResultRows.notes(r.resultNotes, notes.main)
 
         val links = moved && TransferCategory.EXTENSIONS in work.request.categories &&
             work.request.extensionDecisions.any { it.decision == "STORE_LINKS_ONLY" || it.decision == "BRIDGE" }

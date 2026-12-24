@@ -108,6 +108,7 @@ class TransferMapView @JvmOverloads constructor(
     private val nodeRadius get() = dp(26f)
     private val endRadius get() = dp(36f)
     private val rowHeight get() = maxOf(dp(92f), name.textSize + meta.textSize + dp(48f))
+    private val tightRow get() = maxOf(dp(76f), name.textSize + meta.textSize + dp(38f))
 
     fun setEnds(source: Drawable?, target: Drawable?) {
         if (sourceIcon === source && targetIcon === target) return
@@ -183,12 +184,12 @@ class TransferMapView @JvmOverloads constructor(
         val left = margin
         val right = width - margin
         val area = height - padTop - padBottom
-        val natural = (rows - 1) * rowHeight + endRadius * 2 + dp(48f)
-        // Fill a tall screen, scroll on a short one. Few stations stay close.
-        val row = if (natural < area) {
-            minOf((area - endRadius * 2 - dp(48f)) / (rows - 1), rowHeight * 1.7f)
-        } else rowHeight
-        contentHeight = (rows - 1) * row + endRadius * 2 + dp(48f)
+        // Fill a tall screen, move closer on a short one, and scroll only when
+        // the stations would touch. Few stations stay close together.
+        val rest = endRadius * 2 + dp(48f)
+        val fit = (area - rest) / (rows - 1)
+        val row = if (fit < tightRow) rowHeight else minOf(fit, rowHeight * 1.7f)
+        contentHeight = (rows - 1) * row + rest
         val top = padTop + endRadius + dp(24f) + ((area - contentHeight) / 2f).coerceAtLeast(0f)
         val xs = FloatArray(rows) { if (it % 2 == 0) left else right }
         val ys = FloatArray(rows) { top + it * row }

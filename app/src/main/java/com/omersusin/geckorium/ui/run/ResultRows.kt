@@ -6,7 +6,6 @@ import androidx.core.view.isVisible
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.core.StepState
 import com.omersusin.geckorium.core.storage.HistoryTally
-import com.omersusin.geckorium.ui.CoreText
 import com.omersusin.geckorium.ui.kit.CategoryLook
 import com.omersusin.geckorium.ui.kit.GroupLayout
 import com.omersusin.geckorium.ui.kit.Haptics
@@ -47,9 +46,8 @@ object ResultRows {
         group.isVisible = group.childCount > 0
     }
 
-    /** Up to [FEW] notes, the rest behind one tap. Paths always come last. */
-    fun notes(group: GroupLayout, notes: CoreText.Notes) {
-        val all = notes.main + notes.technical
+    /** Up to [FEW] notes, the rest behind one tap. */
+    fun notes(group: GroupLayout, all: List<String>) {
         group.isVisible = all.isNotEmpty()
         draw(group, all, open = all.size <= FEW + 1)
     }

@@ -2,10 +2,14 @@ package com.omersusin.geckorium.ui.kit
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.ColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.Shader
+import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.View
 import androidx.annotation.ColorInt
@@ -59,6 +63,54 @@ class EdgeFade(private val view: View, attrs: AttributeSet?) {
         paint.alpha = (255 * strength.coerceIn(0f, 1f)).toInt()
         canvas.drawRect(0f, minOf(from, from + length), view.width.toFloat(), maxOf(from, from + length), paint)
     }
+}
+
+/**
+ * Background for a bar that lies on moving content: solid behind the words,
+ * then a short fade at the edge where the content comes out.
+ */
+class ShadeDrawable(
+    @ColorInt private val color: Int,
+    private val fade: Float,
+    private val fadeAtTop: Boolean
+) : Drawable() {
+
+    private val solid = Paint().also { it.color = color }
+    private val soft = Paint()
+
+    override fun onBoundsChange(bounds: Rect) {
+        val edge = (if (fadeAtTop) bounds.top else bounds.bottom).toFloat()
+        soft.shader = LinearGradient(
+            0f, inner(bounds), 0f, edge, color, color and 0x00FFFFFF, Shader.TileMode.CLAMP
+        )
+    }
+
+    private fun inner(b: Rect) = if (fadeAtTop) b.top + fade else b.bottom - fade
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val left = b.left.toFloat()
+        val right = b.right.toFloat()
+        val line = inner(b)
+        if (fadeAtTop) {
+            canvas.drawRect(left, b.top.toFloat(), right, line, soft)
+            canvas.drawRect(left, line, right, b.bottom.toFloat(), solid)
+        } else {
+            canvas.drawRect(left, b.top.toFloat(), right, line, solid)
+            canvas.drawRect(left, line, right, b.bottom.toFloat(), soft)
+        }
+    }
+
+    override fun setAlpha(alpha: Int) {
+        solid.alpha = alpha
+        soft.alpha = alpha
+        invalidateSelf()
+    }
+
+    override fun setColorFilter(filter: ColorFilter?) = Unit
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
 /** NestedScrollView with [EdgeFade]. Use it for every scrolling screen. */

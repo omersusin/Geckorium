@@ -11,14 +11,16 @@
     <string name="updater_channel_nightly">Nightly</string>
     <string name="updater_channel_stable_desc">Official non-prerelease GitHub Releases.</string>
     <string name="updater_channel_nightly_desc">Rolling pre-release GitHub build. It may be newer than Stable.</string>
-    <string name="updater_channel_caveat">Nightly builds are pre-releases and share the same version line as Stable. After installing a Nightly build, returning to Stable requires a newer Stable build, or a backup and reinstall if the Stable build is older.</string>
+    <string name="updater_channel_caveat">Nightly builds are pre-releases on the same base version line as Stable, so build numbers stay comparable. After installing a Nightly build, returning to Stable requires a newer Stable build, or a backup and reinstall if the Stable build is older.</string>
     <string name="updater_channel_nightly_confirm_title">Switch to Nightly?</string>
-    <string name="updater_channel_nightly_confirm_message">Nightly builds are pre-releases and share the same version line as Stable. If you later return to Stable, you may need to wait for a newer Stable build or back up and reinstall.</string>
+    <string name="updater_channel_nightly_confirm_message">Nightly builds are pre-releases that keep increasing the same build number as Stable. If you later return to Stable, you may need to wait for a newer Stable build or back up and reinstall.</string>
     <string name="updater_channel_stable_confirm_title">Switch to Stable?</string>
     <string name="updater_channel_stable_confirm_message">Stable builds are official releases. If the latest Stable build is older than the build installed from Nightly, Android will not allow a downgrade; wait for a newer Stable build or back up and reinstall.</string>
     <string name="updater_channel_switch">Switch</string>
     <string name="updater_auto_title">Check automatically</string>
-    <string name="updater_auto_summary">Off by default. When enabled, checks at most every 12 hours in the background and caches the result. No account or token is used.</string>
+    <string name="updater_auto_summary">When on, checks for updates about every 12 hours in the background and caches the result. No account or token is used.</string>
+    <string name="updater_auto_enabled_feedback">Background update checks turned on (about every 12 hours).</string>
+    <string name="updater_auto_disabled_feedback">Background update checks turned off.</string>
 
     <string name="updater_status_idle_title">Check for a new build</string>
     <string name="updater_status_idle_detail">Updates are downloaded directly from GitHub Releases. Geckorium verifies the SHA-256 checksum and signing certificate before installing.</string>
@@ -62,7 +64,7 @@
     <string name="updater_status_http_error_title">GitHub returned an error</string>
     <string name="updater_status_http_error_detail">HTTP %1$d. Try again later, or open the release page in a browser.</string>
     <string name="updater_status_checksum_mismatch_title">Checksum mismatch</string>
-    <string name="updater_status_checksum_mismatch_detail">The downloaded APK does not match the published SHA-256 checksum. It was discarded and nothing was installed.</string>
+    <string name="updater_status_checksum_mismatch_detail">Build %1$d: the downloaded APK does not match the published SHA-256 checksum. It was discarded and nothing was installed.</string>
     <string name="updater_status_signature_mismatch_title">Signing certificate mismatch</string>
     <string name="updater_status_signature_mismatch_detail">The downloaded APK is not signed by the same key as the installed Geckorium app. It was discarded.</string>
     <string name="updater_status_package_mismatch_title">Package mismatch</string>
@@ -74,7 +76,7 @@
     <string name="updater_status_download_failed_title">Download failed</string>
     <string name="updater_status_download_failed_detail">The update could not be downloaded. Check your connection and try again.</string>
     <string name="updater_status_checksum_unavailable_title">Checksum file unavailable</string>
-    <string name="updater_status_checksum_unavailable_detail">The release SHA256SUMS.txt could not be downloaded or did not list the APK. Nothing was installed.</string>
+    <string name="updater_status_checksum_unavailable_detail">Build %1$d: the release SHA256SUMS.txt could not be downloaded or did not list the APK. Nothing was installed.</string>
     <string name="updater_status_storage_title">Could not save the download</string>
     <string name="updater_status_storage_detail">The update APK could not be saved in the app cache. Free up space and try again.</string>
     <string name="updater_status_too_large_title">Update file is too large</string>
@@ -111,6 +113,6 @@
     <string name="updater_action_open_github">Open on GitHub</string>
     <string name="updater_action_restart">Reopen Geckorium</string>
     <string name="updater_action_close">Close</string>
-    <string name="updater_footer">Downloads come directly from GitHub Releases over HTTPS. No GitHub token, analytics or third-party download proxy is used.</string>
+    <string name="updater_footer">Downloads go directly from GitHub Releases over HTTPS. No GitHub token, analytics or third-party download service is used.</string>
     <string name="updater_open_failed">Could not open the release page.</string>
 </resources>

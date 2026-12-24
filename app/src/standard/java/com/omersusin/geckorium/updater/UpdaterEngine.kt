@@ -54,6 +54,7 @@ internal class UpdaterEngine(context: Context) {
             mode = mode
         )
         prefs.lastCheckAtMillis = System.currentTimeMillis()
+        prefs.saveLastOutcome(channel, outcome)
         return outcome
     }
 

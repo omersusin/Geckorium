@@ -1,6 +1,7 @@
 package com.omersusin.geckorium.updater
 
 import android.content.Context
+import org.json.JSONObject
 
 internal class UpdaterPrefs(context: Context) {
     private val prefs = context.applicationContext
@@ -33,6 +34,139 @@ internal class UpdaterPrefs(context: Context) {
     fun lastInstallResultKind(): InstallResultKind? {
         val raw = prefs.getString(KEY_LAST_INSTALL_KIND, null) ?: return null
         return InstallResultKind.entries.firstOrNull { it.name == raw }
+    }
+
+    fun saveLastOutcome(channel: UpdateChannel, outcome: CheckOutcome) {
+        val json = runCatching { outcomeToJson(channel, outcome) }.getOrNull() ?: return
+        prefs.edit().putString("${KEY_LAST_OUTCOME_PREFIX}${channel.key}", json.toString()).apply()
+    }
+
+    fun lastOutcome(channel: UpdateChannel): CheckOutcome? {
+        val raw = prefs.getString("${KEY_LAST_OUTCOME_PREFIX}${channel.key}", null)
+            ?: return null
+        return runCatching { outcomeFromJson(channel, JSONObject(raw)) }.getOrNull()
+    }
+
+    fun clearLastOutcome(channel: UpdateChannel) {
+        prefs.edit().remove("${KEY_LAST_OUTCOME_PREFIX}${channel.key}").apply()
+    }
+
+    private fun outcomeToJson(channel: UpdateChannel, outcome: CheckOutcome): JSONObject {
+        val json = JSONObject()
+        when (outcome) {
+            is CheckOutcome.UpdateAvailable -> {
+                json.put("kind", "update")
+                json.put("release", releaseToJson(outcome.release))
+            }
+            is CheckOutcome.UpToDate -> {
+                json.put("kind", "uptodate")
+                json.put("channel", outcome.channel.key)
+                json.put("installed", outcome.installedVersionCode)
+                json.put("latest", outcome.latestVersionCode)
+                json.put("newer", outcome.installedIsNewer)
+            }
+            is CheckOutcome.NoRelease -> {
+                json.put("kind", "norelease")
+                json.put("channel", outcome.channel.key)
+            }
+            is CheckOutcome.NoCompatibleRelease -> {
+                json.put("kind", "nocompatible")
+                json.put("channel", outcome.channel.key)
+            }
+            is CheckOutcome.RateLimited -> {
+                json.put("kind", "ratelimited")
+                if (outcome.retryAtMillis != null) json.put("retry", outcome.retryAtMillis)
+            }
+            is CheckOutcome.InvalidRelease -> {
+                json.put("kind", "invalid")
+                json.put("reason", outcome.reason)
+            }
+            is CheckOutcome.HttpError -> {
+                json.put("kind", "http")
+                json.put("code", outcome.code)
+            }
+            CheckOutcome.Offline -> json.put("kind", "offline")
+        }
+        json.put("sourceChannel", channel.key)
+        return json
+    }
+
+    private fun outcomeFromJson(channel: UpdateChannel, json: JSONObject): CheckOutcome? {
+        if (json.optString("sourceChannel") != channel.key) return null
+        return when (json.optString("kind")) {
+            "update" -> {
+                val release = releaseFromJson(json.optJSONObject("release") ?: return null)
+                if (release.channel != channel) return null
+                CheckOutcome.UpdateAvailable(release)
+            }
+            "uptodate" -> CheckOutcome.UpToDate(
+                channel = UpdateChannel.fromKey(json.optString("channel", channel.key)),
+                installedVersionCode = json.getInt("installed"),
+                latestVersionCode = json.getInt("latest"),
+                installedIsNewer = json.optBoolean("newer", false)
+            )
+            "norelease" -> CheckOutcome.NoRelease(
+                UpdateChannel.fromKey(json.optString("channel", channel.key))
+            )
+            "nocompatible" -> CheckOutcome.NoCompatibleRelease(
+                UpdateChannel.fromKey(json.optString("channel", channel.key))
+            )
+            "ratelimited" -> CheckOutcome.RateLimited(
+                if (json.has("retry")) json.getLong("retry") else null
+            )
+            "invalid" -> CheckOutcome.InvalidRelease(json.optString("reason"))
+            "http" -> CheckOutcome.HttpError(json.getInt("code"))
+            "offline" -> CheckOutcome.Offline
+            else -> null
+        }
+    }
+
+    private fun releaseToJson(release: UpdateRelease): JSONObject = JSONObject()
+        .put("channel", release.channel.key)
+        .put("tag", release.tag)
+        .put("title", release.title)
+        .put("notes", release.notes)
+        .put("htmlUrl", release.htmlUrl)
+        .put("publishedAt", release.publishedAt)
+        .put("versionCode", release.versionCode)
+        .put("checksumUrl", release.checksumUrl)
+        .put("checksumDigest", release.checksumDigestSha256 ?: JSONObject.NULL)
+        .put(
+            "asset",
+            JSONObject()
+                .put("name", release.asset.name)
+                .put("downloadUrl", release.asset.downloadUrl)
+                .put("sizeBytes", release.asset.sizeBytes)
+                .put("digestSha256", release.asset.digestSha256)
+                .put("abi", release.asset.abi)
+                .put("versionCode", release.asset.versionCode)
+        )
+
+    private fun releaseFromJson(json: JSONObject): UpdateRelease {
+        val asset = json.getJSONObject("asset")
+        return UpdateRelease(
+            channel = UpdateChannel.fromKey(json.getString("channel")),
+            tag = json.getString("tag"),
+            title = json.getString("title"),
+            notes = json.optString("notes"),
+            htmlUrl = json.getString("htmlUrl"),
+            publishedAt = json.optString("publishedAt"),
+            versionCode = json.getInt("versionCode"),
+            asset = UpdateAsset(
+                name = asset.getString("name"),
+                downloadUrl = asset.getString("downloadUrl"),
+                sizeBytes = asset.getLong("sizeBytes"),
+                digestSha256 = asset.getString("digestSha256"),
+                abi = asset.getString("abi"),
+                versionCode = asset.getInt("versionCode")
+            ),
+            checksumUrl = json.getString("checksumUrl"),
+            checksumDigestSha256 = if (json.isNull("checksumDigest")) {
+                null
+            } else {
+                json.optString("checksumDigest").takeIf { it.isNotBlank() }
+            }
+        )
     }
 
     fun pending(): PendingUpdateInfo? {
@@ -101,6 +235,7 @@ internal class UpdaterPrefs(context: Context) {
         const val KEY_PENDING_SHA = "pending_sha"
         const val KEY_PENDING_STATE = "pending_state"
         const val KEY_LAST_INSTALL_KIND = "last_install_kind"
+        const val KEY_LAST_OUTCOME_PREFIX = "last_outcome_"
     }
 }
 

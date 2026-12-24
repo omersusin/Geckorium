@@ -62,11 +62,22 @@ internal object UpdaterScheduler {
             return
         }
         if (scheduler.getPendingJob(JOB_ID) != null) return
+        runCatching { scheduler.schedule(jobInfo(context)) }
+    }
+
+    fun reschedule(context: Context, enabled: Boolean) {
+        val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler
+            ?: return
+        scheduler.cancel(JOB_ID)
+        if (!enabled) return
+        runCatching { scheduler.schedule(jobInfo(context)) }
+    }
+
+    private fun jobInfo(context: Context): JobInfo {
         val component = ComponentName(context.applicationContext, UpdaterJobService::class.java)
-        val info = JobInfo.Builder(JOB_ID, component)
+        return JobInfo.Builder(JOB_ID, component)
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
             .setPeriodic(UpdaterConstants.BACKGROUND_INTERVAL_MS)
             .build()
-        runCatching { scheduler.schedule(info) }
     }
 }

@@ -97,7 +97,11 @@ class UpdaterController(private val activity: AppCompatActivity) {
             val channel: UpdateChannel
         ) : SheetState()
         data class Installed(val versionCode: Int, val channel: UpdateChannel) : SheetState()
-        data class DownloadError(val reason: DownloadFailure) : SheetState()
+        data class DownloadError(
+            val reason: DownloadFailure,
+            val versionCode: Int,
+            val channel: UpdateChannel
+        ) : SheetState()
         data class InstallError(val kind: InstallResultKind) : SheetState()
         data class InstallStartError(val reason: InstallStartFailure) : SheetState()
         data class Interrupted(val versionCode: Int, val channel: UpdateChannel) : SheetState()
@@ -169,10 +173,11 @@ class UpdaterController(private val activity: AppCompatActivity) {
         sheetDialog.setContentView(sheetBinding.root)
         binding = sheetBinding
         dialog = sheetDialog
-        state = SheetState.Idle
-        lastRelease = null
         prepared = null
         cancelDownload = false
+        val cached = runCatching { restoreCachedState() }.getOrNull() ?: SheetState.Idle
+        state = cached
+        lastRelease = (cached as? SheetState.UpdateAvailable)?.release
         setupSheetListeners(sheetBinding)
         reconcilePending(updateSheet = true)
         render()
@@ -198,6 +203,13 @@ class UpdaterController(private val activity: AppCompatActivity) {
             if (updatingUi) return@setOnCheckedChangeListener
             prefs.autoCheck = checked
             UpdaterScheduler.sync(activity, checked)
+            toast(
+                if (checked) {
+                    R.string.updater_auto_enabled_feedback
+                } else {
+                    R.string.updater_auto_disabled_feedback
+                }
+            )
         }
         sheetBinding.btnUpdaterClose.setOnClickListener { dialog?.dismiss() }
     }
@@ -631,11 +643,18 @@ class UpdaterController(private val activity: AppCompatActivity) {
             )
             is SheetState.DownloadError -> {
                 val (titleRes, detailRes) = downloadErrorStrings(s.reason)
+                val detail = if (s.reason == DownloadFailure.CHECKSUM_MISMATCH ||
+                    s.reason == DownloadFailure.CHECKSUM_UNAVAILABLE
+                ) {
+                    activity.getString(detailRes, s.versionCode)
+                } else {
+                    activity.getString(detailRes)
+                }
                 applyStatus(
                     iconRes = R.drawable.ic_error,
                     tint = cError,
                     title = activity.getString(titleRes),
-                    detail = activity.getString(detailRes),
+                    detail = detail,
                     primaryText = activity.getString(R.string.updater_action_retry),
                     primaryAction = { startCheck() }
                 )
@@ -800,7 +819,11 @@ class UpdaterController(private val activity: AppCompatActivity) {
                     if (ready.reason == DownloadFailure.CANCELLED) {
                         state = SheetState.UpdateAvailable(release)
                     } else {
-                        state = SheetState.DownloadError(ready.reason)
+                        state = SheetState.DownloadError(
+                            ready.reason,
+                            release.versionCode,
+                            release.channel
+                        )
                     }
                 }
             }
@@ -930,9 +953,43 @@ class UpdaterController(private val activity: AppCompatActivity) {
             }
         }
         prefs.channel = newChannel
+        UpdaterScheduler.reschedule(activity, prefs.autoCheck)
         state = SheetState.Idle
         updateSettingsRow()
         startCheck()
+    }
+
+    private fun restoreCachedState(): SheetState? {
+        val outcome = prefs.lastOutcome(prefs.channel) ?: return null
+        val installed = runCatching { engine.installed() }.getOrNull()
+        return when (outcome) {
+            is CheckOutcome.UpdateAvailable -> {
+                if (installed != null && installed.versionCode >= outcome.release.versionCode) {
+                    null
+                } else {
+                    lastRelease = outcome.release
+                    SheetState.UpdateAvailable(outcome.release)
+                }
+            }
+            is CheckOutcome.UpToDate -> {
+                if (installed != null && installed.versionCode != outcome.installedVersionCode) {
+                    null
+                } else {
+                    SheetState.UpToDate(
+                        channel = outcome.channel,
+                        installedVersionCode = outcome.installedVersionCode,
+                        latestVersionCode = outcome.latestVersionCode,
+                        installedIsNewer = outcome.installedIsNewer
+                    )
+                }
+            }
+            is CheckOutcome.NoRelease -> SheetState.NoRelease(outcome.channel)
+            is CheckOutcome.NoCompatibleRelease -> SheetState.NoCompatibleRelease(outcome.channel)
+            is CheckOutcome.RateLimited -> SheetState.RateLimited(outcome.retryAtMillis)
+            is CheckOutcome.InvalidRelease -> SheetState.InvalidRelease
+            is CheckOutcome.HttpError -> SheetState.HttpError(outcome.code)
+            CheckOutcome.Offline -> SheetState.Offline
+        }
     }
 
     private fun openUnknownSources() {

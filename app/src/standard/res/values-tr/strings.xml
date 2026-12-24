@@ -11,14 +11,16 @@
     <string name="updater_channel_nightly">Nightly</string>
     <string name="updater_channel_stable_desc">Resmi, ön sürüm olmayan GitHub Releases derlemeleri.</string>
     <string name="updater_channel_nightly_desc">Sürekli yenilenen ön sürüm GitHub derlemesi. Stable’dan daha yeni olabilir.</string>
-    <string name="updater_channel_caveat">Nightly derlemeleri ön sürümdür ve Stable ile aynı sürüm satırını paylaşır. Bir Nightly derlemesi yükledikten sonra Stable’a dönmek daha yeni bir Stable derlemesi ister; Stable derlemesi daha eskiyse yedek alıp yeniden yüklemeniz gerekir.</string>
+    <string name="updater_channel_caveat">Nightly derlemeleri, derleme numaraları karşılaştırılabilir kalsın diye Stable ile aynı temel sürüm çizgisinde ilerleyen ön sürümlerdir. Bir Nightly derlemesi yükledikten sonra Stable’a dönmek daha yeni bir Stable derlemesi ister; Stable derlemesi daha eskiyse yedek alıp yeniden yüklemeniz gerekir.</string>
     <string name="updater_channel_nightly_confirm_title">Nightly kanalına geçilsin mi?</string>
-    <string name="updater_channel_nightly_confirm_message">Nightly derlemeleri ön sürümdür ve Stable ile aynı sürüm satırını paylaşır. Daha sonra Stable’a dönerseniz daha yeni bir Stable derlemesini beklemeniz veya yedek alıp yeniden yüklemeniz gerekebilir.</string>
+    <string name="updater_channel_nightly_confirm_message">Nightly derlemeleri ön sürümdür ve Stable ile aynı derleme numarası çizgisinde artar. Daha sonra Stable’a dönerseniz daha yeni bir Stable derlemesini beklemeniz veya yedek alıp yeniden yüklemeniz gerekebilir.</string>
     <string name="updater_channel_stable_confirm_title">Stable kanalına geçilsin mi?</string>
     <string name="updater_channel_stable_confirm_message">Stable derlemeleri resmi sürümlerdir. En yeni Stable derlemesi Nightly’den yüklenen derlemeden eskiyse Android düşürmeye izin vermez; daha yeni bir Stable derlemesini bekleyin ya da yedek alıp yeniden yükleyin.</string>
     <string name="updater_channel_switch">Geç</string>
     <string name="updater_auto_title">Otomatik denetle</string>
-    <string name="updater_auto_summary">Varsayılan olarak kapalı. Açıldığında arka planda en fazla 12 saatte bir denetler ve sonucu önbelleğe alır. Hesap veya belirteç kullanılmaz.</string>
+    <string name="updater_auto_summary">Açıksa arka planda yaklaşık 12 saatte bir güncelleme denetler ve sonucu önbelleğe alır. Hesap veya belirteç kullanılmaz.</string>
+    <string name="updater_auto_enabled_feedback">Arka planda güncelleme denetimi açıldı (yaklaşık 12 saatte bir).</string>
+    <string name="updater_auto_disabled_feedback">Arka planda güncelleme denetimi kapatıldı.</string>
 
     <string name="updater_status_idle_title">Yeni derlemeyi denetle</string>
     <string name="updater_status_idle_detail">Güncellemeler doğrudan GitHub Releases üzerinden indirilir. Geckorium yüklemeden önce SHA-256 özetini ve imzalama sertifikasını doğrular.</string>
@@ -62,7 +64,7 @@
     <string name="updater_status_http_error_title">GitHub bir hata döndürdü</string>
     <string name="updater_status_http_error_detail">HTTP %1$d. Daha sonra yeniden deneyin ya da sürüm sayfasını tarayıcıda açın.</string>
     <string name="updater_status_checksum_mismatch_title">Özet uyuşmazlığı</string>
-    <string name="updater_status_checksum_mismatch_detail">İndirilen APK yayımlanan SHA-256 özetiyle eşleşmiyor. Silindi ve hiçbir şey yüklenmedi.</string>
+    <string name="updater_status_checksum_mismatch_detail">%1$d derlemesi: İndirilen APK yayımlanan SHA-256 özetiyle eşleşmiyor. Silindi ve hiçbir şey yüklenmedi.</string>
     <string name="updater_status_signature_mismatch_title">İmzalama sertifikası uyuşmazlığı</string>
     <string name="updater_status_signature_mismatch_detail">İndirilen APK yüklü Geckorium uygulamasıyla aynı anahtarla imzalanmamış. Silindi.</string>
     <string name="updater_status_package_mismatch_title">Paket uyuşmazlığı</string>
@@ -74,7 +76,7 @@
     <string name="updater_status_download_failed_title">İndirme başarısız</string>
     <string name="updater_status_download_failed_detail">Güncelleme indirilemedi. Bağlantınızı denetleyip yeniden deneyin.</string>
     <string name="updater_status_checksum_unavailable_title">Özet dosyası kullanılamıyor</string>
-    <string name="updater_status_checksum_unavailable_detail">Sürümün SHA256SUMS.txt dosyası indirilemedi ya da APK’yı listelemiyor. Hiçbir şey yüklenmedi.</string>
+    <string name="updater_status_checksum_unavailable_detail">%1$d derlemesi: Sürümün SHA256SUMS.txt dosyası indirilemedi ya da APK’yı listelemiyor. Hiçbir şey yüklenmedi.</string>
     <string name="updater_status_storage_title">İndirme kaydedilemedi</string>
     <string name="updater_status_storage_detail">Güncelleme APK’sı uygulama önbelleğine kaydedilemedi. Yer açıp yeniden deneyin.</string>
     <string name="updater_status_too_large_title">Güncelleme dosyası çok büyük</string>
@@ -111,6 +113,6 @@
     <string name="updater_action_open_github">GitHub’da aç</string>
     <string name="updater_action_restart">Geckorium’u yeniden aç</string>
     <string name="updater_action_close">Kapat</string>
-    <string name="updater_footer">İndirmeler doğrudan GitHub Releases üzerinden HTTPS ile yapılır. GitHub belirteci, analitik veya üçüncü taraf indirme vekili kullanılmaz.</string>
+    <string name="updater_footer">İndirmeler doğrudan GitHub Releases üzerinden HTTPS ile yapılır. GitHub belirteci, analitik veya üçüncü taraf indirme hizmeti kullanılmaz.</string>
     <string name="updater_open_failed">Sürüm sayfası açılamadı.</string>
 </resources>

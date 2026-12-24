@@ -55,12 +55,13 @@ body:
       placeholder: "FAILED / SAME_ENGINE"
     validations:
       required: false
-  - type: input
+  - type: textarea
     id: transfer_categories
     attributes:
       label: Categories selected in the last transfer
       description: Comma-separated categories from the last Geckorium transfer, for example History, Bookmarks, Cookies.
       placeholder: "History, Bookmarks, Open tabs, Cookies, Passwords, Extensions, Firefox Account"
+      render: text
     validations:
       required: false
   - type: textarea

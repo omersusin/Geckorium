@@ -58,28 +58,13 @@ stage_legacy_backup() {
         return 1
     fi
     for top in target_files target_shared_prefs target_original_profile target_local_state; do
-        srcdir="$src/$top"
-        [ -d "$srcdir" ] && [ ! -L "$srcdir" ] || continue
-        find "$srcdir" -type d 2>/dev/null | while IFS= read -r dir; do
-            rel="${dir#"$src"/}"
-            backup_payload_rel_safe "$rel" || continue
-            if ! mkdir -p "$dest/$rel" 2>/dev/null; then
-                : > "$dest/.stage_failed" 2>/dev/null || true
-                break
-            fi
-        done
-        find "$srcdir" -type f 2>/dev/null | while IFS= read -r file; do
-            rel="${file#"$src"/}"
-            backup_payload_rel_safe "$rel" || continue
-            rel_dir=$(dirname "$rel")
-            if ! mkdir -p "$dest/$rel_dir" 2>/dev/null || \
-               ! cp "$file" "$dest/$rel" 2>/dev/null; then
-                : > "$dest/.stage_failed" 2>/dev/null || true
-                break
-            fi
-        done
+        [ -d "$src/$top" ] && [ ! -L "$src/$top" ] || continue
+        if ! copy_tree_into "$src/$top" "$dest/$top"; then
+            rm -rf "$dest" 2>/dev/null
+            return 1
+        fi
     done
-    if [ -e "$dest/.stage_failed" ]; then
+    if ! sanitize_backup_tree "$dest" >/dev/null 2>&1; then
         rm -rf "$dest" 2>/dev/null
         return 1
     fi

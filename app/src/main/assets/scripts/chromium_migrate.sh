@@ -268,41 +268,17 @@ main() {
     fi
     log_ok "Target profile: $dst_profile"
 
-    # Backup
-    if ! mkdir -p "${BACKUP_DIR}/target_original_profile" \
-        "${BACKUP_DIR}/target_local_state" 2>/dev/null; then
-        log_error "Target backup directory could not be created; migration aborted before changing the target"
-        protocol_finish 20 "VALIDATION_FAILED"
-    fi
-    if ! cp -rf "$dst_profile/." "${BACKUP_DIR}/target_original_profile/" 2>/dev/null; then
-        log_error "Target backup failed; migration aborted before changing the target"
-        protocol_finish 20 "VALIDATION_FAILED"
-    fi
-    if [ -f "${dst_base}/Local State" ]; then
-        if ! cp -f "${dst_base}/Local State" "${BACKUP_DIR}/target_local_state/Local State" 2>/dev/null; then
-            log_error "Target Local State backup failed; migration aborted before changing the target"
-            protocol_finish 20 "VALIDATION_FAILED"
-        fi
-    fi
-    if ! sanitize_backup_tree "$BACKUP_DIR"; then
-        log_error "Target backup symlink cleanup failed; migration aborted before changing the target"
-        protocol_finish 20 "VALIDATION_FAILED"
-    fi
-    if ! save_manifest "$DST" "CHROMIUM" "$dst_profile" "$dst_dd" "$dst_base" "profile"; then
-        log_error "Target manifest could not be written; migration aborted before changing the target"
-        protocol_finish 20 "VALIDATION_FAILED"
-    fi
-    if ! verify_backup_dir "$BACKUP_DIR"; then
-        log_error "Target backup verification failed; migration aborted before changing the target"
+    # Backup. The target may have been opened to create its profile. Stop it
+    # first: a copy of a running browser can contain half a transaction.
+    stop_pkg "$DST"
+    if ! backup_target "CHROMIUM" "$DST" "$dst_profile" "$dst_dd" "$dst_base" "profile"; then
         protocol_finish 20 "VALIDATION_FAILED"
     fi
     journal_set_backup "$BACKUP_DIR"
     protocol_item_ok "BACKUP" "$BACKUP_DIR" "OK" \
         "$(manifest_get "${BACKUP_DIR}/manifest.txt" TOTAL_BYTES)"
-    log_ok "Backup: $BACKUP_DIR"
 
     stop_pkg "$DST"
-    sleep 1
     mark_target_changed
     check_protocol_control
 

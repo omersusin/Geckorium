@@ -747,42 +747,18 @@ main() {
     fi
     log_info "Target database directory: $G_DST_DB_DIR"
 
-    # Backup
+    # Backup. The target may have been opened to create its profile. Stop it
+    # first: a copy of a running browser can contain half a transaction.
     log_info "Backing up target..."
-    if ! mkdir -p "${BACKUP_DIR}/target_files" 2>/dev/null; then
-        log_error "Target backup directory could not be created; migration aborted before changing the target"
-        protocol_finish 20 "VALIDATION_FAILED"
-    fi
-    if ! cp -rf "$dst_files/." "${BACKUP_DIR}/target_files/" 2>/dev/null; then
-        log_error "Target backup failed; migration aborted before changing the target"
-        protocol_finish 20 "VALIDATION_FAILED"
-    fi
-    if [ -d "${dst_dd}/shared_prefs" ]; then
-        if ! mkdir -p "${BACKUP_DIR}/target_shared_prefs" 2>/dev/null || \
-           ! cp -rf "${dst_dd}/shared_prefs/." "${BACKUP_DIR}/target_shared_prefs/" 2>/dev/null; then
-            log_error "Target shared_prefs backup failed; migration aborted before changing the target"
-            protocol_finish 20 "VALIDATION_FAILED"
-        fi
-    fi
-    if ! sanitize_backup_tree "$BACKUP_DIR"; then
-        log_error "Target backup symlink cleanup failed; migration aborted before changing the target"
-        protocol_finish 20 "VALIDATION_FAILED"
-    fi
-    if ! save_manifest "$DST" "GECKO" "$dst_profile" "$dst_dd" "" "files"; then
-        log_error "Target manifest could not be written; migration aborted before changing the target"
-        protocol_finish 20 "VALIDATION_FAILED"
-    fi
-    if ! verify_backup_dir "$BACKUP_DIR"; then
-        log_error "Target backup verification failed; migration aborted before changing the target"
+    stop_pkg "$DST"
+    if ! backup_target "GECKO" "$DST" "$dst_profile" "$dst_dd" "" "files"; then
         protocol_finish 20 "VALIDATION_FAILED"
     fi
     journal_set_backup "$BACKUP_DIR"
     protocol_item_ok "BACKUP" "$BACKUP_DIR" "OK" \
         "$(manifest_get "${BACKUP_DIR}/manifest.txt" TOTAL_BYTES)"
-    log_ok "Backup: $BACKUP_DIR"
 
     stop_pkg "$DST"
-    sleep 1
     mark_target_changed
     check_protocol_control
 

@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # ============================================================
-#  common.sh v3 — stdout/stderr separation fixed
+#  common.sh v4: shared helpers of all migration scripts
 # ============================================================
 
 # Allow tests to source this file with an isolated work/log directory. The
@@ -28,31 +28,60 @@ FAIL_FAST="${FAIL_FAST:-0}"
 HASH_MODE="${HASH_MODE:-none}"
 ERROR_MARKER="${WORK_DIR}/.protocol_error"
 
+# Android 8 ships no awk. Every root manager brings a busybox that has one.
+if ! command -v awk >/dev/null 2>&1; then
+    for GECK_BUSYBOX in /data/adb/magisk/busybox /data/adb/ksu/bin/busybox \
+        /data/adb/ap/bin/busybox; do
+        if [ -x "$GECK_BUSYBOX" ]; then
+            awk() { "$GECK_BUSYBOX" awk "$@"; }
+            break
+        fi
+    done
+fi
+
 # ============================================================
-#  LOG — stderr + root-private file only (never shared storage)
+#  LOG: stderr + root-private file only (never shared storage)
 # ============================================================
+# awk, not sed: the sed of Android 14 (toybox 0.8.9) crashes on these
+# expressions when an earlier line holds a non-ASCII character. The old code
+# then kept the log as it was, with every address in it.
 redact_log() {
-    sed -E \
-        -e 's#https?://[^[:space:]"'"'"']+#[url]#g' \
-        -e 's/(sxsrf|sca_esv|ei|ved|usg|gclid|fbclid|token|access_token|refresh_token|id_token|auth|authorization|api_key|apikey|key|secret|password|passwd|session|sessionid|sid|sig|signature|code|email)=[^&[:space:]"'"'"']*/\1=[redacted]/g' \
-        -e 's#[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}#[email]#g' \
-        -e 's#/storage/emulated/[0-9][0-9]*/[^[:space:]"'"'"']*#[path]#g' \
-        -e 's#/sdcard/[^[:space:]"'"'"']*#[path]#g' \
-        "$1" 2>/dev/null
+    awk '
+        BEGIN {
+            url = "https?://[^[:space:]\"\047]+"
+            mail = "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z][A-Za-z]+"
+            shared = "/(storage/emulated/[0-9]+|sdcard)/[^[:space:]\"\047]*"
+            secret = "(sxsrf|sca_esv|ei|ved|usg|gclid|fbclid|token|access_token|refresh_token|id_token|auth|authorization|api_key|apikey|key|secret|password|passwd|session|sessionid|sid|sig|signature|code|email)=[^&[:space:]\"\047]*"
+        }
+        {
+            line = $0
+            gsub(url, "[url]", line)
+            gsub(mail, "[email]", line)
+            gsub(shared, "[path]", line)
+            done = ""
+            while (match(line, secret)) {
+                hit = substr(line, RSTART, RLENGTH)
+                done = done substr(line, 1, RSTART - 1) substr(hit, 1, index(hit, "=")) "[redacted]"
+                line = substr(line, RSTART + RLENGTH)
+            }
+            print done line
+        }
+    ' "$1" 2>/dev/null
 }
 
 redact_log_file() {
     local file="$1" tmp
     [ -f "$file" ] || return 0
     tmp="${file}.redact.$$"
-    if redact_log "$file" > "$tmp" 2>/dev/null && [ -f "$tmp" ]; then
-        if ! mv -f "$tmp" "$file" 2>/dev/null; then
-            rm -f "$tmp" 2>/dev/null || true
-        fi
-    else
-        rm -f "$tmp" 2>/dev/null || true
+    if redact_log "$file" > "$tmp" 2>/dev/null && mv -f "$tmp" "$file" 2>/dev/null; then
+        chmod 600 "$file" 2>/dev/null || true
+        return 0
     fi
+    # A log that cannot be cleaned must not stay on the device.
+    rm -f "$tmp" 2>/dev/null || true
+    echo "[WARN] Log removed: it could not be redacted" > "$file" 2>/dev/null || true
     chmod 600 "$file" 2>/dev/null || true
+    return 1
 }
 
 # No automatic copy to shared storage. Leaves the log and journal root-private
@@ -116,7 +145,7 @@ log_init() {
         chmod 700 "$BACKUP_DIR" 2>/dev/null || true
         chmod 700 "$PRECHANGE_DIR" 2>/dev/null || true
     fi
-    echo "=== Migration Log — $(date) ===" > "$LOG_FILE" 2>/dev/null || return 1
+    echo "=== Migration Log - $(date) ===" > "$LOG_FILE" 2>/dev/null || return 1
     chmod 600 "$LOG_FILE" 2>/dev/null || true
     trap export_log EXIT
     return 0
@@ -448,34 +477,48 @@ get_uid() {
     fi
 }
 
+pkg_running() {
+    command -v pidof >/dev/null 2>&1 && pidof "$1" >/dev/null 2>&1
+}
+
+# True when the user is looking at the package right now.
+pkg_in_foreground() {
+    dumpsys activity activities 2>/dev/null |
+        grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:' |
+        grep -Fq " $1/"
+}
+
 stop_pkg() {
+    local tries=0
     log_info "Stopping: $1"
     am force-stop "$1" 2>/dev/null
-    sleep 1
-    if command -v pidof >/dev/null 2>&1 && pidof "$1" >/dev/null 2>&1; then
+    # Wait for the process to go away, not for a fixed time.
+    while pkg_running "$1" && [ "$tries" -lt 20 ]; do
+        sleep 0.1
+        tries=$((tries + 1))
+    done
+    if pkg_running "$1"; then
         log_warn "Still running after force-stop: $1 (copy may be overwritten)"
     else
         log_ok "Stopped: $1"
     fi
 }
 
-# Browsers flush their live session and preference stores from onStop().
-# am force-stop kills the process without delivering that callback, which is
-# why a freshly used tab can be missing even though the session file exists.
-# Send the app to the background first, give it time to write, then stop it.
+# Browsers write their tab list and preferences from onStop(). force-stop kills
+# the process without that callback. The callback already happened when another
+# app (normally Geckorium) is in front, so only a browser that is on the screen
+# right now needs the Home key. Pressing Home every time only hid Geckorium.
 graceful_stop_pkg() {
-    log_info "Pausing for flush: $1"
-    input keyevent 3 >/dev/null 2>&1 || true
-    am start -a android.intent.action.MAIN -c android.intent.category.HOME \
-        >/dev/null 2>&1 || true
-    sleep 3
-    am force-stop "$1" 2>/dev/null
-    sleep 1
-    if command -v pidof >/dev/null 2>&1 && pidof "$1" >/dev/null 2>&1; then
-        log_warn "Still running after flush: $1"
-    else
-        log_ok "Stopped after flush: $1"
+    if pkg_running "$1"; then
+        if pkg_in_foreground "$1"; then
+            log_info "Pausing for flush: $1"
+            input keyevent 3 >/dev/null 2>&1 || true
+            sleep 2
+        else
+            sleep 1
+        fi
     fi
+    stop_pkg "$1"
 }
 
 # ============================================================
@@ -734,7 +777,7 @@ safe_cp() {
     fi
     local copied_bytes
     if [ -d "$dst" ]; then
-        copied_bytes=$(find "$dst" -type f -exec stat -c '%s' {} \; 2>/dev/null | awk '{s+=$1} END{print s+0}')
+        copied_bytes=$(find "$dst" -type f -exec stat -c '%s' {} + 2>/dev/null | awk '{s+=$1} END{printf "%.0f", s+0}')
     else
         copied_bytes=$(stat -c '%s' "$dst" 2>/dev/null || echo 0)
     fi
@@ -1291,8 +1334,8 @@ fix_perms() {
     fi
     local rc=0
     chown -R "${uid}:${uid}" "$path" 2>/dev/null || rc=1
-    find "$path" -type d -exec chmod 700 {} \; 2>/dev/null || rc=1
-    find "$path" -type f -exec chmod 600 {} \; 2>/dev/null || rc=1
+    find "$path" -type d -exec chmod 700 {} + 2>/dev/null || rc=1
+    find "$path" -type f -exec chmod 600 {} + 2>/dev/null || rc=1
     if command -v restorecon >/dev/null 2>&1; then
         restorecon -RF "$path" 2>/dev/null || true
     fi
@@ -1435,60 +1478,162 @@ target_path_has_symlink() {
     path_has_symlink_below_root "$root" "$path"
 }
 
-backup_payload_rel_safe() {
-    local rel="$1"
-    [ -n "$rel" ] || return 1
-    [ "${#rel}" -le 512 ] || return 1
-    case "$rel" in
-        /*|*\\*) return 1 ;;
+# Parts of a target that live outside its profile folder but that a transfer
+# writes to. Fenix keeps saved logins in databases/, Chromium for Android keeps
+# the tab list in app_tabs/. Line: <folder in the data dir>:<folder in the backup>.
+# The separator is a colon because mksh treats an unquoted | as a pattern.
+backup_extra_parts() {
+    case "$1" in
+        GECKO) printf '%s\n' 'databases:target_databases' ;;
+        CHROMIUM) printf '%s\n' 'app_tabs:target_tabs' ;;
     esac
-    if string_has_control_chars "$rel"; then
-        return 1
-    fi
-    case "/$rel/" in
-        */../*|*/./*|*//*) return 1 ;;
-    esac
-    case "$rel" in
-        target_original_profile/*|target_files/*|target_shared_prefs/*|target_local_state/*)
-            return 0
-            ;;
-    esac
-    return 1
 }
 
-sha256_of_file() {
+sha256_tool() {
     if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum "$1" 2>/dev/null | awk '{print $1}'
+        printf 'sha256sum'
     elif command -v toybox >/dev/null 2>&1; then
-        toybox sha256sum "$1" 2>/dev/null | awk '{print $1}'
+        printf 'toybox sha256sum'
     else
         return 1
     fi
 }
 
-backup_payload_list() {
-    local dir="$1" f
-    find "$dir" -type f 2>/dev/null | while IFS= read -r f; do
-        [ "$f" = "${dir}/manifest.txt" ] && continue
-        [ "$f" = "${dir}/COMPLETE" ] && continue
-        printf '%s\n' "$f"
-    done | LC_ALL=C sort
+# Every payload file as "<size> <relative path>", sorted by path. One stat
+# process reads many files: a fork per file made large profiles take minutes.
+backup_payload_sizes() {
+    local dir="$1"
+    find "$dir" -type f ! -path "${dir}/manifest.txt*" ! -path "${dir}/COMPLETE" \
+        -exec stat -c '%s %n' {} + 2>/dev/null |
+        LC_ALL=C awk -v d="${dir}/" '
+            {
+                size = $1
+                path = substr($0, length(size) + 2)
+                if (size !~ /^[0-9]+$/ || index(path, d) != 1) { print "? " $0; next }
+                print size " " substr(path, length(d) + 1)
+            }
+        ' | LC_ALL=C sort -k 2
 }
 
-# Firefox profiles keep an ephemeral lock symlink. Backups must contain only
-# regular files and directories because rollback verification rejects symlinks.
-# Remove symlinks from a freshly copied backup before measuring and sealing it.
+# Every payload file as "<sha256> <relative path>".
+backup_payload_hashes() {
+    local dir="$1" tool
+    tool=$(sha256_tool) || return 1
+    # shellcheck disable=SC2086
+    find "$dir" -type f ! -path "${dir}/manifest.txt*" ! -path "${dir}/COMPLETE" \
+        -exec $tool {} + 2>/dev/null |
+        LC_ALL=C awk -v d="${dir}/" '
+            {
+                hash = tolower($1)
+                path = $0
+                sub(/^[^ ]+ [ *]/, "", path)
+                if (length(hash) != 64 || hash !~ /^[0-9a-f]+$/ || index(path, d) != 1) {
+                    print "? " $0
+                    next
+                }
+                print hash " " substr(path, length(d) + 1)
+            }
+        '
+}
+
+# Reads the lines of backup_payload_sizes and prints "<files> <bytes>". Prints
+# the first forbidden path instead and fails. awk adds in floating point, so
+# profiles above 2 GB work; $(( )) in Android's shell is 32 bit.
+backup_payload_totals() {
+    LC_ALL=C awk '
+        function unsafe(rel) {
+            if (rel == "" || length(rel) > 1024) return 1
+            if (rel ~ /^\// || index(rel, "\\") > 0) return 1
+            if (rel ~ /[[:cntrl:]]/) return 1
+            if (("/" rel "/") ~ /\/(\.\.?)?\//) return 1
+            return rel !~ /^(target_original_profile|target_files|target_shared_prefs|target_local_state|target_databases|target_tabs)\//
+        }
+        {
+            size = $1
+            rel = substr($0, length(size) + 2)
+            if (size !~ /^[0-9]+$/ || unsafe(rel)) { print rel; failed = 1; exit }
+            files++
+            bytes += size
+        }
+        END {
+            if (failed) exit 1
+            printf "%d %.0f\n", files, bytes
+        }
+    '
+}
+
+# Backups hold only regular files and directories. Firefox profiles contain a
+# "lock" symlink and may contain sockets; they are worthless after a restart.
 sanitize_backup_tree() {
-    local dir="$1" link
+    local dir="$1"
     [ -n "$dir" ] && [ -d "$dir" ] && [ ! -L "$dir" ] || return 1
-    find "$dir" -type l 2>/dev/null | while IFS= read -r link; do
-        rm -f "$link" 2>/dev/null || true
-    done
-    if [ -n "$(find "$dir" -type l 2>/dev/null | head -1)" ]; then
+    find "$dir" ! -type f ! -type d -exec rm -f {} + 2>/dev/null
+    if [ -n "$(find "$dir" ! -type f ! -type d 2>/dev/null | head -1)" ]; then
         log_error "Could not remove symlinks from backup: $dir"
         return 1
     fi
     return 0
+}
+
+# A missing source is fine. A failed copy is not.
+copy_tree_into() {
+    [ -d "$1" ] || return 0
+    [ -L "$1" ] && return 1
+    mkdir -p "$2" 2>/dev/null || return 1
+    cp -rpf "$1/." "$2/" 2>/dev/null || cp -rf "$1/." "$2/" 2>/dev/null
+}
+
+# Copies everything that a transfer into this target can change. Used by both
+# migration scripts, by the app (conversion between engines) and by the safety
+# backup before a rollback, so all backups have the same content.
+copy_target_payload() {
+    local dir="$1" engine="$2" profile="$3" data_dir="$4" base="$5" part
+    if [ "$engine" = "GECKO" ]; then
+        copy_tree_into "${data_dir}/files" "${dir}/target_files" || return 1
+        copy_tree_into "${data_dir}/shared_prefs" "${dir}/target_shared_prefs" || return 1
+    else
+        copy_tree_into "$profile" "${dir}/target_original_profile" || return 1
+        if [ -f "${base}/Local State" ]; then
+            mkdir -p "${dir}/target_local_state" 2>/dev/null || return 1
+            cp -f "${base}/Local State" "${dir}/target_local_state/Local State" \
+                2>/dev/null || return 1
+        fi
+    fi
+    for part in $(backup_extra_parts "$engine"); do
+        copy_tree_into "${data_dir}/${part%%:*}" "${dir}/${part#*:}" || return 1
+    done
+    sanitize_backup_tree "$dir"
+}
+
+# Copy, seal and verify a backup of a stopped target in $BACKUP_DIR.
+backup_target() {
+    local engine="$1" pkg="$2" profile="$3" data_dir="$4" base="$5" kind="$6"
+    if ! copy_target_payload "$BACKUP_DIR" "$engine" "$profile" "$data_dir" "$base"; then
+        log_error "Target backup failed; migration aborted before changing the target"
+        return 1
+    fi
+    if ! save_manifest "$pkg" "$engine" "$profile" "$data_dir" "$base" "$kind"; then
+        log_error "Target manifest could not be written; migration aborted before changing the target"
+        return 1
+    fi
+    if ! verify_backup_dir "$BACKUP_DIR"; then
+        log_error "Target backup verification failed; migration aborted before changing the target"
+        return 1
+    fi
+    log_ok "Backup: $BACKUP_DIR"
+}
+
+# For the app: makes a backup outside of a migration script and prints its path.
+# HASH_MODE=full stores a SHA-256 for every file.
+app_backup_target() {
+    BACKUP_DIR=$(allocate_backup_dir) || return 1
+    chmod 700 "$BACKUP_DIR" 2>/dev/null || true
+    if backup_target "$@"; then
+        printf 'BACKUP_READY %s\n' "$BACKUP_DIR"
+        return 0
+    fi
+    rm -rf "$BACKUP_DIR" 2>/dev/null
+    return 1
 }
 
 save_manifest() {
@@ -1510,26 +1655,23 @@ save_manifest() {
         log_error "Could not prepare work directory for backup manifest"
         return 1
     }
-    local list="${WORK_DIR}/.manifest_payload.$$"
-    backup_payload_list "$BACKUP_DIR" > "$list" 2>/dev/null
-    local payload_files=0 payload_bytes=0 pf size
-    while IFS= read -r pf; do
-        [ -n "$pf" ] || continue
-        size=$(stat -c '%s' "$pf" 2>/dev/null) || {
-            rm -f "$list" 2>/dev/null
-            log_error "Could not measure backup payload in $BACKUP_DIR"
-            return 1
-        }
-        case "$size" in
-            ''|*[!0-9]*)
-                rm -f "$list" 2>/dev/null
-                log_error "Invalid backup payload size in $BACKUP_DIR"
-                return 1
-                ;;
-        esac
-        payload_files=$((payload_files + 1))
-        payload_bytes=$((payload_bytes + size))
-    done < "$list"
+    local list="${WORK_DIR}/.manifest_payload.$$" totals payload_files payload_bytes
+    backup_payload_sizes "$BACKUP_DIR" > "$list" 2>/dev/null
+    if ! totals=$(backup_payload_totals < "$list"); then
+        rm -f "$list" 2>/dev/null
+        log_error "Unsafe or unreadable backup payload: $totals"
+        return 1
+    fi
+    payload_files="${totals%% *}"
+    payload_bytes="${totals#* }"
+
+    # Folders that do not exist now. A rollback removes them again.
+    local absent="" part
+    if [ -n "$data_dir" ]; then
+        for part in $(backup_extra_parts "$engine"); do
+            [ -e "${data_dir}/${part%%:*}" ] || absent="${absent:+${absent},}${part%%:*}"
+        done
+    fi
 
     local want_hash=0
     case "$HASH_MODE" in
@@ -1557,6 +1699,7 @@ save_manifest() {
         printf 'TOTAL_BYTES=%s\n' "$payload_bytes"
         printf 'PAYLOAD_FILES=%s\n' "$payload_files"
         printf 'PAYLOAD_BYTES=%s\n' "$payload_bytes"
+        [ -z "$absent" ] || printf 'ABSENT=%s\n' "$absent"
         printf 'DATE=%s\n' "$(date 2>/dev/null || echo unknown)"
     } > "$tmp" 2>/dev/null; then
         rm -f "$tmp" "$list" 2>/dev/null
@@ -1565,52 +1708,30 @@ save_manifest() {
     fi
 
     if [ "$want_hash" = "1" ]; then
-        local rc=0 rel hash hash_lc
-        while IFS= read -r pf; do
-            [ -n "$pf" ] || continue
-            rel="${pf#"$BACKUP_DIR"/}"
-            if ! backup_payload_rel_safe "$rel"; then
-                log_error "Unsafe backup payload path: $rel"
-                rc=1
-                break
-            fi
-            size=$(stat -c '%s' "$pf" 2>/dev/null) || {
-                log_error "Could not measure backup payload for hashing: $rel"
-                rc=1
-                break
-            }
-            if ! hash=$(sha256_of_file "$pf"); then
-                log_error "SHA-256 tool unavailable for full backup hash; backup aborted"
-                rc=1
-                break
-            fi
-            hash_lc=$(printf '%s' "$hash" | tr 'A-F' 'a-f')
-            case "$hash_lc" in
-                ''|*[!0-9a-f]*)
-                    log_error "Invalid SHA-256 result for backup payload: $rel"
-                    rc=1
-                    break
-                    ;;
-            esac
-            if [ "${#hash_lc}" -ne 64 ]; then
-                log_error "Invalid SHA-256 length for backup payload: $rel"
-                rc=1
-                break
-            fi
-            if ! printf 'FILE\t%s\t%s\t%s\n' "$rel" "$size" "$hash_lc" >> "$tmp" 2>/dev/null; then
-                log_error "Could not append backup hash line: $rel"
-                rc=1
-                break
-            fi
-        done < "$list"
-        rm -f "$list" 2>/dev/null
-        if [ "$rc" -ne 0 ]; then
-            rm -f "$tmp" 2>/dev/null
+        local hashes="${WORK_DIR}/.manifest_hashes.$$"
+        if ! backup_payload_hashes "$BACKUP_DIR" > "$hashes" 2>/dev/null; then
+            rm -f "$tmp" "$list" "$hashes" 2>/dev/null
+            log_error "SHA-256 tool unavailable for full backup hash; backup aborted"
             return 1
         fi
-    else
-        rm -f "$list" 2>/dev/null
+        if ! LC_ALL=C awk '
+            FNR == 1 { part++ }
+            part == 1 { hash[substr($0, length($1) + 2)] = $1; known++; next }
+            {
+                rel = substr($0, length($1) + 2)
+                if (!(rel in hash)) { missing = 1; exit }
+                printf "FILE\t%s\t%s\t%s\n", rel, $1, hash[rel]
+                written++
+            }
+            END { exit (missing || known != written) ? 1 : 0 }
+        ' "$hashes" "$list" >> "$tmp" 2>/dev/null; then
+            rm -f "$tmp" "$list" "$hashes" 2>/dev/null
+            log_error "Could not hash every backup file; backup aborted"
+            return 1
+        fi
+        rm -f "$hashes" 2>/dev/null
     fi
+    rm -f "$list" 2>/dev/null
 
     if ! mv -f "$tmp" "$manifest" 2>/dev/null; then
         rm -f "$tmp" 2>/dev/null
@@ -1627,105 +1748,52 @@ save_manifest() {
     return 0
 }
 
+# Compares the FILE lines of a manifest with the files on disk. $3 holds the
+# output of backup_payload_sizes. Backups without FILE lines pass.
 verify_manifest_hashes() {
-    local backup_dir="$1" manifest="$2" expected_files="$3"
-    local lines="${WORK_DIR}/.verify_hashes.$$"
-    local seen="${WORK_DIR}/.verify_seen.$$"
-    : > "$lines" 2>/dev/null
-    : > "$seen" 2>/dev/null
-    awk -F '\t' '$1 == "FILE"' "$manifest" 2>/dev/null > "$lines"
-    local count
-    count=$(wc -l < "$lines" 2>/dev/null | tr -d ' ')
-    if [ "${count:-0}" -eq 0 ]; then
-        rm -f "$lines" "$seen" 2>/dev/null
-        return 0
-    fi
-    if [ "$count" -ne "$expected_files" ]; then
-        rm -f "$lines" "$seen" 2>/dev/null
-        log_error "Backup hash count does not match FILE_COUNT"
+    local backup_dir="$1" manifest="$2" sizes="$3" hashes problem
+    grep -q "^FILE${TAB_CHAR}" "$manifest" 2>/dev/null || return 0
+    hashes="${WORK_DIR}/.verify_hashes.$$"
+    if ! backup_payload_hashes "$backup_dir" > "$hashes" 2>/dev/null; then
+        rm -f "$hashes" 2>/dev/null
+        log_error "SHA-256 tool unavailable for backup verification"
         return 1
     fi
-    local rc=0 tag rel size hash hfile actual_size actual_hash hash_lc actual_lc
-    while IFS="$(printf '\t')" read -r tag rel size hash; do
-        if [ "$tag" != "FILE" ]; then
-            rc=1
-            break
-        fi
-        if ! backup_payload_rel_safe "$rel"; then
-            log_error "Unsafe manifest path: $rel"
-            rc=1
-            break
-        fi
-        if grep -Fqx "$rel" "$seen" 2>/dev/null; then
-            log_error "Duplicate manifest path: $rel"
-            rc=1
-            break
-        fi
-        printf '%s\n' "$rel" >> "$seen"
-        case "$size" in
-            ''|*[!0-9]*)
-                log_error "Invalid manifest size: $rel"
-                rc=1
-                break
-                ;;
-        esac
-        hash_lc=$(printf '%s' "$hash" | tr 'A-F' 'a-f')
-        case "$hash_lc" in
-            ''|*[!0-9a-f]*)
-                log_error "Invalid SHA-256 in manifest: $rel"
-                rc=1
-                break
-                ;;
-        esac
-        if [ "${#hash_lc}" -ne 64 ]; then
-            log_error "Invalid SHA-256 length in manifest: $rel"
-            rc=1
-            break
-        fi
-        hfile="${backup_dir}/${rel}"
-        if [ ! -f "$hfile" ] || [ -L "$hfile" ]; then
-            log_error "Manifest hash path missing or unsafe: $rel"
-            rc=1
-            break
-        fi
-        actual_size=$(stat -c '%s' "$hfile" 2>/dev/null) || {
-            log_error "Could not stat manifest payload: $rel"
-            rc=1
-            break
+    if ! problem=$(LC_ALL=C awk '
+        function stop(text) { print text; failed = 1; exit }
+        FNR == 1 { part++ }
+        part == 1 { size[substr($0, length($1) + 2)] = $1; files++; next }
+        part == 2 { hash[substr($0, length($1) + 2)] = $1; next }
+        /^FILE\t/ {
+            sub(/\r$/, "")
+            if (split($0, f, "\t") != 4) stop("Malformed manifest line")
+            rel = f[2]
+            want = tolower(f[4])
+            if (rel in seen) stop("Duplicate manifest path: " rel)
+            seen[rel] = 1
+            listed++
+            if (!(rel in size)) stop("Manifest hash path missing or unsafe: " rel)
+            if (f[3] !~ /^[0-9]+$/) stop("Invalid manifest size: " rel)
+            if (length(want) != 64 || want !~ /^[0-9a-f]+$/) stop("Invalid SHA-256 in manifest: " rel)
+            if (f[3] != size[rel]) stop("Size mismatch for backup payload: " rel)
+            if (want != hash[rel]) stop("SHA-256 mismatch for backup payload: " rel)
         }
-        if [ "$actual_size" != "$size" ]; then
-            log_error "Size mismatch for backup payload: $rel"
-            rc=1
-            break
-        fi
-        if ! actual_hash=$(sha256_of_file "$hfile"); then
-            log_error "SHA-256 tool unavailable for backup verification"
-            rc=1
-            break
-        fi
-        actual_lc=$(printf '%s' "$actual_hash" | tr 'A-F' 'a-f')
-        if [ "$actual_lc" != "$hash_lc" ]; then
-            log_error "SHA-256 mismatch for backup payload: $rel"
-            rc=1
-            break
-        fi
-    done < "$lines"
-    local listed
-    listed=$(wc -l < "$seen" 2>/dev/null | tr -d ' ')
-    rm -f "$lines" "$seen" 2>/dev/null
-    if [ "$rc" -ne 0 ]; then
+        END {
+            if (failed) exit 1
+            if (listed != files) { print "Backup payload file missing from hash manifest"; exit 1 }
+        }
+    ' "$sizes" "$hashes" "$manifest"); then
+        rm -f "$hashes" 2>/dev/null
+        log_error "$problem"
         log_error "Backup hash verification failed"
         return 1
     fi
-    if [ "${listed:-0}" -ne "$expected_files" ]; then
-        log_error "Backup payload file missing from hash manifest"
-        return 1
-    fi
+    rm -f "$hashes" 2>/dev/null
     return 0
 }
 
 verify_manifest_values() {
-    local backup_dir="$1" manifest="$2" actual_files="$3" actual_bytes="$4"
+    local backup_dir="$1" manifest="$2" actual_files="$3" actual_bytes="$4" sizes="$5"
     local schema backup_id created target_pkg engine target_profile target_data_dir
     local target_base backup_kind expected_files expected_bytes dir_id legacy_files
     schema=$(manifest_get "$manifest" SCHEMA)
@@ -1842,7 +1910,7 @@ verify_manifest_values() {
             log_error "Backup TOTAL_BYTES mismatch: manifest=$expected_bytes actual=$actual_bytes"
             return 1
         fi
-        if ! verify_manifest_hashes "$backup_dir" "$manifest" "$expected_files"; then
+        if ! verify_manifest_hashes "$backup_dir" "$manifest" "$sizes"; then
             return 1
         fi
     else
@@ -1911,52 +1979,33 @@ verify_backup_dir() {
         log_error "Work directory unavailable for backup verification"
         return 1
     fi
-    local list="${WORK_DIR}/.verify_payload.$$"
-    backup_payload_list "$backup_dir" > "$list" 2>/dev/null
-    local actual_files=0 actual_bytes=0 ok=1 pf rel size
-    while IFS= read -r pf; do
-        [ -n "$pf" ] || continue
-        rel="${pf#"$backup_dir"/}"
-        if ! backup_payload_rel_safe "$rel"; then
-            log_error "Unsafe payload path in backup: $rel"
-            ok=0
-            break
-        fi
-        size=$(stat -c '%s' "$pf" 2>/dev/null) || {
-            log_error "Could not stat backup payload: $rel"
-            ok=0
-            break
-        }
-        case "$size" in
-            ''|*[!0-9]*)
-                log_error "Invalid backup payload size: $rel"
-                ok=0
-                break
-                ;;
-        esac
-        actual_files=$((actual_files + 1))
-        actual_bytes=$((actual_bytes + size))
-    done < "$list"
+    local list="${WORK_DIR}/.verify_payload.$$" totals rc=0
+    backup_payload_sizes "$backup_dir" > "$list" 2>/dev/null
+    if ! totals=$(backup_payload_totals < "$list"); then
+        rm -f "$list" 2>/dev/null
+        log_error "Unsafe payload path in backup: $totals"
+        return 1
+    fi
+    verify_manifest_values "$backup_dir" "$manifest" "${totals%% *}" "${totals#* }" "$list" || rc=1
     rm -f "$list" 2>/dev/null
-    [ "$ok" = "1" ] || return 1
-    verify_manifest_values "$backup_dir" "$manifest" "$actual_files" "$actual_bytes"
+    return "$rc"
 }
 
 create_safety_backup() {
     local engine="$1" target_pkg="$2" target_profile="$3"
     local target_data_dir="$4" target_base="$5" backup_kind="$6"
     SAFETY_BACKUP_DIR=""
-    local has_payload=0
+    local has_payload=0 part
     if [ "$engine" = "GECKO" ] || [ "$backup_kind" = "files" ]; then
-        if [ -n "$(find "${target_data_dir}/files" "${target_data_dir}/shared_prefs" \
-            -type f 2>/dev/null | head -1)" ]; then
-            has_payload=1
-        fi
+        set -- "${target_data_dir}/files" "${target_data_dir}/shared_prefs"
     else
-        if [ -n "$(find "$target_profile" -type f 2>/dev/null | head -1)" ] || \
-           [ -f "${target_base}/Local State" ]; then
-            has_payload=1
-        fi
+        set -- "$target_profile" "${target_base}/Local State"
+    fi
+    for part in $(backup_extra_parts "$engine"); do
+        set -- "$@" "${target_data_dir}/${part%%:*}"
+    done
+    if [ -n "$(find "$@" -type f 2>/dev/null | head -1)" ]; then
+        has_payload=1
     fi
     if [ "$has_payload" = "0" ]; then
         log_info "No existing target payload to preserve in safety backup"
@@ -1982,43 +2031,8 @@ create_safety_backup() {
     fi
     chmod 700 "$safety_dir" 2>/dev/null || true
 
-    local copy_ok=1
-    if [ "$engine" = "GECKO" ] || [ "$backup_kind" = "files" ]; then
-        if [ -d "${target_data_dir}/files" ]; then
-            mkdir -p "${safety_dir}/target_files" 2>/dev/null || copy_ok=0
-            if [ "$copy_ok" = "1" ]; then
-                cp -rf "${target_data_dir}/files/." \
-                    "${safety_dir}/target_files/" 2>/dev/null || copy_ok=0
-            fi
-        fi
-        if [ "$copy_ok" = "1" ] && [ -d "${target_data_dir}/shared_prefs" ]; then
-            mkdir -p "${safety_dir}/target_shared_prefs" 2>/dev/null || copy_ok=0
-            if [ "$copy_ok" = "1" ]; then
-                cp -rf "${target_data_dir}/shared_prefs/." \
-                    "${safety_dir}/target_shared_prefs/" 2>/dev/null || copy_ok=0
-            fi
-        fi
-    else
-        if [ -d "$target_profile" ]; then
-            mkdir -p "${safety_dir}/target_original_profile" 2>/dev/null || copy_ok=0
-            if [ "$copy_ok" = "1" ]; then
-                cp -rf "${target_profile}/." \
-                    "${safety_dir}/target_original_profile/" 2>/dev/null || copy_ok=0
-            fi
-        fi
-        if [ "$copy_ok" = "1" ] && [ -f "${target_base}/Local State" ]; then
-            mkdir -p "${safety_dir}/target_local_state" 2>/dev/null || copy_ok=0
-            if [ "$copy_ok" = "1" ]; then
-                cp -f "${target_base}/Local State" \
-                    "${safety_dir}/target_local_state/Local State" 2>/dev/null || copy_ok=0
-            fi
-        fi
-    fi
-    if [ "$copy_ok" = "1" ] && ! sanitize_backup_tree "$safety_dir"; then
-        copy_ok=0
-    fi
-    if [ "$copy_ok" != "1" ] || \
-       [ -z "$(backup_payload_list "$safety_dir" 2>/dev/null | head -1)" ]; then
+    if ! copy_target_payload "$safety_dir" "$engine" "$target_profile" \
+        "$target_data_dir" "$target_base"; then
         rm -rf "$safety_dir" 2>/dev/null
         log_error "Pre-rollback safety backup copy failed; rollback aborted"
         return 1
@@ -2116,11 +2130,21 @@ perform_rollback() {
         log_error "Rollback refuses symlinked Local State path component"
         return 1
     fi
+    local part
+    for part in $(backup_extra_parts "$engine"); do
+        if ! target_path_allowed "$target_pkg" "${target_data_dir}/${part%%:*}" 0 || \
+           target_path_has_symlink "$target_pkg" "${target_data_dir}/${part%%:*}"; then
+            log_error "Rollback refuses unsafe path: ${part%%:*}"
+            return 1
+        fi
+    done
     ROLLBACK_VERIFIED=1
     if [ "$PROTOCOL_ACTIVE" = "1" ]; then
         emit_event "$CURRENT_PHASE" "ROLLBACK" "ROLLBACK" "$backup_dir" "START" 0
     fi
 
+    # Stop first: a safety copy of a running browser can hold half a write.
+    stop_pkg "$target_pkg"
     if ! create_safety_backup "$engine" "$target_pkg" "$target_profile" \
         "$target_data_dir" "$target_base" "$backup_kind"; then
         return 1
@@ -2131,7 +2155,6 @@ perform_rollback() {
         mark_target_changed
     fi
     log_info "Restoring $target_pkg from $restore_from"
-    stop_pkg "$target_pkg"
     # Stage beside the destination and swap only on success, so a failed
     # or interrupted copy never leaves the target gutted.
     local stage="${restore_to}.geckorium-stage"
@@ -2178,6 +2201,26 @@ perform_rollback() {
         fi
     fi
 
+    local absent from
+    absent=$(manifest_get "${backup_dir}/manifest.txt" ABSENT)
+    for part in $(backup_extra_parts "$engine"); do
+        from="${backup_dir}/${part#*:}"
+        if [ -d "$from" ]; then
+            if ! replace_path_transactionally "$from" \
+                "${target_data_dir}/${part%%:*}" "${part%%:*} rollback"; then
+                restore_failed=1
+            fi
+        else
+            case ",${absent}," in
+                *",${part%%:*},"*)
+                    # It did not exist when the backup was made. The safety
+                    # backup above keeps a copy of what is there now.
+                    rm -rf "${target_data_dir:?}/${part%%:*}" 2>/dev/null || restore_failed=1
+                    ;;
+            esac
+        fi
+    done
+
     local uid perm_failed=0
     uid=$(get_uid "$target_pkg")
     if [ -n "$uid" ]; then
@@ -2190,6 +2233,11 @@ perform_rollback() {
             chown "${uid}:${uid}" "${target_base}/Local State" 2>/dev/null || perm_failed=1
             chmod 600 "${target_base}/Local State" 2>/dev/null || perm_failed=1
         fi
+        for part in $(backup_extra_parts "$engine"); do
+            if [ -d "${backup_dir}/${part#*:}" ]; then
+                fix_perms "${target_data_dir}/${part%%:*}" "$uid" || perm_failed=1
+            fi
+        done
     else
         log_warn "Could not determine UID for $target_pkg; permissions not changed"
         perm_failed=1

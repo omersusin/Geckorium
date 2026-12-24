@@ -140,7 +140,7 @@ internal object FirefoxStorageReader {
      * actually contains storage.local data. Cache-only databases return null
      * or an empty map from [readValues] and are skipped.
      */
-    internal fun selectStorageLocalIdb(
+    internal inline fun selectStorageLocalIdb(
         candidateIdbDirs: List<String>,
         readValues: (String) -> Map<String, Any?>?
     ): Pair<String, Map<String, Any?>>? {

@@ -11,12 +11,83 @@ import java.net.URI
 import java.net.URL
 import java.util.Locale
 
+internal object UpdaterUrlPolicy {
+    const val MAX_REDIRECTS = 5
+    private val ALLOWED_HOSTS = setOf(
+        "github.com",
+        "api.github.com",
+        "release-assets.githubusercontent.com",
+        "objects.githubusercontent.com"
+    )
+    private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+
+    fun isRedirect(code: Int): Boolean = code in REDIRECT_CODES
+
+    fun validate(raw: String): URI {
+        val uri = try {
+            URI(raw.trim())
+        } catch (e: Exception) {
+            throw IOException("untrusted-url", e)
+        }
+        if (uri.scheme != "https" || uri.userInfo != null) {
+            throw IOException("untrusted-url")
+        }
+        if (uri.port != -1 && uri.port != 443) {
+            throw IOException("untrusted-url")
+        }
+        val host = uri.host?.lowercase(Locale.US) ?: throw IOException("untrusted-url")
+        if (host !in ALLOWED_HOSTS) {
+            throw IOException("untrusted-host")
+        }
+        return uri
+    }
+
+    fun resolveRedirect(currentUrl: String, location: String?, redirectsSoFar: Int): String {
+        if (redirectsSoFar >= MAX_REDIRECTS) throw IOException("too-many-redirects")
+        val rawLocation = location?.trim().orEmpty()
+        if (rawLocation.isEmpty() || rawLocation.any { it == '\r' || it == '\n' || it == '\\' }) {
+            throw IOException("missing-redirect")
+        }
+        val resolved = try {
+            validate(currentUrl).resolve(rawLocation)
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw IOException("untrusted-url", e)
+        }
+        return validate(resolved.toString()).toString()
+    }
+}
+
+internal class RedirectingHttpFetcher(
+    private val fetch: (String, Map<String, String>) -> HttpReply
+) {
+    fun get(url: String, headers: Map<String, String>): HttpReply {
+        var current = UpdaterUrlPolicy.validate(url).toString()
+        var redirects = 0
+        while (true) {
+            val reply = fetch(current, headers)
+            if (!UpdaterUrlPolicy.isRedirect(reply.code)) return reply
+            val location = reply.headers.entries
+                .firstOrNull { it.key.equals("location", ignoreCase = true) }
+                ?.value
+            current = UpdaterUrlPolicy.resolveRedirect(current, location, redirects)
+            redirects += 1
+        }
+    }
+}
+
 internal class HttpUrlConnectionTransport(
     private val userAgent: String
 ) : HttpTransport {
-    override fun get(url: String, headers: Map<String, String>): HttpReply {
-        val uri = URI(url)
-        if (uri.scheme != "https") throw IOException("https required")
+    private val fetcher = RedirectingHttpFetcher { target, headers ->
+        fetchOnce(target, headers)
+    }
+
+    override fun get(url: String, headers: Map<String, String>): HttpReply =
+        fetcher.get(url, headers)
+
+    private fun fetchOnce(url: String, headers: Map<String, String>): HttpReply {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -27,7 +98,11 @@ internal class HttpUrlConnectionTransport(
         }
         return try {
             val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val stream = when {
+                code in 200..299 -> conn.inputStream
+                UpdaterUrlPolicy.isRedirect(code) -> null
+                else -> conn.errorStream
+            }
             val body = stream?.use {
                 readLimited(it, UpdaterConstants.MAX_API_BYTES.toInt())
             }.orEmpty()
@@ -68,11 +143,10 @@ internal class UpdaterDownloader(private val userAgent: String) {
         onProgress: (bytes: Long, totalBytes: Long) -> Unit,
         shouldContinue: () -> Boolean
     ) {
-        var current = url
+        var current = UpdaterUrlPolicy.validate(url).toString()
         var redirects = 0
         while (true) {
             if (!shouldContinue()) throw DownloadCancelledException()
-            validateDownloadUrl(current)
             val conn = (URL(current).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 30_000
@@ -81,66 +155,56 @@ internal class UpdaterDownloader(private val userAgent: String) {
                 setRequestProperty("User-Agent", userAgent)
                 setRequestProperty("Accept", "application/octet-stream")
             }
+            var followRedirect = false
             try {
                 val code = conn.responseCode
-                if (code in 300..399) {
+                if (UpdaterUrlPolicy.isRedirect(code)) {
+                    current = UpdaterUrlPolicy.resolveRedirect(
+                        current,
+                        conn.getHeaderField("Location"),
+                        redirects
+                    )
                     redirects += 1
-                    if (redirects > 4) throw IOException("too-many-redirects")
-                    val location = conn.getHeaderField("Location")
-                        ?: throw IOException("missing-redirect")
-                    current = URL(URL(current), location).toString()
-                    continue
-                }
-                if (code != 200) throw IOException("http-$code")
-                val contentLength = conn.contentLengthLong
-                val total = if (contentLength > 0L) contentLength else 0L
-                if (total > maxBytes) throw IOException("too-large")
-                destination.parentFile?.let { dir ->
-                    if (!dir.exists() && !dir.mkdirs()) throw IOException("storage")
-                }
-                if (destination.exists() && !destination.delete()) throw IOException("storage")
-                var written = 0L
-                val buffer = ByteArray(64 * 1024)
-                try {
-                    conn.inputStream.use { input ->
-                        FileOutputStream(destination).use { output ->
-                            while (true) {
-                                if (!shouldContinue()) throw DownloadCancelledException()
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                written += read
-                                if (written > maxBytes) throw IOException("too-large")
-                                output.write(buffer, 0, read)
-                                onProgress(written, total)
-                            }
-                            output.flush()
-                        }
+                    followRedirect = true
+                } else {
+                    if (code != 200) throw IOException("http-$code")
+                    val contentLength = conn.contentLengthLong
+                    val total = if (contentLength > 0L) contentLength else 0L
+                    if (total > maxBytes) throw IOException("too-large")
+                    destination.parentFile?.let { dir ->
+                        if (!dir.exists() && !dir.mkdirs()) throw IOException("storage")
                     }
-                } catch (e: FileNotFoundException) {
-                    throw IOException("storage", e)
-                } catch (e: SecurityException) {
-                    throw IOException("storage", e)
+                    if (destination.exists() && !destination.delete()) throw IOException("storage")
+                    var written = 0L
+                    val buffer = ByteArray(64 * 1024)
+                    try {
+                        conn.inputStream.use { input ->
+                            FileOutputStream(destination).use { output ->
+                                while (true) {
+                                    if (!shouldContinue()) throw DownloadCancelledException()
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    written += read
+                                    if (written > maxBytes) throw IOException("too-large")
+                                    output.write(buffer, 0, read)
+                                    onProgress(written, total)
+                                }
+                                output.flush()
+                            }
+                        }
+                    } catch (e: FileNotFoundException) {
+                        throw IOException("storage", e)
+                    } catch (e: SecurityException) {
+                        throw IOException("storage", e)
+                    }
+                    if (total > 0L && written != total) throw IOException("length-mismatch")
+                    if (written <= 0L) throw IOException("empty-download")
+                    return
                 }
-                if (total > 0L && written != total) throw IOException("length-mismatch")
-                if (written <= 0L) throw IOException("empty-download")
-                return
             } finally {
                 conn.disconnect()
             }
+            if (followRedirect) continue
         }
-    }
-
-    private fun validateDownloadUrl(raw: String) {
-        val uri = URI(raw)
-        if (uri.scheme != "https" || uri.userInfo != null || uri.port != -1) {
-            throw IOException("untrusted-url")
-        }
-        val host = uri.host?.lowercase(Locale.US) ?: throw IOException("untrusted-url")
-        val allowed = host == "github.com" ||
-            host == "api.github.com" ||
-            host == "objects.githubusercontent.com" ||
-            host == "release-assets.githubusercontent.com" ||
-            host.endsWith(".githubusercontent.com")
-        if (!allowed) throw IOException("untrusted-host")
     }
 }

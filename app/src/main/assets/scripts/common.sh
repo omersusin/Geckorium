@@ -1789,16 +1789,14 @@ verify_manifest_values() {
             return 1
         fi
         created=$(manifest_get "$manifest" CREATED_AT_MS)
+        # Compare as digit strings: Android's /system/bin/sh [ ] mis-evaluates
+        # epoch-millisecond values above 32-bit range against 0.
         case "$created" in
-            ''|*[!0-9]*)
+            ''|*[!0-9]*|0*)
                 log_error "Backup manifest has invalid creation timestamp"
                 return 1
                 ;;
         esac
-        if [ "$created" -le 0 ] 2>/dev/null; then
-            log_error "Backup manifest has invalid creation timestamp"
-            return 1
-        fi
         expected_files=$(manifest_get "$manifest" FILE_COUNT)
         [ -n "$expected_files" ] || expected_files=$(manifest_get "$manifest" PAYLOAD_FILES)
         expected_bytes=$(manifest_get "$manifest" TOTAL_BYTES)
@@ -1823,7 +1821,7 @@ verify_manifest_values() {
             log_error "Backup FILE_COUNT mismatch: manifest=$expected_files actual=$actual_files"
             return 1
         fi
-        if [ "$expected_bytes" -ne "$actual_bytes" ]; then
+        if [ "$expected_bytes" != "$actual_bytes" ]; then
             log_error "Backup TOTAL_BYTES mismatch: manifest=$expected_bytes actual=$actual_bytes"
             return 1
         fi

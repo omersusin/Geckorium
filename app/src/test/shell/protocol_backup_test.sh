@@ -140,6 +140,21 @@ clone_backup "$B1" "$B1_SCHEMA"
 sed -i "s/^SCHEMA=.*/SCHEMA=GECKORIUM_BACKUP_V1/" "${B1_SCHEMA}/manifest.txt"
 expect_fail "unsupported schema rejected" verify_backup_dir "$B1_SCHEMA"
 
+B1_64="${WORK_DIR}/backup_20200101_010111"
+clone_backup "$B1" "$B1_64"
+sed -i "s/^CREATED_AT_MS=.*/CREATED_AT_MS=1798112049000/" "${B1_64}/manifest.txt"
+expect_ok "64-bit creation timestamp accepted" verify_backup_dir "$B1_64"
+
+B1_ZERO="${WORK_DIR}/backup_20200101_010112"
+clone_backup "$B1" "$B1_ZERO"
+sed -i "s/^CREATED_AT_MS=.*/CREATED_AT_MS=0/" "${B1_ZERO}/manifest.txt"
+expect_fail "zero creation timestamp rejected" verify_backup_dir "$B1_ZERO"
+
+B1_ZERO_PAD="${WORK_DIR}/backup_20200101_010113"
+clone_backup "$B1" "$B1_ZERO_PAD"
+sed -i "s/^CREATED_AT_MS=.*/CREATED_AT_MS=01798112049000/" "${B1_ZERO_PAD}/manifest.txt"
+expect_fail "leading-zero creation timestamp rejected" verify_backup_dir "$B1_ZERO_PAD"
+
 B1_LEGACY="${WORK_DIR}/backup_20200101_010111"
 clone_backup "$B1" "$B1_LEGACY"
 sed -i "s/^SCHEMA=GECKORIUM_BACKUP_V2$/SCHEMA=TRESTLE_BACKUP_V2/" "${B1_LEGACY}/manifest.txt"

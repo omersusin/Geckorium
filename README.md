@@ -8,12 +8,33 @@ Move bookmarks, history, cookies, open tabs, extensions and supported account
 state between installed Android browsers. Geckorium is local-first: browser
 data moves directly on the device, with no cloud upload, account or tracking.
 
+## In-app updater
+
+Standard GitHub builds include an optional in-app updater in **Settings ->
+Updates** (compiled out entirely of the `fdroid` flavor). Stable builds come
+from official GitHub Releases; Nightly is a single rolling pre-release.
+Updates download raw APKs directly from GitHub over HTTPS and verify both the
+published `SHA256SUMS.txt` entry and GitHub's asset SHA-256 digest before
+checking package name, strictly newer `versionCode` and signing certificate
+(including rotation history). Android installs through `PackageInstaller` with
+explicit permission handling; downgrades are blocked by Android and explained
+in the UI. Automatic checks are opt-in, default off, and run at most every 12
+hours. No GitHub token, analytics or third-party download proxy is used; the
+release page remains available as a browser fallback.
+
+Builds use a unified monotonic versionCode (`26000000 + CI run number`) for
+both Stable and Nightly so switching channels stays on the same package and
+signing key. The `fdroid` flavor never reads the CI run number and keeps a
+reproducible explicit versionCode. See [docs/updater.md](docs/updater.md) for
+the full release process, versioning and security rules.
+
 ## From Trestle to Geckorium
 
 Geckorium 3.0.0 is the next major generation of Trestle under the new package
-`com.omersusin.geckorium`, versionCode 26, licensed GPL-3.0-or-later. The old
-Trestle app (`com.browserrelay.app`, 2.6.0) can stay installed alongside it and
-is never uninstalled automatically.
+`com.omersusin.geckorium`, baseline versionCode 26, licensed GPL-3.0-or-later.
+Updater builds use the monotonic `26000000+` scheme documented in
+[docs/updater.md](docs/updater.md). The old Trestle app (`com.browserrelay.app`,
+2.6.0) can stay installed alongside it and is never uninstalled automatically.
 
 Settings includes **Import from Trestle**. With root access it inspects old
 Trestle private settings, history, preferences and locale read-only, adopts
@@ -128,9 +149,14 @@ mockups or fabricated UI captures.
 - `allowBackup="false"` keeps app-private data out of Android cloud backup. The
   app declares only specific browser packages and web-link queries; it does not
   request `QUERY_ALL_PACKAGES`.
-- Network is used only by the optional extension bridge (DuckDuckGo HTML search,
-  Chrome Web Store pages and Google's CRX update service). There are no
-  analytics, ads, crash reporting or telemetry SDKs.
+- Network is used by the optional extension bridge (DuckDuckGo HTML search,
+  Chrome Web Store pages and Google's CRX update service) and, in standard
+  GitHub builds only, by the optional in-app updater when you check or enable
+  automatic checks (GitHub Releases API and raw GitHub release asset
+  downloads). There are no analytics, ads, crash reporting or telemetry SDKs.
+- Standard GitHub builds request `REQUEST_INSTALL_PACKAGES` and
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION` only for verified self-updates; the
+  `fdroid` flavor compiles out those permissions and the updater completely.
 - Root workspace files live under `/data/local/tmp/geckorium`; old Trestle
   workspace files under `/data/local/tmp/browser_relay` are read-only inputs
   for backup adoption.
@@ -149,25 +175,31 @@ included Gradle wrapper 8.6 with distribution SHA-256 verification in
 in Termux if you use GitHub Actions.
 
 ```sh
-./gradlew testDebugUnitTest --no-daemon
-for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh; do
+./gradlew testStandardDebugUnitTest testFdroidDebugUnitTest --no-daemon
+for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh scripts/release_meta.sh scripts/publish_release.sh; do
   [ -f "$f" ] || continue
   sh -n "$f"
 done
 for f in app/src/test/shell/*_test.sh; do
   sh "$f"
 done
-./gradlew assembleDebug assembleRelease --no-daemon --parallel --build-cache
+./gradlew assembleStandardDebug assembleStandardRelease assembleFdroidRelease --no-daemon --parallel --build-cache
 ```
 
+For a reproducible F-Droid build pass an explicit version code:
+`./gradlew assembleFdroidRelease -PfdroidVersionCode=<n> --no-daemon`.
 Release builds use the stable signing identity from the repository secrets
 `RELEASE_KEYSTORE_B64` and `RELEASE_STORE_PASSWORD` with key alias
 `browsermover`. Without those secrets, CI builds are signed with an ephemeral
-key and cannot update an earlier install. Never commit a keystore or password.
+key and cannot update an earlier install; pull requests never receive the
+stable key. Never commit a keystore or password.
 
 The GitHub Actions workflow runs unit tests, shell syntax/tests and builds the
-APK artifact. See [CONTRIBUTING.md](CONTRIBUTING.md) for repository layout,
-adapter guidelines and privacy rules.
+standard debug/release and fdroid release APKs, and on trusted refs publishes
+Stable/Nightly releases with `SHA256SUMS.txt` and GitHub asset digests (see
+[docs/updater.md](docs/updater.md)). See
+[CONTRIBUTING.md](CONTRIBUTING.md) for repository layout, adapter guidelines
+and privacy rules.
 
 ## Design and icons
 

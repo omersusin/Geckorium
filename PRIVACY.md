@@ -20,6 +20,12 @@ Geckorium declares only these Android permissions:
   Android 13+ so the foreground-service notification can show progress.
   Declining does not block migration; the notice may be hidden from the
   notification drawer.
+- `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION`
+  (standard GitHub builds only; absent from the `fdroid` flavor): used only
+  when you choose to install a verified in-app update. Android still controls
+  the install permission through "Allow app installs" and the system package
+  installer; Geckorium never installs anything without a verified SHA-256
+  checksum and matching signing certificate.
 
 The app sets `android:allowBackup="false"` so Android cloud backup does not
 copy app-private settings, history or databases.
@@ -51,6 +57,12 @@ backups remain restorable. The old app is never uninstalled automatically.
 - `geckorium.db`: app-private SQLite database with settings, transfer history
   and small meta markers such as the selected launcher icon and support prompt
   state.
+- App-private updater preferences/cache (`shared_prefs/updater_prefs.xml`,
+  `shared_prefs/updater_cache.xml`): selected channel, opt-in automatic check
+  setting, cached GitHub Release ETag/body/timestamp per channel, pending
+  update versionCode/channel/session metadata and last install result. A
+  downloaded update APK is stored temporarily in the app-private cache under
+  `cache/updater/` and removed after successful install or recovery.
 - App-private cache: temporary copies used during conversion and snapshots.
 - `/data/local/tmp/geckorium`: root-private workspace containing scripts,
   redacted transfer logs, a journal, pending merge files, extension reports
@@ -81,6 +93,24 @@ These third-party services receive standard web request data such as your IP
 address, user agent and request parameters under their own privacy policies.
 Extension names and store queries are sent only when you use this feature.
 Geckorium does not send cookies, browser history or account credentials.
+
+## Optional in-app updater network destinations (standard GitHub builds)
+
+The `fdroid` flavor has no updater or updater permissions. When you check for
+updates, enable the opt-in 12-hour automatic check, or download an update,
+Geckorium contacts GitHub directly without any account, token or analytics:
+
+- `https://api.github.com/repos/omersusin/Geckorium/releases/latest` (Stable)
+  or `https://api.github.com/repos/omersusin/Geckorium/releases/tags/nightly`
+  (Nightly) to read release metadata and asset digests, with ETag caching.
+- `https://github.com/omersusin/Geckorium/releases/download/...` and GitHub's
+  release asset redirect hosts (`*.githubusercontent.com`) to download
+  `SHA256SUMS.txt` and the raw update APK over HTTPS.
+
+GitHub receives standard request data such as IP address and user agent under
+its own privacy statement. No cookies, browser data or device identifiers are
+sent. The app stores the release metadata cache and pending update state only
+on the device.
 
 ## Clipboard, sharing and diagnostics
 

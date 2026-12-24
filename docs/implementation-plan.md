@@ -256,7 +256,7 @@ This section is the durable source of truth for the next session.
 
 ### In-App Updater (Option A locked)
 
-- [ ] U1 CI publishing:
+- [x] U1 CI publishing:
       - Stable: non-prerelease GitHub Releases on `omersusin/Geckorium`;
         app checks `/releases/latest`.
       - Nightly/Beta: single rolling pre-release (`nightly` tag) with raw
@@ -273,7 +273,14 @@ This section is the durable source of truth for the next session.
       - Verify check/tag target: repository immutable releases conflict with
         rolling asset replacement; choose unique pre-release tags or keep
         immutable releases disabled, and document the chosen state.
-- [ ] U2 Manifest/flavors/security:
+      - Implemented in `.github/workflows/build.yml`, `scripts/release_meta.sh`,
+        `scripts/publish_release.sh` and `docs/updater.md`. Live check
+        2026-12-24: immutable releases `enabled=false`; script fails closed if
+        enabled. Stable uses unique `stable-<versionCode>` tags, Nightly uses
+        rolling pre-release tag `nightly`; both assets are raw universal APK +
+        `SHA256SUMS.txt` with GitHub digest. Trusted-ref guard enforced in
+        workflow and publish script (verified by shell test).
+- [x] U2 Manifest/flavors/security:
       - Add `REQUEST_INSTALL_PACKAGES` and
         `UPDATE_PACKAGES_WITHOUT_USER_ACTION` only as needed; check
         `canRequestPackageInstalls()` and direct users to
@@ -291,7 +298,11 @@ This section is the durable source of truth for the next session.
       - Persist pending update versionCode/channel; recover if process dies
         during self-update; detect downgrade and explain returning to Stable
         requires a newer Stable build or backup/reinstall.
-- [ ] U3 Updater core:
+      - Implemented with `distribution` dimension (`standard`/`fdroid`),
+        standard-only manifest/resources/updater classes and no-op fdroid
+        facade; `IntentSanitizer`; non-exported receiver/service; pending
+        recovery policy; unknown-sources and developer-verification states.
+- [x] U3 Updater core:
       - GitHub API channels, ETag + body + timestamp cache, 12-24h opt-in
         background minimum, manual check, honest 403/429 Retry-After/reset
         state; no token/analytics.
@@ -304,12 +315,21 @@ This section is the durable source of truth for the next session.
         downloading with real progress, verifying, ready/user-action, installing,
         restart required, offline/rate-limited/checksum/signature/installer
         errors; no fake progress or broken buttons.
-- [ ] U4 Updater UI/motion: strictly Mineral roles/typography/shapes, real
+      - Implemented in standard flavor updater core, engine, prefs/cache,
+        transport/downloader, installer/receiver and opt-in 12h JobScheduler.
+- [x] U4 Updater UI/motion: strictly Mineral roles/typography/shapes, real
       progress only, reduced motion, 48dp targets, live-region status, no
       legacy Trestle visuals, no decorative looping/bounce/confetti.
-- [ ] U5 Tests: pure JVM tests for metadata/cache/rate states/version/ABI/
+      Implemented in standard-only `sheet_updater.xml`/`row_updater_settings.xml`,
+      EN/TR strings and `UpdaterController.kt` with channel confirmation and
+      downgrade caveat.
+- [x] U5 Tests: pure JVM tests for metadata/cache/rate states/version/ABI/
       signer matching/install decision, shell tests for CI publish/versionCode,
       device acceptance for actual signed upgrade and channel switch.
+      Implemented JVM tests under `app/src/testStandard` plus
+      `UpdaterFlavorIsolationTest` and shell `updater_release_test.sh`;
+      CI verification tracked in update below. Device acceptance of an actual
+      published signed upgrade remains manual follow-up.
 
 ### Sponsor files and full-app proposal scan
 

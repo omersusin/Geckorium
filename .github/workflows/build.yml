@@ -5,13 +5,24 @@ on:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      channels:
+        description: "Release channels to publish after a successful trusted build"
+        type: choice
+        default: both
+        options:
+          - both
+          - stable
+          - nightly
+  schedule:
+    - cron: '0 3 * * *'
 
 permissions:
   contents: read
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -35,11 +46,11 @@ jobs:
         validate-wrappers: true
 
     - name: Unit tests
-      run: ./gradlew testDebugUnitTest --no-daemon
+      run: ./gradlew testStandardDebugUnitTest testFdroidDebugUnitTest --no-daemon
 
     - name: Shell syntax
       run: |
-        for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh; do
+        for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh scripts/release_meta.sh scripts/publish_release.sh; do
           [ -f "$f" ] || continue
           sh -n "$f"
         done
@@ -57,6 +68,10 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      TRUSTED_REF: ${{ github.repository == 'omersusin/Geckorium' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    outputs:
+      signing_mode: ${{ steps.keystore.outputs.signing_mode }}
 
     steps:
     - name: Checkout
@@ -75,22 +90,29 @@ jobs:
         validate-wrappers: true
 
     - name: Prepare Keystore
+      id: keystore
       env:
         KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
         KEYSTORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
       run: |
-        if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+        if [ "$TRUSTED_REF" = "true" ]; then
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "Trusted main builds require RELEASE_KEYSTORE_B64 and RELEASE_STORE_PASSWORD." >&2
+            exit 1
+          fi
           printf '%s' "$KEYSTORE_B64" | base64 -d > app/keystore.jks
           echo "RELEASE_STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "RELEASE_KEY_ALIAS=browsermover" >> "$GITHUB_ENV"
           echo "SIGNING_MODE=stable" >> "$GITHUB_ENV"
+          echo "UPDATER_BUILD_NUMBER=${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "signing_mode=stable" >> "$GITHUB_OUTPUT"
           {
             echo "### Signing: stable"
-            echo "Using RELEASE_KEYSTORE_B64 / RELEASE_STORE_PASSWORD. New APKs can update older installs signed with this key."
+            echo "Trusted ref on omersusin/Geckorium: using RELEASE_KEYSTORE_B64 / RELEASE_STORE_PASSWORD."
+            echo "Standard versionCode: 26000000 + ${GITHUB_RUN_NUMBER}; F-Droid flavor stays on its reproducible versionCode."
           } >> "$GITHUB_STEP_SUMMARY"
         else
-          # No repository secrets: generate a throwaway key so test builds
-          # still work. Every run gets a different key.
+          # Pull requests and other untrusted refs never receive the stable key.
           PASSWORD=$(openssl rand -hex 24)
           keytool -genkeypair \
             -alias browsermover \
@@ -104,30 +126,75 @@ jobs:
           echo "RELEASE_STORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
           echo "RELEASE_KEY_ALIAS=browsermover" >> "$GITHUB_ENV"
           echo "SIGNING_MODE=ephemeral" >> "$GITHUB_ENV"
+          echo "signing_mode=ephemeral" >> "$GITHUB_OUTPUT"
           {
-            echo "### Signing: EPHEMERAL (test builds)"
+            echo "### Signing: EPHEMERAL (PR/untrusted build)"
             echo ""
-            echo "RELEASE_KEYSTORE_B64 / RELEASE_STORE_PASSWORD are not set, so debug and release APKs are signed with a new key on every run."
-            echo "These APKs **cannot be installed over an existing build**: uninstall the old app once before installing this artifact."
-            echo ""
-            echo "To make future CI builds updateable, add the two repository secrets:"
-            echo '```'
-            echo "base64 -w0 keystore.jks | gh secret set RELEASE_KEYSTORE_B64 -R omersusin/Geckorium"
-            echo "printf '%s' 'STORE_PASSWORD' | gh secret set RELEASE_STORE_PASSWORD -R omersusin/Geckorium"
-            echo '```'
-            echo "The keystore must use alias \`browsermover\` and the same password for the store and key."
+            echo "Stable release signing secrets are used only on trusted refs (push main, schedule, manual dispatch)."
+            echo "These APKs **cannot be installed over an existing build**, and this run is never published."
           } >> "$GITHUB_STEP_SUMMARY"
         fi
 
     - name: Build APKs
-      run: ./gradlew assembleDebug assembleRelease --no-daemon --parallel --build-cache
+      run: ./gradlew assembleStandardDebug assembleStandardRelease assembleFdroidRelease --no-daemon --parallel --build-cache
 
     - name: Upload Artifacts
       uses: actions/upload-artifact@v7.0.2
       with:
-        name: Geckorium-APKs-${{ env.SIGNING_MODE }}
+        name: Geckorium-APKs-${{ steps.keystore.outputs.signing_mode }}
         if-no-files-found: error
         path: |
-          app/build/outputs/apk/debug/*.apk
-          app/build/outputs/apk/release/*.apk
-          app/build/outputs/mapping/release/mapping.txt
+          app/build/outputs/apk/standard/debug/*.apk
+          app/build/outputs/apk/standard/release/*.apk
+          app/build/outputs/apk/fdroid/release/*.apk
+          app/build/outputs/mapping/standardRelease/mapping.txt
+
+    - name: Upload release APK
+      if: steps.keystore.outputs.signing_mode == 'stable'
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: Geckorium-release-apk
+        if-no-files-found: error
+        path: app/build/outputs/apk/standard/release/*.apk
+
+  publish:
+    needs: build
+    if: needs.build.outputs.signing_mode == 'stable' && github.repository == 'omersusin/Geckorium' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+
+    - name: Download release APK
+      uses: actions/download-artifact@v8.0.2
+      with:
+        name: Geckorium-release-apk
+        path: dist
+
+    - name: Publish GitHub Releases
+      env:
+        GH_TOKEN: ${{ github.token }}
+        SIGNING_MODE: stable
+        UPDATER_BUILD_NUMBER: ${{ github.run_number }}
+        VERSION_NAME: "3.0.0"
+      run: |
+        APK_FILE=$(find dist -type f -name '*.apk' | head -n 1)
+        if [ -z "$APK_FILE" ]; then
+          echo "No release APK found in downloaded artifact." >&2
+          exit 1
+        fi
+        case "${{ github.event_name }}" in
+          schedule) CHANNELS=nightly ;;
+          workflow_dispatch) CHANNELS="${{ inputs.channels }}" ;;
+          *) CHANNELS=both ;;
+        esac
+        case "$CHANNELS" in
+          both|stable|nightly) ;;
+          *) echo "Invalid release channel selection: $CHANNELS" >&2; exit 1 ;;
+        esac
+        APK_PATH="$APK_FILE" PUBLISH_CHANNELS="$CHANNELS" sh scripts/publish_release.sh

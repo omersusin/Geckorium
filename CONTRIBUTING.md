@@ -45,15 +45,15 @@ you cannot run Gradle locally.
 Run these from the repository root before opening a pull request:
 
 ```sh
-./gradlew testDebugUnitTest --no-daemon
-for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh; do
+./gradlew testStandardDebugUnitTest testFdroidDebugUnitTest --no-daemon
+for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh scripts/release_meta.sh scripts/publish_release.sh; do
   [ -f "$f" ] || continue
   sh -n "$f"
 done
 for f in app/src/test/shell/*_test.sh; do
   sh "$f"
 done
-./gradlew assembleDebug assembleRelease --no-daemon --parallel --build-cache
+./gradlew assembleStandardDebug assembleStandardRelease assembleFdroidRelease --no-daemon --parallel --build-cache
 ```
 
 If `aapt2` is available locally, resource compilation also catches Android XML
@@ -73,6 +73,13 @@ workflow artifact and test output before claiming a build is green.
 - Never commit a keystore, password, token or decoded secret.
 - Without the secrets, CI creates an ephemeral key for test builds. Those APKs
   cannot update an earlier install.
+- Standard builds on trusted refs (`push` main, `schedule`,
+  `workflow_dispatch` on `main` in `omersusin/Geckorium`) use the stable key
+  and publish Stable/Nightly GitHub Releases with `SHA256SUMS.txt` and asset
+  digests. Pull requests and forks are never signed with the stable key and
+  never publish. The `fdroid` flavor compiles out updater code, permissions and
+  UI and never reads `GITHUB_RUN_NUMBER`; see [docs/updater.md](docs/updater.md)
+  for the versionCode scheme and immutable-release requirement.
 - The package id `com.omersusin.geckorium` and version identity stay compatible
   with existing Geckorium installs unless a release plan explicitly changes
   them.

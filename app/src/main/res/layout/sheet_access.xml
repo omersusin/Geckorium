@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="8dp">
+
+    <TextView
+        android:id="@+id/accessState"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:textAppearance="@style/Text.Section" />
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/accessAsk"
+        style="@style/Widget.Kit.Button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="@string/access_ask" />
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/accessOpenShizuku"
+        style="@style/Widget.Kit.Button.Quiet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/access_open_shizuku"
+        android:visibility="gone" />
+</LinearLayout>

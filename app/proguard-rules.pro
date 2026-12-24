@@ -19,6 +19,9 @@
 # its class name and static main() even though no Java code calls it directly.
 -keep class com.omersusin.geckorium.core.FxaKeystoreBridge { *; }
 
+# Same for the profile probe that counts rows in a copied database.
+-keep class com.omersusin.geckorium.core.probe.ProfileProbeMain { *; }
+
 # Shizuku UserService classes are loaded by name from a different process.
 -keep class com.omersusin.geckorium.root.ShellUserService { *; }
 -keep class com.omersusin.geckorium.IShellService { *; }

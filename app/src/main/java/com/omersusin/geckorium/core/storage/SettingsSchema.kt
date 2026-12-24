@@ -20,7 +20,14 @@ enum class SettingConsumer(val id: String) {
     LANGUAGE("language_applicator"),
     SOURCE_SELECTION("source_selection"),
     TARGET_SELECTION("target_selection"),
-    BACKUP_RETENTION("backup_pruner")
+    BACKUP_RETENTION("backup_pruner"),
+    HAPTICS("haptics"),
+    MOTION("motion"),
+    ACCENT("accent_overlay"),
+    BLACK_THEME("black_overlay"),
+    START_CONTROL("start_control"),
+    CATEGORIES_OFF("category_switches"),
+    KEEP_SCREEN_ON("run_screen")
 }
 
 sealed class SettingMigration {
@@ -137,12 +144,88 @@ object SettingsSchema {
         validate = { it in BACKUP_RETENTION_MIN..BACKUP_RETENTION_MAX }
     )
 
+    val HAPTIC_LEVEL: SettingSpec<Int> = SettingSpec(
+        key = "haptic_level",
+        type = SettingType.INT,
+        defaultValue = 2,
+        range = SettingRange.IntRange(0, 2),
+        consumer = SettingConsumer.HAPTICS,
+        migration = SettingMigration.DefaultOnly,
+        encode = { it.toString() },
+        decode = { it.trim().toIntOrNull() },
+        validate = { it in 0..2 }
+    )
+
+    val REDUCE_MOTION: SettingSpec<Boolean> = boolean("reduce_motion", false, SettingConsumer.MOTION)
+    val BLACK_THEME: SettingSpec<Boolean> = boolean("black_theme", false, SettingConsumer.BLACK_THEME)
+    val KEEP_SCREEN_ON: SettingSpec<Boolean> =
+        boolean("keep_screen_on", true, SettingConsumer.KEEP_SCREEN_ON)
+
+    private val ACCENT_VALUES = setOf(
+        "malachite", "azurite", "citrine", "rhodonite", "amethyst", "aquamarine", "wallpaper"
+    )
+
+    val ACCENT: SettingSpec<String> =
+        choice("accent", "malachite", ACCENT_VALUES, SettingConsumer.ACCENT)
+
+    /** "tap" is the normal button, "slide" asks for a deliberate drag. */
+    val START_CONTROL: SettingSpec<String> =
+        choice("start_control", "tap", setOf("tap", "slide"), SettingConsumer.START_CONTROL)
+
+    /**
+     * Categories the user switched off, as comma separated names. Passwords are
+     * never remembered as "on": they need a decision for every transfer.
+     */
+    val CATEGORIES_OFF: SettingSpec<String> = SettingSpec(
+        key = "categories_off",
+        type = SettingType.STRING,
+        defaultValue = "",
+        range = SettingRange.MaxLength(400),
+        consumer = SettingConsumer.CATEGORIES_OFF,
+        migration = SettingMigration.DefaultOnly,
+        encode = { it },
+        decode = { it.trim() },
+        validate = { it.length <= 400 }
+    )
+
+    private fun boolean(key: String, default: Boolean, consumer: SettingConsumer) = SettingSpec(
+        key = key,
+        type = SettingType.BOOLEAN,
+        defaultValue = default,
+        range = SettingRange.AnyBoolean,
+        consumer = consumer,
+        migration = SettingMigration.DefaultOnly,
+        encode = { it.toString() },
+        decode = { it.trim().lowercase().toBooleanStrictOrNull() },
+        validate = { true }
+    )
+
+    private fun choice(key: String, default: String, values: Set<String>, consumer: SettingConsumer) =
+        SettingSpec(
+            key = key,
+            type = SettingType.STRING,
+            defaultValue = default,
+            range = SettingRange.AllowedStrings(values),
+            consumer = consumer,
+            migration = SettingMigration.DefaultOnly,
+            encode = { it },
+            decode = { it.trim().lowercase() },
+            validate = { it in values }
+        )
+
     val all: List<SettingSpec<*>> = listOf(
         THEME_MODE,
         LANGUAGE_TAG,
         SOURCE_PACKAGE,
         TARGET_PACKAGE,
-        BACKUP_RETENTION
+        BACKUP_RETENTION,
+        HAPTIC_LEVEL,
+        REDUCE_MOTION,
+        ACCENT,
+        BLACK_THEME,
+        START_CONTROL,
+        CATEGORIES_OFF,
+        KEEP_SCREEN_ON
     )
 
     fun byKey(key: String): SettingSpec<*>? = all.firstOrNull { it.key == key }

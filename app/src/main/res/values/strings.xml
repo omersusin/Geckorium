@@ -1,141 +1,13 @@
 <resources>
     <string name="app_name">Geckorium</string>
 
-    <!-- Home -->
-    <string name="brand">GECKORIUM</string>
-    <string name="home_title">Move everything.\nKeep the feel.</string>
-    <string name="home_subtitle">Bookmarks, history, open tabs, extensions and site sessions move with you. On this device only.</string>
-    <string name="home_lede">Choose a source and a target browser.</string>
-    <string name="review_lede">Choose what moves, then start.</string>
-    <string name="hero_eyebrow">ON DEVICE · NO CLOUD</string>
-    <string name="access_checking">Checking privileged access…</string>
-    <string name="access_ready">Root access ready</string>
-    <string name="access_missing">Root access needed</string>
-    <string name="action_request_shizuku">Set up Shizuku</string>
-    <string name="action_retry">Retry</string>
-    <string name="source">From</string>
-    <string name="target">To</string>
-    <string name="choose_source">Choose source browser</string>
-    <string name="choose_target">Choose target browser</string>
-    <string name="tap_to_change">Tap to change</string>
-    <string name="swap">Swap source and target</string>
-    <string name="no_browser_selected">Not selected</string>
-    <string name="no_installed_browsers">No supported browser was found on this phone.</string>
-    <string name="pick_browser">Pick a browser</string>
-    <string name="installed_browsers">Installed browsers</string>
-    <string name="other_package">Other package</string>
-    <string name="package_hint">com.example.browser</string>
-    <string name="add_package">Add</string>
-    <string name="package_not_installed">Package is not installed.</string>
-    <string name="not_supported_browser">Not a supported browser app (Firefox or Chromium engine not found).</string>
-    <string name="error_webview_target">WebView apps are read-only sources and cannot be a target.</string>
-    <string name="engine_gecko">Firefox engine</string>
-    <string name="engine_chromium">Chromium engine</string>
-    <string name="engine_webview">WebView app</string>
-    <string name="engine_unknown">Unknown engine</string>
-    <string name="route_same">Same engine · full profile</string>
-    <string name="route_cross">Cross-engine · converted data</string>
-    <string name="route_webview_source">Read-only source · converted data</string>
-    <string name="route_pick_both">Pick two different browsers</string>
-    <string name="same_browser">Source and target must be different.</string>
-    <string name="what_moves">What moves</string>
-    <string name="move_bookmarks">Bookmarks &amp; history</string>
-    <string name="move_bookmarks_desc">Places, favicons and visit data</string>
-    <string name="move_site_data">Website sessions &amp; cookies</string>
-    <string name="move_site_data_desc">Site sessions are kept; saved passwords are copied only between supported Gecko browsers</string>
-    <string name="move_tabs_desc">Reopen the source tab tray</string>
-    <string name="move_extensions">Extensions</string>
-    <string name="move_extensions_desc">Copy data, or find store matches</string>
-    <string name="account_title">Firefox Account</string>
-    <string name="account_checking">Checking account state…</string>
-    <string name="account_found">Signed in as %1$s</string>
-    <string name="account_found_no_email">Firefox Account found</string>
-    <string name="account_missing">No account found in the source</string>
-    <string name="account_target_missing">Target is signed out; the source account will be used</string>
-    <string name="account_secure">Firefox Account found · Keystore-protected, will be unlocked during migration</string>
-    <string name="account_note_release">Release and Beta store the account in a plain-text preference, so it can be moved.</string>
-    <string name="account_note_fallback">Nightly keeps a plain-text account backup. Geckorium prefers the live Keystore account and falls back to this copy only if unlocking fails.</string>
-    <string name="account_note_secure">Geckorium reads this account under Nightly’s app identity during migration. Keep the device unlocked; no key or token leaves the device.</string>
-    <string name="account_not_applicable">Account transfer only works between Firefox-engine browsers.</string>
-    <string name="review">Review migration</string>
-
-    <!-- Review -->
-    <string name="review_title">Ready when you are.</string>
-    <string name="review_subtitle">Both browsers will be stopped while data is written.</string>
-    <string name="data_selection">Data selection</string>
-    <string name="toggle_account">Firefox Account</string>
-    <string name="toggle_extensions">Extensions</string>
-    <string name="toggle_tabs">Open tabs</string>
-    <string name="backup_title">Safety backup</string>
-    <string name="backup_desc">The target profile is backed up first. You can restore it from the result screen.</string>
-    <string name="start_migration">Start migration</string>
-
-    <!-- Progress -->
-    <string name="progress_title">Working on it</string>
-    <string name="progress_subtitle">Keep this screen open until the migration finishes.</string>
-    <string name="progress_percent">%1$d%%</string>
-    <string name="progress_step">Step %1$d of %2$d</string>
-    <string name="progress_preparing">Preparing</string>
-    <string name="progress_writing">Writing data</string>
-    <string name="log_title">Live log</string>
-    <string name="log_show">Show log</string>
-    <string name="log_hide">Hide log</string>
-    <string name="do_not_close">Do not close the app or put it to sleep.</string>
-
-    <!-- Result -->
-    <string name="result_success">Migration complete</string>
-    <string name="result_partial">Migration finished with warnings</string>
-    <string name="result_failure">Migration failed</string>
-    <string name="result_success_desc">Your data is in the target browser. Open it once so it can rebuild its profile.</string>
-    <string name="result_partial_desc">The main data was written, but some items need attention.</string>
-    <string name="result_failure_desc">The transfer stopped before finishing. Check the log, then restore the backup or retry.</string>
-    <string name="result_warnings">Warnings</string>
-    <string name="result_backup">Backup: %1$s</string>
-    <string name="result_log">View full log</string>
-    <string name="result_extensions">View extensions</string>
-    <string name="result_open_target">Open target browser</string>
-    <string name="result_open_target_with">Open %1$s</string>
-    <string name="result_restore">Restore backup</string>
-    <string name="result_new">New migration</string>
-    <string name="result_share">Share report</string>
-    <string name="result_duration">Took %1$s</string>
-    <string name="result_route">Route: %1$s → %2$s</string>
-
-    <!-- Extensions -->
-    <string name="extensions_title">Extensions</string>
-    <string name="extensions_subtitle">Source extensions and their closest target match.</string>
-    <string name="extensions_empty">No extensions were found. You can continue without them.</string>
-    <string name="extensions_source_count">Source extensions: %1$d</string>
-    <string name="extensions_matched">%1$d already in target</string>
-    <string name="extensions_enabled">Enabled</string>
-    <string name="extensions_disabled">Disabled</string>
-    <string name="extensions_matched_label">Also in target</string>
-    <string name="extensions_not_matched">Not in target</string>
-    <string name="extensions_search">Search store</string>
-    <string name="extensions_note">The target browser may require one final Add tap. Extensions cannot always be installed silently.</string>
-    <string name="extensions_load_more">Show more (%1$d left)</string>
-    <string name="extensions_warning_unknown_engine">Browser engine is unknown. Choose the engine or pick another browser.</string>
-    <string name="extensions_warning_source_missing">Source profile not found. Open the source browser once.</string>
-
-    <!-- Common actions -->
-    <string name="close">Close</string>
-    <string name="back">Back</string>
-    <string name="cancel">Cancel</string>
-    <string name="delete">Delete</string>
-
     <!-- Settings -->
-    <string name="settings_title">Settings</string>
-    <string name="settings_app_icon">App icon</string>
     <string name="icon_bridge">Bridge</string>
     <string name="icon_geckotab">GeckoTab</string>
     <string name="icon_dualtone">DualTone</string>
     <string name="icon_monogram">Monogram</string>
-    <string name="icon_monogram_default">Monogram (default)</string>
-    <string name="icon_reset_default">Reset to default</string>
     <string name="icon_switch_failed">Could not change the app icon. The current icon was kept.</string>
     <string name="icon_switch_pending">Some launchers update the icon after a few seconds or after returning home.</string>
-    <string name="icon_switch_blocked">Finish the active transfer or restore before changing the app icon.</string>
-    <string name="settings_trestle_import">Import from Trestle</string>
     <string name="trestle_import_desc">Read settings, history and backups from the old Trestle app. Old app data is never changed.</string>
     <string name="trestle_status_checking">Checking Trestle data…</string>
     <string name="trestle_status_missing">No old Trestle data was found on this device.</string>
@@ -150,27 +22,6 @@
     <string name="trestle_import_button">Import from Trestle</string>
     <string name="trestle_retry_button">Retry import</string>
     <string name="trestle_reimport_button">Import again</string>
-    <string name="trestle_skip_button">Not now</string>
-    <string name="trestle_import_done_toast">Trestle data imported</string>
-    <string name="trestle_import_failed_toast">Trestle import failed</string>
-    <string name="settings_support_contribute">Support &amp; Contribute</string>
-    <string name="settings_support_desc">Support Geckorium, report a bug or contribute code.</string>
-    <string name="settings_developer">Developer</string>
-    <string name="settings_developer_desc">Project and personal social links. Bugs and logs belong in GitHub Issues or the project Telegram group.</string>
-    <string name="diagnostic_summary">Diagnostic summary (sanitized)</string>
-    <string name="diagnostics_title">Diagnostic summary</string>
-    <string name="diagnostics_note">Allowlisted technical fields only: app and Android versions, access mode, and the last Geckorium transfer browser names, packages, engines, route, status and selected categories. No browser data, logs, URLs, cookies, tokens, emails or personal paths are included. Copy this summary or open a prefilled GitHub issue form.</string>
-    <string name="diagnostics_copy">Copy summary</string>
-    <string name="diagnostics_copied">Diagnostic summary copied</string>
-    <string name="diagnostics_open_issue">Open issue form</string>
-    <string name="diagnostics_clipboard_label">Geckorium diagnostics</string>
-    <string name="support_hub">Support Geckorium (Support Hub)</string>
-    <string name="github_repo">Geckorium on GitHub</string>
-    <string name="report_bug">Report a bug</string>
-    <string name="request_feature">Request a feature</string>
-    <string name="contribute_code">Contribute code</string>
-    <string name="telegram_channel">Telegram Channel</string>
-    <string name="telegram_group">Telegram Group</string>
     <string name="developer_github">GitHub · @omersusin</string>
     <string name="developer_instagram">Instagram · @omersusin</string>
     <string name="developer_x">X · @Omersusin</string>
@@ -183,141 +34,28 @@
     <string name="support_prompt_support">Support Geckorium</string>
     <string name="support_prompt_star">Star on GitHub</string>
     <string name="support_prompt_share">Share Geckorium</string>
-    <string name="support_prompt_more">More ways to help</string>
-    <string name="support_prompt_less">Hide extra options</string>
     <string name="support_prompt_contribute">Contribute code</string>
-    <string name="support_prompt_bug">Report a bug</string>
-    <string name="support_prompt_feature">Request a feature</string>
     <string name="support_prompt_telegram">Join Telegram</string>
     <string name="support_prompt_not_now">Not now</string>
     <string name="support_prompt_never">Don\'t show again</string>
     <string name="support_prompt_share_text">Geckorium: local browser data transfer for Android. https://github.com/omersusin/Geckorium</string>
     <string name="support_prompt_share_failed">Could not open the share sheet. Link copied.</string>
-    <string name="settings_language">Language</string>
-    <string name="settings_language_system">System default</string>
-    <string name="settings_language_en">English</string>
-    <string name="settings_language_tr">Türkçe</string>
-    <string name="settings_access">Privileged access</string>
-    <string name="settings_backups">Backups</string>
-    <string name="settings_backups_count">%1$d backup(s) found</string>
-    <string name="settings_delete_backups">Delete all backups</string>
-    <string name="settings_delete_backups_desc">Removes only backups made by Geckorium. Other folders are never touched.</string>
-    <string name="settings_clear_logs_temp">Clear Geckorium logs and temp files</string>
-    <string name="settings_about">About</string>
-    <string name="settings_version">Version %1$s</string>
-    <string name="settings_shizuku_desc">Shizuku works only when started as root.</string>
-    <string name="settings_retry_access">Refresh access</string>
 
     <!-- Dialogs -->
-    <string name="confirm_delete_backups">Delete all backups?</string>
-    <string name="confirm_delete_backups_msg">You will not be able to roll back previous migrations.</string>
-    <string name="confirm_clear_logs_temp">Clear Geckorium logs and temporary files?</string>
-    <string name="confirm_clear_logs_temp_msg">Removes only Geckorium logs, reports and temporary workspace files. All Geckorium backups and other folders (including old browser_relay backups) are kept.</string>
-    <string name="clear_logs_temp">Clear</string>
-    <string name="logs_temp_cleared">Logs and temporary files cleared.</string>
-    <string name="logs_temp_failed">Could not clear logs and temporary files.</string>
-    <string name="settings_prune_backups">Keep newest 5</string>
-    <string name="settings_prune_backups_keep">Keep newest %1$d</string>
-    <string name="confirm_prune_backups">Remove older backups?</string>
-    <string name="confirm_prune_backups_msg_keep">Only the %1$d newest backups stay. Older rollback points are deleted permanently.</string>
-    <string name="prune_backups">Remove old</string>
-    <string name="pruned_backups">Deleted %1$d old backup(s).</string>
     <string name="notification_permission_title">Show transfer progress?</string>
     <string name="notification_permission_message">Allow notifications so Geckorium can show a progress notice while a transfer runs in the background. You can continue without it.</string>
     <string name="notification_permission_allow">Allow</string>
     <string name="notification_permission_skip">Continue without</string>
-    <string name="recovery_title">Interrupted transfer found</string>
-    <string name="recovery_body">A previous browser transfer did not finish. A verified backup can restore the target browser if it was changed.</string>
-    <string name="recovery_detail">Target: %1$s · %2$s\nBackup: %3$s</string>
-    <string name="recovery_restore">Restore backup</string>
-    <string name="recovery_archive">Archive journal</string>
-    <string name="recovery_later">Not now</string>
-    <string name="recovery_archive_done">Recovery journal archived</string>
     <string name="recovery_archive_failed">Could not archive the recovery journal</string>
-    <string name="restore_title">Restore latest backup?</string>
-    <string name="restore_msg">The target browser will be stopped and its profile restored from %1$s.</string>
-    <string name="restore">Restore</string>
-    <string name="restored">Backup restored</string>
-    <string name="restore_failed">Restore failed</string>
-    <string name="restoring">Restoring backup…</string>
-    <string name="no_backup">No backup found.</string>
-    <string name="deleted_backups">Deleted %1$d backup(s).</string>
-    <string name="share_report_subject">Geckorium extension report</string>
 
     <!-- Errors and status -->
-    <string name="error_select_both">Choose a source and a target browser.</string>
-    <string name="error_not_installed">Both browser packages must be installed.</string>
     <string name="error_root">Root access is required.</string>
-    <string name="error_same">Source and target must be different.</string>
     <string name="error_engine_unknown">Browser engine could not be determined. Open both browsers once and retry.</string>
     <string name="error_script_failed">The migration script stopped with an error. See the log for details.</string>
-    <string name="account_unknown">Account state will be checked before migration.</string>
-    <string name="shizuku_permission_denied">Shizuku permission was not granted.</string>
-    <string name="shizuku_adb_warning">Shizuku is running in ADB mode (UID 2000). It cannot read app-private browser data. Use root or start Shizuku with root.</string>
-    <string name="root_request_hint">Grant root permission to Geckorium when prompted.</string>
-    <string name="route_summary">%1$s → %2$s</string>
-    <string name="not_available">Not available</string>
-    <string name="version_unknown">unknown</string>
-
-    <string name="menu">Menu</string>
-    <string name="tap_to_choose">Tap to choose</string>
-    <string name="move_bookmarks_history">Bookmarks &amp; history</string>
-    <string name="always">Always</string>
-    <string name="optional">Optional</string>
-    <string name="move_open_tabs">Open tabs</string>
-    <string name="change_on_next">You can change what moves on the next screen.</string>
-    <string name="privacy_footer">On this device only. No cloud, no account required.</string>
-    <string name="menu_new_transfer">New transfer</string>
-    <string name="menu_options">Transfer options</string>
-    <string name="menu_history">Recent transfers</string>
-    <string name="menu_settings">Settings</string>
-    <string name="menu_help">Help &amp; account</string>
-    <string name="history_title">Recent transfers</string>
-    <string name="history_empty">No transfers yet. Your last five runs will appear here.</string>
-    <string name="history_item">%1$s → %2$s · %3$s</string>
-    <string name="account_help_open_app">Open %1$s</string>
-    <string name="account_help_learn">How this works</string>
-    <string name="account_help_title">How Geckorium moves a protected account</string>
-    <string name="account_help_body">Nightly stores the signed-in Firefox Account in Android Keystore, encrypted with a key bound to Nightly’s app identity. During migration Geckorium briefly runs a small reader under that identity, decrypts the account in place, and writes it to the target browser. The key never leaves the device, and Geckorium never writes the account token to its log.</string>
-    <string name="account_help_ok">Got it</string>
-    <string name="help_title">A quiet, local transfer</string>
-    <string name="help_body">Geckorium copies browser data directly between installed apps. It never uploads anything. Use the options on the review screen to choose tabs, extensions and account state. If a transfer goes wrong, the target profile backup stays private on this device and can be restored from the result screen or Settings.</string>
-
-
-    <string name="settings_appearance">Appearance</string>
-    <string name="settings_theme_system">Follow system</string>
-    <string name="settings_theme_light">Light</string>
-    <string name="settings_theme_dark">Dark</string>
-
-
-    <string name="access_checking_desc">One-time setup. Nothing leaves the phone.</string>
-    <string name="access_grant">Grant</string>
-    <string name="review_transfer">Review transfer</string>
-
-    <string name="history_complete">Complete</string>
-    <string name="history_partial">Partial</string>
-    <string name="history_failed">Failed</string>
-    <string name="history_cancelled">Cancelled</string>
-    <string name="history_unknown">Unknown</string>
-    <string name="browser_selected">selected</string>
-    <string name="search_browsers">Search browsers</string>
-    <string name="no_browsers_match">No browsers match your search.</string>
-    <string name="copy_log">Copy log</string>
-    <string name="copied_log">Log copied</string>
-    <string name="result_retry">Retry transfer</string>
-    <string name="restore_wrong_target">This backup belongs to a different browser and cannot be restored here.</string>
-    <string name="access_label_root">Root (su)</string>
-    <string name="access_label_shizuku_root">Shizuku root (UID 0)</string>
-    <string name="access_label_shizuku_permission">Shizuku found; permission not granted</string>
-    <string name="access_label_shizuku_adb">Shizuku ADB (UID %1$d) — app-private data is not readable</string>
-    <string name="access_label_none">No root or Shizuku root access</string>
 
     <!-- Ongoing transfer notification -->
     <string name="notification_channel_name">Profile transfer</string>
     <string name="notification_channel_description">Keeps a transfer running while you switch apps.</string>
-    <string name="notification_work_title">Geckorium is working</string>
-    <string name="notification_work_migrating">Migrating browser data on this device</string>
-    <string name="notification_work_restoring">Restoring a browser backup on this device</string>
     <!-- Stable core message IDs (localized by MainActivity). -->
     <string name="core_root_required">Root access is required for this transfer. Grant root access to Geckorium and retry.</string>
     <string name="core_engine_unknown">Could not determine the browser engine. Open both browsers once and retry.</string>
@@ -438,17 +176,7 @@
     <string name="core_generic_error">Error: %1$s</string>
     <string name="core_cookies_imported_plain">Imported %1$s cookie(s) into %2$s.</string>
     <!-- Mineral labels for review/result headers -->
-    <string name="review_step_label">Transfer</string>
-    <string name="selection_eyebrow">What moves</string>
-    <string name="result_summary_label">Summary</string>
-    <string name="result_show_all_warnings">Show all warnings</string>
-    <string name="result_show_less_warnings">Show less</string>
     <string name="result_warning_repeated">%1$s (x%2$d)</string>
-    <string name="result_technical_detail">Technical detail: %1$s</string>
-    <string name="history_section_successful">Completed transfers</string>
-    <string name="history_section_other">Incomplete or earlier records</string>
-    <string name="history_legacy_item">Earlier app record · %1$s · %2$s</string>
-    <string name="history_code">Code: %1$s</string>
     <string name="core_webview_readonly_target">WebView apps are read-only sources and cannot be a migration target.</string>
     <string name="core_script_extraction_failed">Migration scripts could not be extracted.</string>
     <string name="core_engine_selection_failed">Browser engine could not be selected. Open both browsers once and retry.</string>

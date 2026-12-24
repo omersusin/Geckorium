@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.omersusin.geckorium.ui.kit.ColumnLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/resultColumn"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="28dp"
+    android:paddingBottom="24dp">
+
+    <TextView
+        android:id="@+id/resultTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="8dp"
+        android:accessibilityHeading="true"
+        android:textAppearance="@style/Text.Headline"
+        tools:targetApi="28"
+        tools:text="Firefox is ready" />
+
+    <TextView
+        android:id="@+id/resultText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="8dp"
+        android:layout_marginTop="8dp"
+        android:textAppearance="@style/Text.Body.Quiet"
+        tools:text="Chrome to Firefox in 3 min 20 s" />
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/resultAction"
+        style="@style/Widget.Kit.Button.Hero"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        tools:text="Open Firefox" />
+
+    <com.omersusin.geckorium.ui.kit.GroupLayout
+        android:id="@+id/resultTallies"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" />
+
+    <TextView
+        android:id="@+id/resultNotesTitle"
+        style="@style/Widget.Kit.Section"
+        android:text="@string/done_notes" />
+
+    <com.omersusin.geckorium.ui.kit.GroupLayout
+        android:id="@+id/resultNotes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/resultNextTitle"
+        style="@style/Widget.Kit.Section"
+        android:text="@string/done_next" />
+
+    <com.omersusin.geckorium.ui.kit.GroupLayout
+        android:id="@+id/resultNext"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <com.omersusin.geckorium.ui.kit.RowView
+            android:id="@+id/resultExtensions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:kitShape="puffy"
+            app:rowIcon="@drawable/sym_extension"
+            app:rowText="@string/done_ext_text"
+            app:rowTitle="@string/done_ext"
+            app:rowTrailing="chevron"
+            app:tone="aquamarine" />
+
+        <com.omersusin.geckorium.ui.kit.RowView
+            android:id="@+id/resultRestore"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:kitShape="circle"
+            app:rowIcon="@drawable/sym_settings_backup_restore"
+            app:rowTitle="@string/done_restore"
+            app:rowTrailing="chevron" />
+
+        <com.omersusin.geckorium.ui.kit.RowView
+            android:id="@+id/resultAgain"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:kitShape="circle"
+            app:rowIcon="@drawable/sym_replay"
+            app:rowText="@string/done_again_text"
+            app:rowTitle="@string/done_again"
+            app:rowTrailing="chevron" />
+
+        <com.omersusin.geckorium.ui.kit.RowView
+            android:id="@+id/resultLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:kitShape="circle"
+            app:rowIcon="@drawable/sym_description"
+            app:rowText="@string/done_log_text"
+            app:rowTitle="@string/run_log"
+            app:rowTrailing="chevron" />
+    </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/resultDone"
+        style="@style/Widget.Kit.Button.Tonal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="@string/action_done" />
+</com.omersusin.geckorium.ui.kit.ColumnLayout>

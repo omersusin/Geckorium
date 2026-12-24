@@ -6,10 +6,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.BufferedReader
-import java.io.DataOutputStream
 import java.io.InputStreamReader
 import java.util.concurrent.TimeUnit
 
@@ -196,23 +197,16 @@ object RootHelper {
         if (!checkSu()) {
             val result = withTimeoutOrNull(STREAM_TIMEOUT_MS) { ShizukuShell.exec(fullCommand) }
             if (result == null) {
-                withContext(Dispatchers.Main) {
-                    onLogLine("[EXCEPTION] Shizuku shell timed out")
-                }
+                onLogLine("[EXCEPTION] Shizuku shell timed out")
                 return@withContext -1
             }
             // New Shizuku services keep stdout/stderr separate. Older ones
             // return a merged stream, so classify protocol lines explicitly.
             for (line in result.stdout.lineSequence()) {
-                val isEvent = ScriptProtocolLike.looksLikeEvent(line)
-                withContext(Dispatchers.Main) {
-                    if (isEvent) onProtocolLine(line) else onLogLine(line)
-                }
+                if (ScriptProtocolLike.looksLikeEvent(line)) onProtocolLine(line) else onLogLine(line)
             }
             if (result.stderr.isNotBlank()) {
-                result.stderr.lineSequence().forEach { line ->
-                    withContext(Dispatchers.Main) { onLogLine(line) }
-                }
+                result.stderr.lineSequence().forEach { line -> onLogLine(line) }
             }
             return@withContext result.exitCode
         }
@@ -222,9 +216,7 @@ object RootHelper {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            withContext(Dispatchers.Main) {
-                onLogLine("[EXCEPTION] ${e.message}")
-            }
+            onLogLine("[EXCEPTION] ${e.message}")
             -1
         }
     }
@@ -257,6 +249,19 @@ object RootHelper {
         }
     }
 
+    /**
+     * The bytes that go into the root shell.
+     *
+     * Never use `DataOutputStream.writeBytes(String)` here. It keeps only the
+     * low byte of each character, so "\u0127" (h with stroke) turns into a
+     * single quote. A crafted extension name could then leave our quoting and
+     * run its own command as root.
+     */
+    internal fun encodeCommand(prefix: String, command: String): ByteArray = buildString {
+        if (prefix.isNotBlank()) append(prefix).append('\n')
+        append(command).append("\nexit\n")
+    }.toByteArray(Charsets.UTF_8)
+
     private suspend fun runSuCaptured(command: String, timeoutMs: Long): CommandResult =
         coroutineScope {
             var process: Process? = null
@@ -286,11 +291,7 @@ object RootHelper {
                     }
                 }
 
-                val os = DataOutputStream(p.outputStream)
-                if (enterGlobalNs.isNotBlank()) os.writeBytes("$enterGlobalNs\n")
-                os.writeBytes("$command\nexit\n")
-                os.flush()
-                os.close()
+                p.outputStream.use { it.write(encodeCommand(enterGlobalNs, command)) }
 
                 val finished = waitForProcess(p, timeoutMs)
                 if (!finished) {
@@ -331,6 +332,8 @@ object RootHelper {
         onProtocolLine: suspend (String) -> Unit,
         onLogLine: suspend (String) -> Unit
     ): Int = coroutineScope {
+        // stdout and stderr are read by two threads; callers may keep plain lists.
+        val oneAtATime = Mutex()
         var process: Process? = null
         try {
             val p = Runtime.getRuntime().exec("su").also { process = it }
@@ -339,7 +342,7 @@ object RootHelper {
                     val reader = BufferedReader(InputStreamReader(p.inputStream))
                     while (true) {
                         val line = reader.readLine() ?: break
-                        withContext(Dispatchers.Main) { onProtocolLine(line) }
+                        oneAtATime.withLock { onProtocolLine(line) }
                     }
                     reader.close()
                 } catch (e: CancellationException) {
@@ -352,7 +355,7 @@ object RootHelper {
                     val reader = BufferedReader(InputStreamReader(p.errorStream))
                     while (true) {
                         val line = reader.readLine() ?: break
-                        withContext(Dispatchers.Main) { onLogLine(line) }
+                        oneAtATime.withLock { onLogLine(line) }
                     }
                     reader.close()
                 } catch (e: CancellationException) {
@@ -361,20 +364,14 @@ object RootHelper {
                 }
             }
 
-            val os = DataOutputStream(p.outputStream)
-            if (enterGlobalNs.isNotBlank()) os.writeBytes("$enterGlobalNs\n")
-            os.writeBytes("$command\nexit\n")
-            os.flush()
-            os.close()
+            p.outputStream.use { it.write(encodeCommand(enterGlobalNs, command)) }
 
             val finished = waitForProcess(p, timeoutMs)
             if (!finished) {
                 p.destroyForcibly()
                 outJob.cancel()
                 errJob.cancel()
-                withContext(Dispatchers.Main) {
-                    onLogLine("[EXCEPTION] Root command timed out after ${timeoutMs / 1000}s")
-                }
+                onLogLine("[EXCEPTION] Root command timed out after ${timeoutMs / 1000}s")
                 return@coroutineScope -1
             }
 

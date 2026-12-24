@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Navigation -->
+    <string name="tab_home">Home</string>
+    <string name="tab_transfer">Transfer</string>
+    <string name="tab_history">History</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Actions -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_done">Done</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_restore">Restore</string>
+
+    <!-- Shared formats -->
+    <string name="route_a_to_b">%1$s to %2$s</string>
+    <string name="value_of">%1$s of %2$s</string>
+    <string name="day_today">Today</string>
+    <string name="day_yesterday">Yesterday</string>
+    <string name="day_time">%1$s, %2$s</string>
+    <string name="dur_s">%1$d s</string>
+    <string name="dur_m">%1$d min</string>
+    <string name="dur_ms">%1$d min %2$d s</string>
+    <string name="dur_h">%1$d h %2$d min</string>
+
+    <!-- Data categories -->
+    <string name="cat_history">History</string>
+    <string name="cat_history_hint">Visited pages with their dates</string>
+    <string name="cat_bookmarks">Bookmarks</string>
+    <string name="cat_bookmarks_hint">Folders keep their order</string>
+    <string name="cat_tabs">Open tabs</string>
+    <string name="cat_tabs_hint">Private tabs stay behind</string>
+    <string name="cat_cookies">Cookies</string>
+    <string name="cat_cookies_hint">Keeps you signed in on most sites</string>
+    <string name="cat_passwords">Passwords</string>
+    <string name="cat_passwords_hint">Off until you turn it on</string>
+    <string name="cat_extensions">Extensions</string>
+    <string name="cat_extensions_hint">Add-ons and their data</string>
+    <string name="cat_account">Firefox account</string>
+    <string name="cat_account_hint">Signs the new browser in</string>
+    <string name="cat_none">%1$s has none</string>
+
+    <!-- Why something is limited or missing -->
+    <string name="limit_cookies">Some sites may ask you to sign in again</string>
+    <string name="limit_ext_links">Store links only. Extensions cannot cross engines</string>
+    <string name="limit_ext_confirm">You may need to turn them on again</string>
+    <string name="limit_ext_no_ui">%1$s cannot run extensions</string>
+    <string name="why_encrypted">The source keeps this encrypted</string>
+    <string name="why_same_engine">Works only between browsers with the same engine</string>
+    <string name="why_gecko_only">Only Firefox-based browsers have one</string>
+    <string name="why_not_in_source">%1$s does not store this</string>
+    <string name="why_app_limit">%1$s shares only part of its data</string>
+    <string name="why_other">Not available</string>
+
+    <!-- Progress of one category -->
+    <string name="step_active">Moving now</string>
+    <string name="step_done">Moved</string>
+    <string name="step_count_skipped">%1$s, %2$s skipped</string>
+    <string name="step_left">%1$s left out</string>
+    <string name="step_partial">Partly moved</string>
+    <string name="step_failed">Failed</string>
+    <string name="step_skipped">Skipped</string>
+    <string name="step_waiting">Waiting</string>
+
+    <!-- Access -->
+    <string name="access_pill_checking">Checking access</string>
+    <string name="access_pill_root">Root ready</string>
+    <string name="access_pill_shizuku">Shizuku ready</string>
+    <string name="access_pill_none">No access</string>
+    <string name="access_title">Access to browser data</string>
+    <string name="access_text">Browsers keep their data in private folders. Geckorium needs root to read one of them and write to the other. Everything stays on this phone.</string>
+    <string name="access_ask">Ask for access</string>
+    <string name="access_recheck">Check again</string>
+    <string name="access_denied">Access was not granted</string>
+    <string name="access_state_root">Root access works</string>
+    <string name="access_state_shizuku">Shizuku runs as root</string>
+    <string name="access_state_permission">Shizuku is running but Geckorium is not allowed yet</string>
+    <string name="access_state_adb">Shizuku runs without root. It cannot open browser folders, start it with root</string>
+    <string name="access_state_none">No root and no Shizuku with root</string>
+    <string name="access_open_shizuku">Open Shizuku</string>
+
+    <!-- Home -->
+    <string name="home_from">From</string>
+    <string name="home_to">To</string>
+    <string name="home_choose">Choose</string>
+    <string name="home_from_cd">From %1$s</string>
+    <string name="home_to_cd">To %1$s</string>
+    <string name="home_change_cd">change</string>
+    <string name="home_swap">Swap browsers</string>
+    <string name="home_next">Choose what to move</string>
+    <string name="home_allow">Allow access</string>
+    <string name="home_show_progress">Show progress</string>
+    <string name="home_show_result">Show result</string>
+    <string name="home_pick">Choose browsers</string>
+    <string name="home_recovery">A transfer was interrupted</string>
+    <string name="home_recovery_text">%1$s can be restored from its backup</string>
+    <string name="home_none_title">No browsers found</string>
+    <string name="home_none_text">Install one and it shows up here</string>
+    <string name="home_one_title">One more browser needed</string>
+    <string name="home_one_text">Install the browser you want to move to</string>
+    <string name="home_no_target">%1$s can only be a source. Install the browser you want to move to</string>
+
+    <!-- Browser picker -->
+    <string name="picker_from">Move from</string>
+    <string name="picker_to">Move to</string>
+    <string name="picker_search">Search</string>
+    <string name="picker_source_only">Can only be a source</string>
+    <string name="picker_other">Add by package name</string>
+    <string name="picker_other_text">For a browser that is not in the list</string>
+    <string name="picker_request">Request support for a browser</string>
+    <string name="picker_empty">Nothing matches</string>
+    <string name="picker_bad_name">This is not a package name</string>
+    <string name="picker_example">com.example.browser</string>
+    <string name="picker_add">Add</string>
+    <string name="picker_missing">This app is not installed</string>
+    <string name="picker_not_browser">No browser engine found in this app</string>
+    <string name="picker_no_target">This app can only be a source</string>
+    <string name="picker_same">Both sides cannot be the same browser</string>
+    <string name="engine_gecko">Firefox engine</string>
+    <string name="engine_chromium">Chromium engine</string>
+    <string name="engine_webview">WebView app, can only be a source</string>
+    <string name="engine_unknown">Unknown engine</string>
+
+    <!-- Transfer -->
+    <string name="transfer_what">What moves</string>
+    <string name="transfer_out">Not possible for this pair</string>
+    <string name="transfer_checks">Before it starts</string>
+    <string name="transfer_start">Start transfer</string>
+    <string name="transfer_slide">Slide to start</string>
+    <string name="transfer_need_item">Switch on at least one item</string>
+    <string name="transfer_need_access">Allow access first</string>
+    <string name="transfer_need_pair">Choose both browsers first</string>
+    <string name="transfer_need_space">Free up some space first</string>
+    <string name="transfer_need_source">%1$s has no data yet</string>
+    <string name="transfer_busy">Another task is still running</string>
+    <string name="transfer_checking">Checking both browsers</string>
+    <string name="check_access">Access</string>
+    <string name="check_access_ok">Private browser folders can be read</string>
+    <string name="check_profiles">Both profiles found</string>
+    <string name="check_profiles_text">%1$s and %2$s are set up</string>
+    <string name="check_waiting">Checking</string>
+    <string name="check_access_no">Needed to read private browser folders</string>
+    <string name="check_profile_missing">Open it once, finish its setup, then come back</string>
+    <string name="check_profile_empty">No profile found. Open it once</string>
+    <string name="check_backup">Backup first</string>
+    <string name="check_backup_text">About %1$s. %2$s is free</string>
+    <string name="check_backup_plain">%1$s is copied before anything changes</string>
+    <string name="check_backup_low">Needs about %1$s, only %2$s is free</string>
+    <string name="check_close">Both browsers close</string>
+    <string name="check_close_text">Leave them closed until the transfer ends</string>
+    <string name="account_none">Nobody is signed in</string>
+    <string name="account_somebody">Signed in</string>
+
+    <!-- Passwords -->
+    <string name="pw_title">Move saved passwords?</string>
+    <string name="pw_text">They are unlocked on this phone, locked again for %1$s and never written to a log.</string>
+    <string name="pw_yes">Move passwords</string>
+    <string name="pw_no">Leave them out</string>
+    <string name="pw_lock_title">Confirm it is you</string>
+    <string name="pw_lock_text">Needed to move saved passwords</string>
+
+    <!-- Extensions -->
+    <string name="ext_copy">Copied with its data</string>
+    <string name="ext_limited">Copied. Approve it once in the new browser</string>
+    <string name="ext_bridge">Store version with your data</string>
+    <string name="ext_no">Cannot be moved</string>
+    <string name="ext_selected">%1$s of %2$s selected</string>
+    <string name="ext_fail">Extensions could not be read</string>
+    <string name="ext_there">Already in %1$s</string>
+    <string name="ext_all">Select all</string>
+    <string name="ext_clear">Clear</string>
+    <string name="ext_empty">No extensions found</string>
+    <string name="ext_empty_text">%1$s has none installed</string>
+    <string name="ext_share">Share the list</string>
+    <string name="ext_store">Find in store</string>
+
+    <!-- Running work -->
+    <string name="run_preparing">Getting ready</string>
+    <string name="run_cancelling">Stopping safely</string>
+    <string name="run_reading">Reading %1$s</string>
+    <string name="run_backup">Backing up %1$s</string>
+    <string name="run_finishing">Finishing up</string>
+    <string name="run_history">Moving history</string>
+    <string name="run_bookmarks">Moving bookmarks</string>
+    <string name="run_tabs">Moving open tabs</string>
+    <string name="run_cookies">Moving cookies</string>
+    <string name="run_passwords">Moving passwords</string>
+    <string name="run_extensions">Moving extensions</string>
+    <string name="run_account">Moving the Firefox account</string>
+    <string name="run_restoring">Restoring %1$s</string>
+    <string name="run_restoring_any">Restoring a backup</string>
+    <string name="run_stop">Stop</string>
+    <string name="run_stop_title">Stop the transfer?</string>
+    <string name="run_stop_text">%1$s goes back to how it was before the transfer.</string>
+    <string name="run_stop_yes">Stop and undo</string>
+    <string name="run_stop_no">Keep going</string>
+    <string name="run_hide">Continue in the background</string>
+    <string name="run_log">Technical log</string>
+    <string name="run_log_empty">Nothing was logged</string>
+    <string name="run_log_copied">Log copied</string>
+    <string name="progress_percent">%1$d%%</string>
+    <string name="run_percent_cd">%1$d percent</string>
+    <string name="run_bar_cd">%1$s, %2$d percent. Show progress</string>
+
+    <!-- Result -->
+    <string name="done_complete">%1$s is ready</string>
+    <string name="done_partial">Most of it moved</string>
+    <string name="done_failed">Transfer failed</string>
+    <string name="done_cancelled">Transfer stopped</string>
+    <string name="done_restored">%1$s is restored</string>
+    <string name="done_restored_any">Backup restored</string>
+    <string name="done_restore_failed">Restore failed</string>
+    <string name="done_restore_failed_text">The backup is still there. Check access and free space, then try again.</string>
+    <string name="done_restored_text">It is back to the state saved in the backup.</string>
+    <string name="done_sub">%1$s in %2$s</string>
+    <string name="after_untouched">%1$s was not changed.</string>
+    <string name="after_rolled_back">%1$s is back to how it was.</string>
+    <string name="after_incomplete">%1$s may be incomplete. Restore its backup before you use it.</string>
+    <string name="after_unknown">Look at %1$s before you use it. Its backup is safe.</string>
+    <string name="done_open">Open %1$s</string>
+    <string name="done_notes">Things to know</string>
+    <string name="done_next">What you can do now</string>
+    <string name="done_notes_more">Show %1$d more</string>
+    <string name="done_notes_less">Show less</string>
+    <string name="done_restore">Restore the backup</string>
+    <string name="done_restore_text">Puts %1$s back to how it was</string>
+    <string name="done_ext">Finish the extensions</string>
+    <string name="done_ext_text">Store links for what could not be copied</string>
+    <string name="done_again">Transfer again</string>
+    <string name="done_again_text">Same browsers, choose the items again</string>
+    <string name="done_log_text">Every step, without personal data</string>
+
+    <!-- Restore -->
+    <string name="restore_q">Restore %1$s?</string>
+    <string name="restore_q_text">It closes and goes back to %1$s. Anything newer in it is lost.</string>
+
+    <!-- Interrupted transfer -->
+    <string name="rec_title">A transfer was interrupted</string>
+    <string name="rec_text">%1$s may be incomplete. Its backup from %2$s can put it back.</string>
+    <string name="rec_restore">Restore now</string>
+    <string name="rec_keep">Keep it as it is</string>
+    <string name="rec_later">Decide later</string>
+    <string name="rec_kept">Kept as it is</string>
+
+    <!-- History -->
+    <string name="hist_search">Search transfers</string>
+    <string name="hist_all">All</string>
+    <string name="hist_ok">Complete</string>
+    <string name="hist_look">Partial</string>
+    <string name="hist_bad">Failed or stopped</string>
+    <string name="hist_empty">No transfers yet</string>
+    <string name="hist_empty_text">Each one is kept here with its counts and backup</string>
+    <string name="hist_empty_do">Plan a transfer</string>
+    <string name="hist_nomatch">Nothing matches</string>
+    <string name="hist_nomatch_text">Try another word or filter</string>
+    <string name="hist_legacy">From the old Trestle app</string>
+    <string name="hist_delete">Delete from history</string>
+    <string name="hist_delete_q">Delete this entry?</string>
+    <string name="hist_delete_text">The backup and the browsers are not touched.</string>
+    <string name="hist_moved">What moved</string>
+    <string name="hist_when">Finished</string>
+    <string name="hist_took">Duration</string>
+    <string name="hist_backup_gone">The backup was deleted</string>
+    <string name="status_complete">Complete</string>
+    <string name="status_partial">Partial</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_cancelled">Stopped</string>
+    <string name="status_unknown">Unknown result</string>
+
+    <!-- Settings -->
+    <string name="set_look">Appearance</string>
+    <string name="set_theme">Theme</string>
+    <string name="set_theme_system">System</string>
+    <string name="set_theme_light">Light</string>
+    <string name="set_theme_dark">Dark</string>
+    <string name="set_accent">Accent color</string>
+    <string name="accent_malachite">Malachite</string>
+    <string name="accent_azurite">Azurite</string>
+    <string name="accent_citrine">Citrine</string>
+    <string name="accent_rhodonite">Rhodonite</string>
+    <string name="accent_amethyst">Amethyst</string>
+    <string name="accent_aquamarine">Aquamarine</string>
+    <string name="accent_wallpaper">From wallpaper</string>
+    <string name="set_black">Pure black</string>
+    <string name="set_black_text">For the dark theme on OLED screens</string>
+    <string name="set_icon">App icon</string>
+    <string name="set_language">Language</string>
+    <string name="set_feel">Touch and motion</string>
+    <string name="set_haptic">Vibration</string>
+    <string name="haptic_off">Off</string>
+    <string name="haptic_some">Essential</string>
+    <string name="haptic_all">Full</string>
+    <string name="set_motion">Reduce motion</string>
+    <string name="set_motion_text">Screens change without animation</string>
+    <string name="set_slide">Slide to start</string>
+    <string name="set_slide_text">A drag instead of a tap starts a transfer</string>
+    <string name="set_awake">Keep the screen on</string>
+    <string name="set_awake_text">While the progress screen is open</string>
+    <string name="set_data">Data on this phone</string>
+    <string name="set_backups">Backups</string>
+    <string name="set_clear">Clear logs and temporary files</string>
+    <string name="set_clear_text">Backups stay</string>
+    <string name="set_clear_q">Clear logs and temporary files?</string>
+    <string name="set_clear_q_text">Only files made by Geckorium are removed. Backups and browsers are not touched.</string>
+    <string name="set_clear_yes">Clear</string>
+    <string name="set_trestle">Import from Trestle</string>
+    <string name="set_feedback">Feedback</string>
+    <string name="set_project">Project</string>
+    <string name="set_bug">Report a bug</string>
+    <string name="set_bug_text">Opens a form with technical details filled in</string>
+    <string name="set_feature">Suggest a feature</string>
+    <string name="set_browser">Request a browser</string>
+    <string name="set_code">Source code</string>
+    <string name="set_contribute">Contribute</string>
+    <string name="set_support">Support the project</string>
+    <string name="set_channel">Telegram channel</string>
+    <string name="set_group">Telegram group</string>
+    <string name="set_developer">Developer</string>
+    <string name="set_diag_copied">Summary copied</string>
+    <string name="set_diag_issue">Report with these details</string>
+    <string name="set_language_system">System default</string>
+    <string name="set_cleared">Cleared</string>
+    <string name="set_clear_failed">Could not clear everything</string>
+    <string name="set_updates">Updates</string>
+    <string name="set_diag">Diagnostic summary</string>
+    <string name="set_diag_text">Versions and engines only, no personal data</string>
+    <string name="set_version">Version %1$s</string>
+    <string name="set_license">Ömer Süsin, 2026\nFree software, GPL-3.0-or-later</string>
+    <string name="set_busy">Wait until the current task ends</string>
+
+    <!-- Backups -->
+    <string name="bk_empty">No backups yet</string>
+    <string name="bk_empty_text">One is made before every transfer</string>
+    <string name="bk_need_access">Backups are kept in a private folder. Allow access to see them</string>
+    <string name="bk_total">%1$s, %2$s</string>
+    <string name="bk_broken">Incomplete, cannot be restored</string>
+    <string name="bk_safety">Taken before a restore</string>
+    <string name="bk_delete_q">Delete this backup?</string>
+    <string name="bk_delete_text">%1$s can no longer go back to %2$s.</string>
+    <string name="bk_old">Delete older ones</string>
+    <string name="bk_old_text">Keeps the newest %1$d</string>
+    <string name="bk_old_q">Delete older backups?</string>
+    <string name="bk_old_q_text">The newest %1$d stay. This cannot be undone.</string>
+    <string name="bk_all">Delete all</string>
+    <string name="bk_all_q">Delete all backups?</string>
+    <string name="bk_all_text">No earlier transfer can be undone after this.</string>
+    <string name="bk_deleted">Deleted: %1$s</string>
+    <string name="bk_delete_failed">Could not delete it</string>
+    <string name="bk_keep">Backups to keep</string>
+    <string name="bk_unknown">Unknown browser</string>
+
+    <!-- Notifications -->
+    <string name="notif_keep_closed">Leave both browsers closed</string>
+    <string name="notif_channel_result">Results</string>
+
+    <!-- Counted things. %s is an already formatted number. -->
+    <plurals name="n_history">
+        <item quantity="one">%s page</item>
+        <item quantity="other">%s pages</item>
+    </plurals>
+    <plurals name="n_bookmarks">
+        <item quantity="one">%s bookmark</item>
+        <item quantity="other">%s bookmarks</item>
+    </plurals>
+    <plurals name="n_tabs">
+        <item quantity="one">%s tab</item>
+        <item quantity="other">%s tabs</item>
+    </plurals>
+    <plurals name="n_cookies">
+        <item quantity="one">%s cookie</item>
+        <item quantity="other">%s cookies</item>
+    </plurals>
+    <plurals name="n_passwords">
+        <item quantity="one">%s password</item>
+        <item quantity="other">%s passwords</item>
+    </plurals>
+    <plurals name="n_extensions">
+        <item quantity="one">%s extension</item>
+        <item quantity="other">%s extensions</item>
+    </plurals>
+    <plurals name="n_backups">
+        <item quantity="one">%s backup</item>
+        <item quantity="other">%s backups</item>
+    </plurals>
+</resources>

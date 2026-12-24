@@ -1,7 +1,6 @@
 package com.omersusin.geckorium.updater
 
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.net.Uri
 import android.provider.Settings
 import android.text.format.Formatter
@@ -10,7 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -18,6 +17,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.databinding.RowUpdaterSettingsBinding
 import com.omersusin.geckorium.databinding.SheetUpdaterBinding
+import com.omersusin.geckorium.ui.kit.KitShape
+import com.omersusin.geckorium.ui.kit.RowView
+import com.omersusin.geckorium.ui.kit.Tone
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +46,6 @@ class UpdaterController(private val activity: AppCompatActivity) {
     private var installJob: Job? = null
     private var pollJob: Job? = null
     private var cancelDownload = false
-    private var updatingUi = false
     private var destroyed = false
     private var lastProgressAt = 0L
 
@@ -117,7 +118,7 @@ class UpdaterController(private val activity: AppCompatActivity) {
         container.removeAllViews()
         container.addView(row.root)
         settingsRow = row
-        row.rowUpdater.setOnClickListener { showSheet() }
+        row.rowUpdater.setAction { showSheet() }
         updateSettingsRow()
     }
 
@@ -197,10 +198,9 @@ class UpdaterController(private val activity: AppCompatActivity) {
     }
 
     private fun setupSheetListeners(sheetBinding: SheetUpdaterBinding) {
-        sheetBinding.radioStable.setOnClickListener { onChannelSelected(UpdateChannel.STABLE) }
-        sheetBinding.radioNightly.setOnClickListener { onChannelSelected(UpdateChannel.NIGHTLY) }
-        sheetBinding.switchAutoCheck.setOnCheckedChangeListener { _, checked ->
-            if (updatingUi) return@setOnCheckedChangeListener
+        sheetBinding.radioStable.setAction { onChannelSelected(UpdateChannel.STABLE) }
+        sheetBinding.radioNightly.setAction { onChannelSelected(UpdateChannel.NIGHTLY) }
+        sheetBinding.switchAutoCheck.setToggle(prefs.autoCheck) { checked ->
             prefs.autoCheck = checked
             UpdaterScheduler.sync(activity, checked)
             toast(
@@ -211,14 +211,10 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 }
             )
         }
-        sheetBinding.btnUpdaterClose.setOnClickListener { dialog?.dismiss() }
     }
 
     private fun updateSettingsRow() {
-        settingsRow?.txtUpdaterSummary?.text = activity.getString(
-            R.string.updater_settings_summary,
-            channelLabel(prefs.channel)
-        )
+        settingsRow?.rowUpdater?.value = channelLabel(prefs.channel)
     }
 
     private fun reconcilePending(updateSheet: Boolean) {
@@ -289,57 +285,55 @@ class UpdaterController(private val activity: AppCompatActivity) {
     private fun render() {
         val b = binding ?: return
         if (destroyed || activity.isFinishing || activity.isDestroyed) return
-        updatingUi = true
-        try {
-            val channel = prefs.channel
-            b.radioStable.isChecked = channel == UpdateChannel.STABLE
-            b.radioNightly.isChecked = channel == UpdateChannel.NIGHTLY
-            b.txtChannelDesc.setText(
-                if (channel == UpdateChannel.STABLE) {
-                    R.string.updater_channel_stable_desc
-                } else {
-                    R.string.updater_channel_nightly_desc
-                }
+        val channel = prefs.channel
+        val busy = state is SheetState.Downloading ||
+            state is SheetState.Verifying ||
+            state is SheetState.Installing ||
+            checkJob?.isActive == true ||
+            downloadJob?.isActive == true ||
+            installJob?.isActive == true
+        showChannel(b.radioStable, channel == UpdateChannel.STABLE, busy)
+        showChannel(b.radioNightly, channel == UpdateChannel.NIGHTLY, busy)
+        b.switchAutoCheck.isChecked = prefs.autoCheck
+        val current = state
+        b.txtChannelCaveat.isVisible = channel == UpdateChannel.NIGHTLY ||
+            (current is SheetState.UpToDate && current.installedIsNewer)
+        val installed = runCatching { engine.installed() }.getOrNull()
+        if (installed != null) {
+            b.txtVersion.text = activity.getString(
+                R.string.updater_version,
+                installed.versionName,
+                installed.versionCode
             )
-            val busy = state is SheetState.Downloading ||
-                state is SheetState.Verifying ||
-                state is SheetState.Installing ||
-                checkJob?.isActive == true ||
-                downloadJob?.isActive == true ||
-                installJob?.isActive == true
-            b.radioStable.isEnabled = !busy
-            b.radioNightly.isEnabled = !busy
-            b.switchAutoCheck.isChecked = prefs.autoCheck
-            val current = state
-            val showCaveat = channel == UpdateChannel.NIGHTLY ||
-                (current is SheetState.UpToDate && current.installedIsNewer)
-            b.groupChannelCaveat.visibility = if (showCaveat) View.VISIBLE else View.GONE
-            val installed = runCatching { engine.installed() }.getOrNull()
-            if (installed != null) {
-                b.txtVersion.text = activity.getString(
-                    R.string.updater_version,
-                    installed.versionName,
-                    installed.versionCode
-                )
-            }
-            renderState(b)
-            updateSettingsRow()
-        } finally {
-            updatingUi = false
         }
+        renderState(b)
+        updateSettingsRow()
+    }
+
+    /** -1 means that the size is unknown. Material needs a hidden bar to switch modes. */
+    private fun setProgress(b: SheetUpdaterBinding, percent: Int) {
+        val bar = b.progressDownload
+        if (bar.isIndeterminate != (percent < 0)) {
+            bar.isVisible = false
+            bar.isIndeterminate = percent < 0
+        }
+        bar.isVisible = true
+        if (percent >= 0) bar.setProgressCompat(percent.coerceIn(0, 100), true)
+    }
+
+    private fun showChannel(row: RowView, selected: Boolean, busy: Boolean) {
+        row.trailing = if (selected) RowView.Trailing.CHECK else RowView.Trailing.NONE
+        row.isSelected = selected
+        row.isEnabled = !busy
     }
 
     private fun renderState(b: SheetUpdaterBinding) {
-        val cPrimary = ContextCompat.getColor(activity, R.color.md_primary)
-        val cSuccess = ContextCompat.getColor(activity, R.color.md_success)
-        val cWarning = ContextCompat.getColor(activity, R.color.md_warning)
-        val cError = ContextCompat.getColor(activity, R.color.md_error)
         val openGithubText = activity.getString(R.string.updater_action_open_github)
         val openGithubAction: () -> Unit = { openGitHub() }
 
         fun applyStatus(
             iconRes: Int,
-            tint: Int,
+            tone: Tone,
             title: String,
             detail: String,
             loading: Boolean = false,
@@ -354,19 +348,17 @@ class UpdaterController(private val activity: AppCompatActivity) {
             secondaryText: String? = openGithubText,
             secondaryAction: (() -> Unit)? = openGithubAction
         ) {
-            b.imgStatus.setImageResource(iconRes)
-            b.imgStatus.setImageTintList(ColorStateList.valueOf(tint))
+            val shape = when (tone) {
+                Tone.MALACHITE -> KitShape.SUNNY
+                Tone.CITRINE -> KitShape.COOKIE_4
+                Tone.DANGER -> KitShape.SOFT_BOOM
+                else -> if (loading) KitShape.COOKIE_9 else KitShape.CIRCLE
+            }
+            b.imgStatus.set(iconRes, shape, tone, animate = true)
             b.txtStatusTitle.text = title
             b.txtStatusDetail.text = detail
             if (loading) {
-                b.progressDownload.visibility = View.VISIBLE
-                b.progressDownload.isIndeterminate = indeterminate
-                if (!indeterminate) {
-                    b.progressDownload.max = 100
-                    b.progressDownload.progress = percent.coerceIn(0, 100)
-                } else {
-                    b.progressDownload.progress = 0
-                }
+                setProgress(b, if (indeterminate) -1 else percent)
                 if (progressText != null) {
                     b.txtProgress.visibility = View.VISIBLE
                     b.txtProgress.text = progressText
@@ -411,16 +403,16 @@ class UpdaterController(private val activity: AppCompatActivity) {
 
         when (val s = state) {
             SheetState.Idle -> applyStatus(
-                iconRes = R.drawable.ic_refresh,
-                tint = cPrimary,
+                iconRes = R.drawable.sym_download,
+                tone = Tone.AZURITE,
                 title = activity.getString(R.string.updater_status_idle_title),
                 detail = activity.getString(R.string.updater_status_idle_detail),
                 primaryText = activity.getString(R.string.updater_action_check),
                 primaryAction = { startCheck() }
             )
             SheetState.Checking -> applyStatus(
-                iconRes = R.drawable.ic_refresh,
-                tint = cPrimary,
+                iconRes = R.drawable.sym_download,
+                tone = Tone.AZURITE,
                 title = activity.getString(R.string.updater_status_checking_title),
                 detail = activity.getString(R.string.updater_status_checking_detail),
                 loading = true,
@@ -431,8 +423,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
             is SheetState.UpdateAvailable -> {
                 lastRelease = s.release
                 applyStatus(
-                    iconRes = R.drawable.ic_browser,
-                    tint = cPrimary,
+                    iconRes = R.drawable.sym_download,
+                    tone = Tone.AZURITE,
                     title = activity.getString(
                         R.string.updater_status_available_title,
                         s.release.title
@@ -452,8 +444,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
             is SheetState.UpToDate -> {
                 if (s.installedIsNewer) {
                     applyStatus(
-                        iconRes = R.drawable.ic_warning,
-                        tint = cWarning,
+                        iconRes = R.drawable.sym_warning,
+                        tone = Tone.CITRINE,
                         title = activity.getString(R.string.updater_status_newer_installed_title),
                         detail = activity.getString(
                             R.string.updater_status_newer_installed_detail,
@@ -465,8 +457,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                     )
                 } else {
                     applyStatus(
-                        iconRes = R.drawable.ic_check,
-                        tint = cSuccess,
+                        iconRes = R.drawable.sym_check,
+                        tone = Tone.MALACHITE,
                         title = activity.getString(R.string.updater_status_uptodate_title),
                         detail = activity.getString(
                             R.string.updater_status_uptodate_detail,
@@ -479,8 +471,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 }
             }
             is SheetState.NoRelease -> applyStatus(
-                iconRes = R.drawable.ic_check,
-                tint = cPrimary,
+                iconRes = R.drawable.sym_check,
+                tone = Tone.AZURITE,
                 title = activity.getString(R.string.updater_status_no_release_title),
                 detail = activity.getString(
                     R.string.updater_status_no_release_detail,
@@ -490,8 +482,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 primaryAction = { startCheck() }
             )
             is SheetState.NoCompatibleRelease -> applyStatus(
-                iconRes = R.drawable.ic_warning,
-                tint = cWarning,
+                iconRes = R.drawable.sym_warning,
+                tone = Tone.CITRINE,
                 title = activity.getString(R.string.updater_status_no_compatible_title),
                 detail = activity.getString(
                     R.string.updater_status_no_compatible_detail,
@@ -510,8 +502,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                     activity.getString(R.string.updater_status_rate_limited_detail_unknown)
                 }
                 applyStatus(
-                    iconRes = R.drawable.ic_warning,
-                    tint = cWarning,
+                    iconRes = R.drawable.sym_warning,
+                    tone = Tone.CITRINE,
                     title = activity.getString(R.string.updater_status_rate_limited_title),
                     detail = detail,
                     primaryText = activity.getString(R.string.updater_action_retry),
@@ -519,24 +511,24 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 )
             }
             SheetState.Offline -> applyStatus(
-                iconRes = R.drawable.ic_warning,
-                tint = cWarning,
+                iconRes = R.drawable.sym_warning,
+                tone = Tone.CITRINE,
                 title = activity.getString(R.string.updater_status_offline_title),
                 detail = activity.getString(R.string.updater_status_offline_detail),
                 primaryText = activity.getString(R.string.updater_action_retry),
                 primaryAction = { startCheck() }
             )
             is SheetState.HttpError -> applyStatus(
-                iconRes = R.drawable.ic_error,
-                tint = cError,
+                iconRes = R.drawable.sym_error,
+                tone = Tone.DANGER,
                 title = activity.getString(R.string.updater_status_http_error_title),
                 detail = activity.getString(R.string.updater_status_http_error_detail, s.code),
                 primaryText = activity.getString(R.string.updater_action_retry),
                 primaryAction = { startCheck() }
             )
             SheetState.InvalidRelease -> applyStatus(
-                iconRes = R.drawable.ic_error,
-                tint = cError,
+                iconRes = R.drawable.sym_error,
+                tone = Tone.DANGER,
                 title = activity.getString(R.string.updater_status_invalid_release_title),
                 detail = activity.getString(R.string.updater_status_invalid_release_detail),
                 primaryText = activity.getString(R.string.updater_action_retry),
@@ -550,8 +542,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                     0
                 }
                 applyStatus(
-                    iconRes = R.drawable.ic_refresh,
-                    tint = cPrimary,
+                    iconRes = R.drawable.sym_download,
+                    tone = Tone.AZURITE,
                     title = activity.getString(
                         R.string.updater_status_downloading_title,
                         s.release.versionCode
@@ -570,8 +562,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 )
             }
             is SheetState.Verifying -> applyStatus(
-                iconRes = R.drawable.ic_shield,
-                tint = cPrimary,
+                iconRes = R.drawable.sym_verified_user,
+                tone = Tone.AZURITE,
                 title = activity.getString(R.string.updater_status_verifying_title),
                 detail = activity.getString(R.string.updater_status_verifying_detail),
                 loading = true,
@@ -584,8 +576,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 secondaryAction = null
             )
             is SheetState.Ready -> applyStatus(
-                iconRes = R.drawable.ic_check,
-                tint = cSuccess,
+                iconRes = R.drawable.sym_check,
+                tone = Tone.MALACHITE,
                 title = activity.getString(
                     R.string.updater_status_ready_title,
                     s.versionCode
@@ -597,8 +589,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 primaryAction = { startInstall() }
             )
             is SheetState.NeedsUnknownSources -> applyStatus(
-                iconRes = R.drawable.ic_warning,
-                tint = cWarning,
+                iconRes = R.drawable.sym_warning,
+                tone = Tone.CITRINE,
                 title = activity.getString(R.string.updater_status_unknown_sources_title),
                 detail = activity.getString(R.string.updater_status_unknown_sources_detail),
                 notesTitle = s.title,
@@ -607,8 +599,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 primaryAction = { openUnknownSources() }
             )
             is SheetState.Installing -> applyStatus(
-                iconRes = R.drawable.ic_refresh,
-                tint = cPrimary,
+                iconRes = R.drawable.sym_download,
+                tone = Tone.AZURITE,
                 title = activity.getString(
                     R.string.updater_status_installing_title,
                     s.versionCode
@@ -620,8 +612,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 secondaryAction = null
             )
             is SheetState.RestartRequired -> applyStatus(
-                iconRes = R.drawable.ic_check,
-                tint = cSuccess,
+                iconRes = R.drawable.sym_check,
+                tone = Tone.MALACHITE,
                 title = activity.getString(R.string.updater_status_restart_title),
                 detail = activity.getString(R.string.updater_status_restart_detail),
                 primaryText = activity.getString(R.string.updater_action_restart),
@@ -630,8 +622,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 secondaryAction = null
             )
             is SheetState.Installed -> applyStatus(
-                iconRes = R.drawable.ic_check,
-                tint = cSuccess,
+                iconRes = R.drawable.sym_check,
+                tone = Tone.MALACHITE,
                 title = activity.getString(R.string.updater_status_installed_title),
                 detail = activity.getString(
                     R.string.updater_status_installed_detail,
@@ -651,8 +643,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                     activity.getString(detailRes)
                 }
                 applyStatus(
-                    iconRes = R.drawable.ic_error,
-                    tint = cError,
+                    iconRes = R.drawable.sym_error,
+                    tone = Tone.DANGER,
                     title = activity.getString(titleRes),
                     detail = detail,
                     primaryText = activity.getString(R.string.updater_action_retry),
@@ -662,8 +654,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
             is SheetState.InstallError -> {
                 val (titleRes, detailRes) = installErrorStrings(s.kind)
                 applyStatus(
-                    iconRes = R.drawable.ic_error,
-                    tint = cError,
+                    iconRes = R.drawable.sym_error,
+                    tone = Tone.DANGER,
                     title = activity.getString(titleRes),
                     detail = activity.getString(detailRes),
                     primaryText = activity.getString(R.string.updater_action_check),
@@ -673,8 +665,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
             is SheetState.InstallStartError -> {
                 val (titleRes, detailRes) = installStartErrorStrings(s.reason)
                 applyStatus(
-                    iconRes = R.drawable.ic_error,
-                    tint = cError,
+                    iconRes = R.drawable.sym_error,
+                    tone = Tone.DANGER,
                     title = activity.getString(titleRes),
                     detail = activity.getString(detailRes),
                     primaryText = activity.getString(R.string.updater_action_retry),
@@ -682,8 +674,8 @@ class UpdaterController(private val activity: AppCompatActivity) {
                 )
             }
             is SheetState.Interrupted -> applyStatus(
-                iconRes = R.drawable.ic_warning,
-                tint = cWarning,
+                iconRes = R.drawable.sym_warning,
+                tone = Tone.CITRINE,
                 title = activity.getString(R.string.updater_status_interrupted_title),
                 detail = activity.getString(R.string.updater_status_interrupted_detail),
                 primaryText = activity.getString(R.string.updater_action_check),
@@ -773,11 +765,7 @@ class UpdaterController(private val activity: AppCompatActivity) {
                                 } else {
                                     0
                                 }
-                                b.progressDownload.isIndeterminate = totalBytes <= 0L
-                                if (totalBytes > 0L) {
-                                    b.progressDownload.max = 100
-                                    b.progressDownload.progress = percent
-                                }
+                                setProgress(b, if (totalBytes > 0L) percent else -1)
                                 b.txtProgress.text = progressLabel(bytes, totalBytes)
                             }
                         }
@@ -934,7 +922,7 @@ class UpdaterController(private val activity: AppCompatActivity) {
             .setPositiveButton(R.string.updater_channel_switch) { _, _ ->
                 applyChannelSwitch(newChannel)
             }
-            .setNegativeButton(R.string.cancel) { _, _ -> render() }
+            .setNegativeButton(R.string.action_cancel) { _, _ -> render() }
             .setOnCancelListener { render() }
             .show()
     }

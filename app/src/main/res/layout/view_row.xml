@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:parentTag="android.widget.LinearLayout">
+
+    <com.omersusin.geckorium.ui.kit.ShapeIconView
+        android:id="@+id/rowIcon"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="16dp"
+        android:visibility="gone" />
+
+    <com.omersusin.geckorium.ui.kit.BrowserIconView
+        android:id="@+id/rowBrowser"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="16dp"
+        android:visibility="gone" />
+
+    <com.omersusin.geckorium.ui.kit.PairIconView
+        android:id="@+id/rowPair"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="16dp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/rowTexts"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/rowTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/Text.Row.Title" />
+
+        <TextView
+            android:id="@+id/rowText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textAppearance="@style/Text.Row.Supporting"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/rowValue"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:fontFeatureSettings="tnum"
+        android:maxWidth="140dp"
+        android:textAlignment="viewEnd"
+        android:textAppearance="@style/Text.Row.Value"
+        android:visibility="gone" />
+
+    <com.omersusin.geckorium.ui.kit.ShapeIconView
+        android:id="@+id/rowBadge"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginStart="12dp"
+        android:visibility="gone"
+        app:shapeIconSize="18dp" />
+
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/rowSwitch"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:background="@null"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:minHeight="32dp"
+        android:visibility="gone"
+        app:thumbIcon="@drawable/switch_check" />
+
+    <ImageView
+        android:id="@+id/rowTrailingIcon"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="4dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:tint="?attr/colorOutline" />
+</merge>

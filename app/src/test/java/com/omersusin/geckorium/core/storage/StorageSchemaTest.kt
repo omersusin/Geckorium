@@ -52,21 +52,30 @@ class StorageSchemaTest {
         assertTrue(meta.contains("CREATE TABLE IF NOT EXISTS ${AppDatabase.TABLE_META}"))
         assertTrue(meta.contains("${AppDatabase.COL_META_KEY} TEXT PRIMARY KEY NOT NULL"))
         assertTrue(meta.contains("${AppDatabase.COL_META_VALUE} TEXT NOT NULL"))
-        assertEquals(1, AppDatabase.DATABASE_VERSION)
+        assertEquals(2, AppDatabase.DATABASE_VERSION)
     }
 
     @Test
     fun migrationPathIsExplicitAndMissingStepsFailLoudly() {
         assertTrue(AppDatabase.migrationSteps(1, 1).isEmpty())
+        val upgrade = AppDatabase.migrationSteps(1, 2).single().statements
+        assertEquals(4, upgrade.size)
+        for (sql in upgrade) {
+            // Version 2 only adds columns; it must never touch existing rows.
+            assertTrue(sql.startsWith("ALTER TABLE ${AppDatabase.TABLE_HISTORY} ADD COLUMN"))
+            assertTrue(sql.contains("DEFAULT"))
+            val column = sql.substringAfter("ADD COLUMN ").substringBefore(' ')
+            assertTrue("fresh installs need $column too", AppDatabase.CREATE_HISTORY.contains(column))
+        }
         val error = try {
-            AppDatabase.migrationSteps(1, 2)
+            AppDatabase.migrationSteps(2, 3)
             null
         } catch (e: IllegalStateException) {
             e
         }
         assertTrue(
             "Missing migration must fail loudly",
-            error?.message?.contains("Missing database migration from 1 to 2") == true
+            error?.message?.contains("Missing database migration from 2 to 3") == true
         )
         val badVersion = try {
             AppDatabase.migrationSteps(0, 1)

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Percent, current step and time. Shared by the phone and the wide layout. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/runHide"
+            style="@style/Widget.Kit.IconButton"
+            android:contentDescription="@string/run_hide"
+            app:icon="@drawable/sym_expand_more" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/runLog"
+            style="@style/Widget.Kit.IconButton"
+            android:contentDescription="@string/run_log"
+            app:icon="@drawable/sym_description" />
+    </LinearLayout>
+
+    <com.omersusin.geckorium.ui.kit.RollingNumberView
+        android:id="@+id/runPercent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:textAppearance="@style/Text.HeroNumber"
+        tools:text="42%" />
+
+    <com.google.android.material.loadingindicator.LoadingIndicator
+        android:id="@+id/runBusy"
+        style="@style/Widget.Material3.LoadingIndicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginVertical="12dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:indicatorSize="72dp" />
+
+    <TextView
+        android:id="@+id/runNow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:accessibilityLiveRegion="polite"
+        android:textAppearance="@style/Text.Title"
+        tools:text="@string/run_cookies" />
+
+    <TextView
+        android:id="@+id/runTime"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginTop="4dp"
+        android:fontFeatureSettings="tnum"
+        android:textAppearance="@style/Text.Body.Quiet"
+        tools:text="1 min 12 s" />
+</LinearLayout>

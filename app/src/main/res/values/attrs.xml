@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mineral tones. Each one has a container, an on-container and an accent colour. -->
+    <attr name="tone" format="enum">
+        <enum name="malachite" value="0" />
+        <enum name="azurite" value="1" />
+        <enum name="citrine" value="2" />
+        <enum name="rhodonite" value="3" />
+        <enum name="amethyst" value="4" />
+        <enum name="aquamarine" value="5" />
+        <enum name="neutral" value="6" />
+        <enum name="danger" value="7" />
+    </attr>
+
+    <!-- Shape names from KitShape. The order must match the enum in KitShape.kt. -->
+    <attr name="kitShape" format="enum">
+        <enum name="circle" value="0" />
+        <enum name="square" value="1" />
+        <enum name="slanted" value="2" />
+        <enum name="pill" value="3" />
+        <enum name="cookie4" value="4" />
+        <enum name="cookie6" value="5" />
+        <enum name="cookie7" value="6" />
+        <enum name="cookie9" value="7" />
+        <enum name="cookie12" value="8" />
+        <enum name="clover4" value="9" />
+        <enum name="clover8" value="10" />
+        <enum name="sunny" value="11" />
+        <enum name="softBurst" value="12" />
+        <enum name="softBoom" value="13" />
+        <enum name="pentagon" value="14" />
+        <enum name="gem" value="15" />
+        <enum name="diamond" value="16" />
+        <enum name="arch" value="17" />
+        <enum name="puffy" value="18" />
+        <enum name="ghostish" value="19" />
+        <enum name="clamShell" value="20" />
+        <enum name="flower" value="21" />
+        <enum name="bun" value="22" />
+        <enum name="heart" value="23" />
+    </attr>
+
+    <declare-styleable name="ShapeIconView">
+        <attr name="tone" />
+        <attr name="kitShape" />
+        <attr name="shapeIcon" format="reference" />
+        <attr name="shapeIconSize" format="dimension" />
+    </declare-styleable>
+
+    <declare-styleable name="RowView">
+        <attr name="tone" />
+        <attr name="kitShape" />
+        <attr name="rowIcon" format="reference" />
+        <attr name="rowTitle" format="string" />
+        <attr name="rowText" format="string" />
+        <attr name="rowValue" format="string" />
+        <attr name="rowTrailing" format="enum">
+            <enum name="none" value="0" />
+            <enum name="chevron" value="1" />
+            <enum name="toggle" value="2" />
+            <enum name="external" value="3" />
+            <enum name="check" value="4" />
+        </attr>
+    </declare-styleable>
+
+    <declare-styleable name="ScreenHeader">
+        <attr name="headerTitle" format="string" />
+        <attr name="headerBack" format="boolean" />
+    </declare-styleable>
+
+    <declare-styleable name="GroupLayout">
+        <attr name="groupColor" format="color" />
+        <attr name="groupOuterRadius" format="dimension" />
+        <attr name="groupInnerRadius" format="dimension" />
+        <attr name="groupGap" format="dimension" />
+    </declare-styleable>
+
+    <declare-styleable name="BrowserNodeView">
+        <attr name="nodeLabel" format="string" />
+        <attr name="nodeDescription" format="reference" />
+        <attr name="nodeAtEnd" format="boolean" />
+    </declare-styleable>
+
+    <!-- Soft edges of a scrolling area, see EdgeFade. -->
+    <declare-styleable name="EdgeFade">
+        <attr name="fadeTop" format="boolean" />
+        <attr name="fadeBottom" format="boolean" />
+    </declare-styleable>
+
+    <declare-styleable name="ThemeTile">
+        <attr name="tileMode" format="enum">
+            <enum name="system" value="0" />
+            <enum name="light" value="1" />
+            <enum name="dark" value="2" />
+        </attr>
+    </declare-styleable>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.omersusin.geckorium.ui.kit.GroupLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="8dp"
+    app:groupColor="?attr/colorSurfaceContainerHigh">
+
+    <com.omersusin.geckorium.ui.kit.RowView
+        android:id="@+id/developerGithub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
+        app:rowTitle="@string/developer_github"
+        app:rowTrailing="external" />
+
+    <com.omersusin.geckorium.ui.kit.RowView
+        android:id="@+id/developerInstagram"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
+        app:rowTitle="@string/developer_instagram"
+        app:rowTrailing="external" />
+
+    <com.omersusin.geckorium.ui.kit.RowView
+        android:id="@+id/developerX"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
+        app:rowTitle="@string/developer_x"
+        app:rowTrailing="external" />
+
+    <com.omersusin.geckorium.ui.kit.RowView
+        android:id="@+id/developerTelegram"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="60dp"
+        app:rowTitle="@string/developer_telegram"
+        app:rowTrailing="external" />
+</com.omersusin.geckorium.ui.kit.GroupLayout>

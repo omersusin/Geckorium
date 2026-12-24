@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Navigation -->
+    <string name="tab_home">Ana sayfa</string>
+    <string name="tab_transfer">Aktarım</string>
+    <string name="tab_history">Geçmiş</string>
+    <string name="tab_settings">Ayarlar</string>
+
+    <!-- Actions -->
+    <string name="action_back">Geri</string>
+    <string name="action_cancel">Vazgeç</string>
+    <string name="action_close">Kapat</string>
+    <string name="action_done">Tamam</string>
+    <string name="action_retry">Yeniden dene</string>
+    <string name="action_copy">Kopyala</string>
+    <string name="action_delete">Sil</string>
+    <string name="action_restore">Geri yükle</string>
+
+    <!-- Shared formats -->
+    <string name="route_a_to_b">%1$s – %2$s</string>
+    <string name="value_of">%1$s / %2$s</string>
+    <string name="day_today">Bugün</string>
+    <string name="day_yesterday">Dün</string>
+    <string name="day_time">%1$s, %2$s</string>
+    <string name="dur_s">%1$d sn</string>
+    <string name="dur_m">%1$d dk</string>
+    <string name="dur_ms">%1$d dk %2$d sn</string>
+    <string name="dur_h">%1$d sa %2$d dk</string>
+
+    <!-- Data categories -->
+    <string name="cat_history">Geçmiş</string>
+    <string name="cat_history_hint">Ziyaret edilen sayfalar ve tarihleri</string>
+    <string name="cat_bookmarks">Yer imleri</string>
+    <string name="cat_bookmarks_hint">Klasörler ve sıraları korunur</string>
+    <string name="cat_tabs">Açık sekmeler</string>
+    <string name="cat_tabs_hint">Gizli sekmeler taşınmaz</string>
+    <string name="cat_cookies">Çerezler</string>
+    <string name="cat_cookies_hint">Çoğu sitede oturumun açık kalır</string>
+    <string name="cat_passwords">Parolalar</string>
+    <string name="cat_passwords_hint">Sen açana kadar kapalı</string>
+    <string name="cat_extensions">Uzantılar</string>
+    <string name="cat_extensions_hint">Eklentiler ve verileri</string>
+    <string name="cat_account">Firefox hesabı</string>
+    <string name="cat_account_hint">Yeni tarayıcıda oturum açar</string>
+    <string name="cat_none">%1$s içinde yok</string>
+
+    <!-- Why something is limited or missing -->
+    <string name="limit_cookies">Bazı siteler yeniden oturum açmanı isteyebilir</string>
+    <string name="limit_ext_links">Yalnızca mağaza bağlantıları. Uzantılar motorlar arasında taşınamaz</string>
+    <string name="limit_ext_confirm">Yeniden etkinleştirmen gerekebilir</string>
+    <string name="limit_ext_no_ui">%1$s uzantı çalıştıramaz</string>
+    <string name="why_encrypted">Kaynak bunu şifreli saklıyor</string>
+    <string name="why_same_engine">Yalnızca aynı motoru kullanan tarayıcılar arasında çalışır</string>
+    <string name="why_gecko_only">Yalnızca Firefox tabanlı tarayıcılarda bulunur</string>
+    <string name="why_not_in_source">%1$s bunu saklamıyor</string>
+    <string name="why_app_limit">%1$s verisinin yalnızca bir kısmını açıyor</string>
+    <string name="why_other">Kullanılamıyor</string>
+
+    <!-- Progress of one category -->
+    <string name="step_active">Taşınıyor</string>
+    <string name="step_done">Taşındı</string>
+    <string name="step_count_skipped">%1$s, %2$s atlandı</string>
+    <string name="step_left">%1$s dışarıda kaldı</string>
+    <string name="step_partial">Kısmen taşındı</string>
+    <string name="step_failed">Başarısız</string>
+    <string name="step_skipped">Atlandı</string>
+    <string name="step_waiting">Bekliyor</string>
+
+    <!-- Access -->
+    <string name="access_pill_checking">Erişim denetleniyor</string>
+    <string name="access_pill_root">Root hazır</string>
+    <string name="access_pill_shizuku">Shizuku hazır</string>
+    <string name="access_pill_none">Erişim yok</string>
+    <string name="access_title">Tarayıcı verilerine erişim</string>
+    <string name="access_text">Tarayıcılar verilerini özel klasörlerde saklar. Geckorium birini okumak, diğerine yazmak için root erişimi ister. Her şey bu telefonda kalır.</string>
+    <string name="access_ask">Erişim iste</string>
+    <string name="access_recheck">Yeniden denetle</string>
+    <string name="access_denied">Erişim verilmedi</string>
+    <string name="access_state_root">Root erişimi çalışıyor</string>
+    <string name="access_state_shizuku">Shizuku root olarak çalışıyor</string>
+    <string name="access_state_permission">Shizuku çalışıyor ama Geckorium için izin verilmemiş</string>
+    <string name="access_state_adb">Shizuku root olmadan çalışıyor. Tarayıcı klasörlerini açamaz, root ile başlat</string>
+    <string name="access_state_none">Root yok, root ile çalışan Shizuku da yok</string>
+    <string name="access_open_shizuku">Shizuku uygulamasını aç</string>
+
+    <!-- Home -->
+    <string name="home_from">Nereden</string>
+    <string name="home_to">Nereye</string>
+    <string name="home_choose">Seç</string>
+    <string name="home_from_cd">Nereden: %1$s</string>
+    <string name="home_to_cd">Nereye: %1$s</string>
+    <string name="home_change_cd">değiştir</string>
+    <string name="home_swap">Tarayıcıların yerini değiştir</string>
+    <string name="home_next">Taşınacakları seç</string>
+    <string name="home_allow">Erişim ver</string>
+    <string name="home_show_progress">İlerlemeyi göster</string>
+    <string name="home_show_result">Sonucu göster</string>
+    <string name="home_pick">Tarayıcıları seç</string>
+    <string name="home_recovery">Bir aktarım yarıda kaldı</string>
+    <string name="home_recovery_text">%1$s yedeğinden geri yüklenebilir</string>
+    <string name="home_none_title">Tarayıcı bulunamadı</string>
+    <string name="home_none_text">Bir tane yüklediğinde burada görünür</string>
+    <string name="home_one_title">Bir tarayıcı daha gerekiyor</string>
+    <string name="home_one_text">Taşınmak istediğin tarayıcıyı yükle</string>
+    <string name="home_no_target">%1$s yalnızca kaynak olabilir. Taşınmak istediğin tarayıcıyı yükle</string>
+
+    <!-- Browser picker -->
+    <string name="picker_from">Nereden taşınsın</string>
+    <string name="picker_to">Nereye taşınsın</string>
+    <string name="picker_search">Ara</string>
+    <string name="picker_source_only">Yalnızca kaynak olabilir</string>
+    <string name="picker_other">Paket adıyla ekle</string>
+    <string name="picker_other_text">Listede olmayan bir tarayıcı için</string>
+    <string name="picker_request">Bir tarayıcı için destek iste</string>
+    <string name="picker_empty">Eşleşen yok</string>
+    <string name="picker_bad_name">Bu bir paket adı değil</string>
+    <string name="picker_example">com.example.browser</string>
+    <string name="picker_add">Ekle</string>
+    <string name="picker_missing">Bu uygulama yüklü değil</string>
+    <string name="picker_not_browser">Bu uygulamada tarayıcı motoru bulunamadı</string>
+    <string name="picker_no_target">Bu uygulama yalnızca kaynak olabilir</string>
+    <string name="picker_same">İki taraf aynı tarayıcı olamaz</string>
+    <string name="engine_gecko">Firefox motoru</string>
+    <string name="engine_chromium">Chromium motoru</string>
+    <string name="engine_webview">WebView uygulaması, yalnızca kaynak olabilir</string>
+    <string name="engine_unknown">Bilinmeyen motor</string>
+
+    <!-- Transfer -->
+    <string name="transfer_what">Taşınacaklar</string>
+    <string name="transfer_out">Bu ikiliyle taşınamaz</string>
+    <string name="transfer_checks">Başlamadan önce</string>
+    <string name="transfer_start">Aktarımı başlat</string>
+    <string name="transfer_slide">Başlatmak için kaydır</string>
+    <string name="transfer_need_item">En az bir öğeyi aç</string>
+    <string name="transfer_need_access">Önce erişim ver</string>
+    <string name="transfer_need_pair">Önce iki tarayıcıyı da seç</string>
+    <string name="transfer_need_space">Önce biraz yer aç</string>
+    <string name="transfer_need_source">%1$s içinde henüz veri yok</string>
+    <string name="transfer_busy">Başka bir işlem hâlâ sürüyor</string>
+    <string name="transfer_checking">İki tarayıcı da denetleniyor</string>
+    <string name="check_access">Erişim</string>
+    <string name="check_access_ok">Özel tarayıcı klasörleri okunabiliyor</string>
+    <string name="check_profiles">İki profil de bulundu</string>
+    <string name="check_profiles_text">%1$s ve %2$s kurulmuş</string>
+    <string name="check_waiting">Denetleniyor</string>
+    <string name="check_access_no">Özel tarayıcı klasörlerini okumak için gerekli</string>
+    <string name="check_profile_missing">Bir kez aç, kurulumunu bitir ve geri dön</string>
+    <string name="check_profile_empty">Profil bulunamadı. Bir kez aç</string>
+    <string name="check_backup">Önce yedek</string>
+    <string name="check_backup_text">Yaklaşık %1$s. %2$s boş yer var</string>
+    <string name="check_backup_plain">Hiçbir şey değişmeden önce %1$s kopyalanır</string>
+    <string name="check_backup_low">Yaklaşık %1$s gerekiyor, yalnızca %2$s boş</string>
+    <string name="check_close">İki tarayıcı da kapanır</string>
+    <string name="check_close_text">Aktarım bitene kadar kapalı kalsınlar</string>
+    <string name="account_none">Oturum açılmamış</string>
+    <string name="account_somebody">Oturum açık</string>
+
+    <!-- Passwords -->
+    <string name="pw_title">Kayıtlı parolalar taşınsın mı?</string>
+    <string name="pw_text">Bu telefonda açılır, %1$s için yeniden kilitlenir ve hiçbir günlüğe yazılmaz.</string>
+    <string name="pw_yes">Parolaları taşı</string>
+    <string name="pw_no">Dışarıda bırak</string>
+    <string name="pw_lock_title">Sen olduğunu doğrula</string>
+    <string name="pw_lock_text">Kayıtlı parolaları taşımak için gerekli</string>
+
+    <!-- Extensions -->
+    <string name="ext_copy">Verisiyle birlikte kopyalanır</string>
+    <string name="ext_limited">Kopyalanır. Yeni tarayıcıda bir kez onayla</string>
+    <string name="ext_bridge">Mağaza sürümü ve verilerin</string>
+    <string name="ext_no">Taşınamaz</string>
+    <string name="ext_selected">%1$s / %2$s seçili</string>
+    <string name="ext_fail">Uzantılar okunamadı</string>
+    <string name="ext_there">%1$s içinde zaten var</string>
+    <string name="ext_all">Tümünü seç</string>
+    <string name="ext_clear">Seçimi kaldır</string>
+    <string name="ext_empty">Uzantı bulunamadı</string>
+    <string name="ext_empty_text">%1$s içinde yüklü uzantı yok</string>
+    <string name="ext_share">Listeyi paylaş</string>
+    <string name="ext_store">Mağazada bul</string>
+
+    <!-- Running work -->
+    <string name="run_preparing">Hazırlanıyor</string>
+    <string name="run_cancelling">Güvenle durduruluyor</string>
+    <string name="run_reading">%1$s okunuyor</string>
+    <string name="run_backup">%1$s yedekleniyor</string>
+    <string name="run_finishing">Son adımlar</string>
+    <string name="run_history">Geçmiş taşınıyor</string>
+    <string name="run_bookmarks">Yer imleri taşınıyor</string>
+    <string name="run_tabs">Açık sekmeler taşınıyor</string>
+    <string name="run_cookies">Çerezler taşınıyor</string>
+    <string name="run_passwords">Parolalar taşınıyor</string>
+    <string name="run_extensions">Uzantılar taşınıyor</string>
+    <string name="run_account">Firefox hesabı taşınıyor</string>
+    <string name="run_restoring">%1$s geri yükleniyor</string>
+    <string name="run_restoring_any">Yedek geri yükleniyor</string>
+    <string name="run_stop">Durdur</string>
+    <string name="run_stop_title">Aktarım durdurulsun mu?</string>
+    <string name="run_stop_text">%1$s aktarımdan önceki hâline döner.</string>
+    <string name="run_stop_yes">Durdur ve geri al</string>
+    <string name="run_stop_no">Devam et</string>
+    <string name="run_hide">Arka planda sürdür</string>
+    <string name="run_log">Teknik günlük</string>
+    <string name="run_log_empty">Günlük boş</string>
+    <string name="run_log_copied">Günlük kopyalandı</string>
+    <string name="progress_percent">%%%1$d</string>
+    <string name="run_percent_cd">yüzde %1$d</string>
+    <string name="run_bar_cd">%1$s, yüzde %2$d. İlerlemeyi göster</string>
+
+    <!-- Result -->
+    <string name="done_complete">%1$s hazır</string>
+    <string name="done_partial">Büyük kısmı taşındı</string>
+    <string name="done_failed">Aktarım başarısız</string>
+    <string name="done_cancelled">Aktarım durduruldu</string>
+    <string name="done_restored">%1$s geri yüklendi</string>
+    <string name="done_restored_any">Yedek geri yüklendi</string>
+    <string name="done_restore_failed">Geri yükleme başarısız</string>
+    <string name="done_restore_failed_text">Yedek hâlâ duruyor. Erişimi ve boş yeri denetleyip yeniden dene.</string>
+    <string name="done_restored_text">Yedekteki hâline döndü.</string>
+    <string name="done_sub">%1$s, %2$s sürdü</string>
+    <string name="after_untouched">%1$s değiştirilmedi.</string>
+    <string name="after_rolled_back">%1$s eski hâline döndü.</string>
+    <string name="after_incomplete">%1$s eksik kalmış olabilir. Kullanmadan önce yedeğini geri yükle.</string>
+    <string name="after_unknown">Kullanmadan önce %1$s uygulamasına bak. Yedeği duruyor.</string>
+    <string name="done_open">%1$s uygulamasını aç</string>
+    <string name="done_notes">Bilmen gerekenler</string>
+    <string name="done_next">Şimdi yapabileceklerin</string>
+    <string name="done_notes_more">%1$d tane daha göster</string>
+    <string name="done_notes_less">Daha az göster</string>
+    <string name="done_restore">Yedeği geri yükle</string>
+    <string name="done_restore_text">%1$s uygulamasını eski hâline döndürür</string>
+    <string name="done_ext">Uzantıları tamamla</string>
+    <string name="done_ext_text">Kopyalanamayanlar için mağaza bağlantıları</string>
+    <string name="done_again">Yeniden aktar</string>
+    <string name="done_again_text">Aynı tarayıcılar, öğeleri yeniden seç</string>
+    <string name="done_log_text">Her adım, kişisel veri olmadan</string>
+
+    <!-- Restore -->
+    <string name="restore_q">%1$s geri yüklensin mi?</string>
+    <string name="restore_q_text">Kapanır ve %1$s hâline döner. İçindeki daha yeni her şey kaybolur.</string>
+
+    <!-- Interrupted transfer -->
+    <string name="rec_title">Bir aktarım yarıda kaldı</string>
+    <string name="rec_text">%1$s eksik kalmış olabilir. %2$s tarihli yedeği onu eski hâline getirebilir.</string>
+    <string name="rec_restore">Şimdi geri yükle</string>
+    <string name="rec_keep">Olduğu gibi kalsın</string>
+    <string name="rec_later">Sonra karar ver</string>
+    <string name="rec_kept">Olduğu gibi bırakıldı</string>
+
+    <!-- History -->
+    <string name="hist_search">Aktarımlarda ara</string>
+    <string name="hist_all">Tümü</string>
+    <string name="hist_ok">Tamamlanan</string>
+    <string name="hist_look">Kısmi</string>
+    <string name="hist_bad">Başarısız veya durdurulan</string>
+    <string name="hist_empty">Henüz aktarım yok</string>
+    <string name="hist_empty_text">Her biri sayıları ve yedeğiyle burada tutulur</string>
+    <string name="hist_empty_do">Aktarım planla</string>
+    <string name="hist_nomatch">Eşleşen yok</string>
+    <string name="hist_nomatch_text">Başka bir sözcük veya filtre dene</string>
+    <string name="hist_legacy">Eski Trestle uygulamasından</string>
+    <string name="hist_delete">Geçmişten sil</string>
+    <string name="hist_delete_q">Bu kayıt silinsin mi?</string>
+    <string name="hist_delete_text">Yedeğe ve tarayıcılara dokunulmaz.</string>
+    <string name="hist_moved">Taşınanlar</string>
+    <string name="hist_when">Bitiş</string>
+    <string name="hist_took">Süre</string>
+    <string name="hist_backup_gone">Yedek silinmiş</string>
+    <string name="status_complete">Tamamlandı</string>
+    <string name="status_partial">Kısmi</string>
+    <string name="status_failed">Başarısız</string>
+    <string name="status_cancelled">Durduruldu</string>
+    <string name="status_unknown">Sonuç bilinmiyor</string>
+
+    <!-- Settings -->
+    <string name="set_look">Görünüm</string>
+    <string name="set_theme">Tema</string>
+    <string name="set_theme_system">Sistem</string>
+    <string name="set_theme_light">Açık</string>
+    <string name="set_theme_dark">Koyu</string>
+    <string name="set_accent">Vurgu rengi</string>
+    <string name="accent_malachite">Malakit</string>
+    <string name="accent_azurite">Azurit</string>
+    <string name="accent_citrine">Sitrin</string>
+    <string name="accent_rhodonite">Rodonit</string>
+    <string name="accent_amethyst">Ametist</string>
+    <string name="accent_aquamarine">Akuamarin</string>
+    <string name="accent_wallpaper">Duvar kâğıdından</string>
+    <string name="set_black">Tam siyah</string>
+    <string name="set_black_text">OLED ekranlarda koyu tema için</string>
+    <string name="set_icon">Uygulama simgesi</string>
+    <string name="set_language">Dil</string>
+    <string name="set_feel">Dokunma ve hareket</string>
+    <string name="set_haptic">Titreşim</string>
+    <string name="haptic_off">Kapalı</string>
+    <string name="haptic_some">Temel</string>
+    <string name="haptic_all">Tam</string>
+    <string name="set_motion">Hareketi azalt</string>
+    <string name="set_motion_text">Ekranlar animasyonsuz değişir</string>
+    <string name="set_slide">Kaydırarak başlat</string>
+    <string name="set_slide_text">Aktarım dokunmayla değil kaydırmayla başlar</string>
+    <string name="set_awake">Ekranı açık tut</string>
+    <string name="set_awake_text">İlerleme ekranı açıkken</string>
+    <string name="set_data">Bu telefondaki veriler</string>
+    <string name="set_backups">Yedekler</string>
+    <string name="set_clear">Günlükleri ve geçici dosyaları temizle</string>
+    <string name="set_clear_text">Yedekler kalır</string>
+    <string name="set_clear_q">Günlükler ve geçici dosyalar silinsin mi?</string>
+    <string name="set_clear_q_text">Yalnızca Geckorium dosyaları silinir. Yedeklere ve tarayıcılara dokunulmaz.</string>
+    <string name="set_clear_yes">Temizle</string>
+    <string name="set_trestle">Trestle verilerini al</string>
+    <string name="set_feedback">Geri bildirim</string>
+    <string name="set_project">Proje</string>
+    <string name="set_bug">Hata bildir</string>
+    <string name="set_bug_text">Teknik ayrıntıları doldurulmuş bir form açar</string>
+    <string name="set_feature">Özellik öner</string>
+    <string name="set_browser">Tarayıcı iste</string>
+    <string name="set_code">Kaynak kod</string>
+    <string name="set_contribute">Katkıda bulun</string>
+    <string name="set_support">Projeyi destekle</string>
+    <string name="set_channel">Telegram kanalı</string>
+    <string name="set_group">Telegram grubu</string>
+    <string name="set_developer">Geliştirici</string>
+    <string name="set_diag_copied">Özet kopyalandı</string>
+    <string name="set_diag_issue">Bu bilgilerle bildir</string>
+    <string name="set_language_system">Sistem varsayılanı</string>
+    <string name="set_cleared">Temizlendi</string>
+    <string name="set_clear_failed">Tümü temizlenemedi</string>
+    <string name="set_updates">Güncellemeler</string>
+    <string name="set_diag">Tanı özeti</string>
+    <string name="set_diag_text">Yalnızca sürümler ve motorlar, kişisel veri yok</string>
+    <string name="set_version">Sürüm %1$s</string>
+    <string name="set_license">Ömer Süsin, 2026\nÖzgür yazılım, GPL-3.0-or-later</string>
+    <string name="set_busy">Süren işlem bitene kadar bekle</string>
+
+    <!-- Backups -->
+    <string name="bk_empty">Henüz yedek yok</string>
+    <string name="bk_empty_text">Her aktarımdan önce bir tane alınır</string>
+    <string name="bk_need_access">Yedekler özel bir klasörde tutulur. Görmek için erişim ver</string>
+    <string name="bk_total">%1$s, %2$s</string>
+    <string name="bk_broken">Eksik, geri yüklenemez</string>
+    <string name="bk_safety">Geri yüklemeden önce alındı</string>
+    <string name="bk_delete_q">Bu yedek silinsin mi?</string>
+    <string name="bk_delete_text">%1$s artık %2$s hâline dönemez.</string>
+    <string name="bk_old">Eskileri sil</string>
+    <string name="bk_old_text">En yeni %1$d yedek kalır</string>
+    <string name="bk_old_q">Eski yedekler silinsin mi?</string>
+    <string name="bk_old_q_text">En yeni %1$d yedek kalır. Bu işlem geri alınamaz.</string>
+    <string name="bk_all">Tümünü sil</string>
+    <string name="bk_all_q">Tüm yedekler silinsin mi?</string>
+    <string name="bk_all_text">Bundan sonra hiçbir aktarım geri alınamaz.</string>
+    <string name="bk_deleted">Silindi: %1$s</string>
+    <string name="bk_delete_failed">Silinemedi</string>
+    <string name="bk_keep">Tutulacak yedek sayısı</string>
+    <string name="bk_unknown">Bilinmeyen tarayıcı</string>
+
+    <!-- Notifications -->
+    <string name="notif_keep_closed">İki tarayıcı da kapalı kalsın</string>
+    <string name="notif_channel_result">Sonuçlar</string>
+
+    <!-- Counted things. %s is an already formatted number. -->
+    <plurals name="n_history">
+        <item quantity="one">%s sayfa</item>
+        <item quantity="other">%s sayfa</item>
+    </plurals>
+    <plurals name="n_bookmarks">
+        <item quantity="one">%s yer imi</item>
+        <item quantity="other">%s yer imi</item>
+    </plurals>
+    <plurals name="n_tabs">
+        <item quantity="one">%s sekme</item>
+        <item quantity="other">%s sekme</item>
+    </plurals>
+    <plurals name="n_cookies">
+        <item quantity="one">%s çerez</item>
+        <item quantity="other">%s çerez</item>
+    </plurals>
+    <plurals name="n_passwords">
+        <item quantity="one">%s parola</item>
+        <item quantity="other">%s parola</item>
+    </plurals>
+    <plurals name="n_extensions">
+        <item quantity="one">%s uzantı</item>
+        <item quantity="other">%s uzantı</item>
+    </plurals>
+    <plurals name="n_backups">
+        <item quantity="one">%s yedek</item>
+        <item quantity="other">%s yedek</item>
+    </plurals>
+</resources>

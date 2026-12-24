@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A titled list with an optional bar above it. Used by Extensions and Backups. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.omersusin.geckorium.ui.kit.ScreenHeader
+        android:id="@+id/listHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:headerBack="true" />
+
+    <com.omersusin.geckorium.ui.kit.ColumnLayout
+        android:id="@+id/listBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="4dp"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <TextView
+            android:id="@+id/listCount"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:textAppearance="@style/Text.Body.Quiet" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/listAll"
+            style="@style/Widget.Kit.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </com.omersusin.geckorium.ui.kit.ColumnLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <com.omersusin.geckorium.ui.kit.ColumnList
+            android:id="@+id/list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <include
+            android:id="@+id/listEmpty"
+            layout="@layout/part_empty" />
+
+        <com.google.android.material.loadingindicator.LoadingIndicator
+            android:id="@+id/listLoading"
+            style="@style/Widget.Material3.LoadingIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:contentDescription="@string/check_waiting"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

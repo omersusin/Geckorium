@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Standart flavor uygulama içi güncelleyici (fdroid flavor dışında bırakılır). -->
-    <string name="updater_section">Güncellemeler</string>
     <string name="updater_settings_title">Uygulama güncellemeleri</string>
-    <string name="updater_settings_summary">Kanal: %1$s. İmzalı güncellemeleri denetle.</string>
-    <string name="updater_title">Uygulama güncellemeleri</string>
     <string name="updater_version">Yüklü: %1$s (derleme %2$d)</string>
     <string name="updater_channel_label">Güncelleme kanalı</string>
     <string name="updater_channel_stable">Stable</string>
@@ -36,7 +33,6 @@
     <string name="updater_status_no_compatible_detail">En yeni %1$s sürümünde bu cihaz için Geckorium APK’sı yok.</string>
     <string name="updater_status_available_title">Güncelleme var: %1$s</string>
     <string name="updater_status_available_detail">%2$s kanalında %1$d derlemesi · %3$s</string>
-    <string name="updater_release_notes_title">Sürüm notları</string>
     <string name="updater_release_notes_empty">Sürüm notu sağlanmadı.</string>
     <string name="updater_status_downloading_title">%1$d derlemesi indiriliyor…</string>
     <string name="updater_status_downloading_detail">APK doğrudan GitHub Releases üzerinden HTTPS ile indiriliyor.</string>
@@ -112,7 +108,6 @@
     <string name="updater_action_allow_installs">Uygulama yüklemeye izin ver</string>
     <string name="updater_action_open_github">GitHub’da aç</string>
     <string name="updater_action_restart">Geckorium’u yeniden aç</string>
-    <string name="updater_action_close">Kapat</string>
     <string name="updater_footer">İndirmeler doğrudan GitHub Releases üzerinden HTTPS ile yapılır. GitHub belirteci, analitik veya üçüncü taraf indirme hizmeti kullanılmaz.</string>
     <string name="updater_open_failed">Sürüm sayfası açılamadı.</string>
 </resources>

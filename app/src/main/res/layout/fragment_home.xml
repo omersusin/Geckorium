@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="64dp"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="@dimen/screen_margin"
+        android:paddingVertical="8dp">
+
+        <TextView
+            android:id="@+id/homeTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:layout_weight="1"
+            android:accessibilityHeading="true"
+            android:text="@string/app_name"
+            android:textAppearance="@style/Text.Screen"
+            tools:targetApi="28" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/homeAccess"
+            style="@style/Widget.Kit.Pill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/access_pill_checking"
+            app:icon="@drawable/sym_pending" />
+    </LinearLayout>
+
+    <com.omersusin.geckorium.ui.kit.FadeScrollView
+        android:id="@+id/homeScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true">
+
+        <com.omersusin.geckorium.ui.kit.ColumnLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="16dp">
+
+            <com.omersusin.geckorium.ui.home.HeroPanel
+                android:id="@+id/homeHero"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/kit_panel"
+                android:minHeight="344dp">
+
+                <com.omersusin.geckorium.ui.kit.RouteHeroView
+                    android:id="@+id/homeRoute"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <com.omersusin.geckorium.ui.home.BrowserNodeView
+                    android:id="@+id/homeSource"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="top|start"
+                    android:layout_margin="20dp"
+                    app:nodeDescription="@string/home_from_cd"
+                    app:nodeLabel="@string/home_from" />
+
+                <com.omersusin.geckorium.ui.home.BrowserNodeView
+                    android:id="@+id/homeTarget"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="20dp"
+                    app:nodeAtEnd="true"
+                    app:nodeDescription="@string/home_to_cd"
+                    app:nodeLabel="@string/home_to" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/homeSwap"
+                    style="@style/Widget.Kit.IconButton.Tonal"
+                    android:layout_gravity="center_vertical|end"
+                    android:layout_marginEnd="32dp"
+                    android:contentDescription="@string/home_swap"
+                    android:tooltipText="@string/home_swap"
+                    app:icon="@drawable/sym_swap_vert"
+                    tools:targetApi="26" />
+
+                <LinearLayout
+                    android:id="@+id/homeNotice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom"
+                    android:layout_margin="24dp"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/homeNoticeTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/Text.Hero" />
+
+                    <TextView
+                        android:id="@+id/homeNoticeText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textAppearance="@style/Text.Body.Quiet" />
+                </LinearLayout>
+            </com.omersusin.geckorium.ui.home.HeroPanel>
+
+            <com.omersusin.geckorium.ui.kit.MorphButton
+                android:id="@+id/homeAction"
+                style="@style/Widget.Kit.Button.Hero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap"
+                android:text="@string/home_next"
+                app:icon="@drawable/sym_arrow_forward" />
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/homeGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap">
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/homeRecovery"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    app:kitShape="softBoom"
+                    app:rowIcon="@drawable/sym_warning"
+                    app:rowTitle="@string/home_recovery"
+                    app:rowTrailing="chevron"
+                    app:tone="citrine" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/homeLast"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    app:rowTrailing="chevron" />
+            </com.omersusin.geckorium.ui.kit.GroupLayout>
+        </com.omersusin.geckorium.ui.kit.ColumnLayout>
+    </com.omersusin.geckorium.ui.kit.FadeScrollView>
+</LinearLayout>

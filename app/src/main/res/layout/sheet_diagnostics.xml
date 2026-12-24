@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="8dp">
+
+    <com.omersusin.geckorium.ui.kit.GroupLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:groupColor="?attr/colorSurfaceContainerHigh"
+        app:groupOuterRadius="20dp">
+
+        <TextView
+            android:id="@+id/diagnosticsText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="16dp"
+            android:textAppearance="@style/Text.Mono" />
+    </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/diagnosticsIssue"
+        style="@style/Widget.Kit.Button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="@string/set_diag_issue" />
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/diagnosticsCopy"
+        style="@style/Widget.Kit.Button.Quiet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/action_copy" />
+</LinearLayout>

@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.omersusin.geckorium.ui.kit.ScreenHeader
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:headerTitle="@string/tab_transfer" />
+
+    <com.omersusin.geckorium.ui.kit.FadeScrollView
+        android:id="@+id/transferScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        app:fadeBottom="true">
+
+        <com.omersusin.geckorium.ui.kit.ColumnLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="16dp">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <com.omersusin.geckorium.ui.kit.GroupLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <com.omersusin.geckorium.ui.kit.RowView
+                        android:id="@+id/transferSource"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <com.omersusin.geckorium.ui.kit.RowView
+                        android:id="@+id/transferTarget"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/transferSwap"
+                    style="@style/Widget.Kit.IconButton.Tonal"
+                    android:layout_gravity="center_vertical|end"
+                    android:layout_marginEnd="16dp"
+                    android:contentDescription="@string/home_swap"
+                    app:icon="@drawable/sym_swap_vert" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/transferWhat"
+                style="@style/Widget.Kit.Section"
+                android:text="@string/transfer_what" />
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/transferItems"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/transferChecksTitle"
+                style="@style/Widget.Kit.Section"
+                android:text="@string/transfer_checks" />
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/transferChecks"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/checkAccess"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowTitle="@string/check_access" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/checkProfiles"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowTitle="@string/check_profiles" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/checkSource"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/checkTarget"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/checkBackup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowTitle="@string/check_backup" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/checkClose"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowTitle="@string/check_close" />
+            </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+            <TextView
+                android:id="@+id/transferOutTitle"
+                style="@style/Widget.Kit.Section"
+                android:text="@string/transfer_out" />
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/transferOut"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </com.omersusin.geckorium.ui.kit.ColumnLayout>
+    </com.omersusin.geckorium.ui.kit.FadeScrollView>
+
+    <com.omersusin.geckorium.ui.kit.ColumnLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp">
+
+        <TextView
+            android:id="@+id/transferHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:gravity="center"
+            android:textAppearance="@style/Text.Small"
+            android:visibility="gone"
+            tools:text="@string/transfer_need_item" />
+
+        <com.omersusin.geckorium.ui.kit.MorphButton
+            android:id="@+id/transferStart"
+            style="@style/Widget.Kit.Button.Hero"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/transfer_start"
+            app:icon="@drawable/sym_arrow_forward" />
+
+        <com.omersusin.geckorium.ui.kit.SlideToStartView
+            android:id="@+id/transferSlide"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+    </com.omersusin.geckorium.ui.kit.ColumnLayout>
+</LinearLayout>

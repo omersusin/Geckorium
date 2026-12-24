@@ -5,17 +5,20 @@ import android.database.sqlite.SQLiteDatabase
 import com.omersusin.geckorium.model.BrowserInfo
 import com.omersusin.geckorium.core.capability.EngineKind
 import com.omersusin.geckorium.core.capability.TransferCapabilities
+import com.omersusin.geckorium.core.capability.TransferCategory
 import com.omersusin.geckorium.core.capability.TransferRoute
 import com.omersusin.geckorium.core.capability.TransferRouter
 import com.omersusin.geckorium.core.source.SourceAdapterId
 import com.omersusin.geckorium.model.BrowserType
 import com.omersusin.geckorium.model.MigrationResult
+import com.omersusin.geckorium.model.MigrationResult.Aftermath
 import com.omersusin.geckorium.root.RootHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 class DataMover(private val context: Context) {
 
@@ -36,6 +39,7 @@ class DataMover(private val context: Context) {
         private val DATABASE_SIDECARS = listOf("-wal", "-shm", "-journal")
         private val DATABASE_COPY_SIDECARS = listOf("-wal", "-journal")
         private val DATABASE_SIDECARS_WITH_MAIN = listOf("", "-wal", "-shm", "-journal")
+        private val PHASE_RE = Regex("""PHASE\s+(\d+):\s*(.*)""")
         private val BACKUP_PATH_RE =
             Regex("""^/data/local/tmp/geckorium/backup_\d{8}_\d{6}$""")
 
@@ -74,7 +78,9 @@ class DataMover(private val context: Context) {
     }
 
     private val jsonPatcher = JsonPatcher(context)
-    private val crossEngineMigrator = CrossEngineMigrator(context)
+
+    /** Set by [requestCancel]. Kotlin steps check it between two writes. */
+    private val cancelRequested = AtomicBoolean(false)
 
     private suspend fun detectEngine(
         pkg: String,
@@ -106,19 +112,21 @@ class DataMover(private val context: Context) {
         sourcePkg: String,
         targetPkg: String,
         options: MigrationOptions = MigrationOptions(),
+        ledger: TransferLedger = TransferLedger(),
         onProgress: suspend (MigrationResult.Progress) -> Unit
     ): MigrationResult = withContext(Dispatchers.IO) {
 
+        cancelRequested.set(false)
         try {
             PackageValidator.validateOrThrow(sourcePkg, "Source")
             PackageValidator.validateOrThrow(targetPkg, "Target")
 
             if (sourcePkg == targetPkg) {
-                return@withContext MigrationResult.Failure("Source and target cannot be the same!")
+                return@withContext untouched("Source and target cannot be the same!")
             }
 
             if (!RootHelper.checkRoot()) {
-                return@withContext MigrationResult.Failure(
+                return@withContext untouched(
                     "Root access is required. Grant root permission to Geckorium, " +
                         "or use a Shizuku server started with root (Shizuku's ADB/UID 2000 backend " +
                         "cannot read app-private browser data)."
@@ -130,7 +138,7 @@ class DataMover(private val context: Context) {
             val dstEngine = detectEngine(targetPkg)
 
             if (dstEngine == EngineKind.WEBVIEW) {
-                return@withContext MigrationResult.Failure(
+                return@withContext untouched(
                     "WebView apps are read-only sources and cannot be a migration target."
                 )
             }
@@ -142,14 +150,14 @@ class DataMover(private val context: Context) {
             if (srcEngine == EngineKind.UNKNOWN || dstEngine == EngineKind.UNKNOWN ||
                 !route.canStart
             ) {
-                return@withContext MigrationResult.Failure(
+                return@withContext untouched(
                     "Could not determine the browser engine for $sourcePkg or $targetPkg. " +
                         "Open both browsers once and retry."
                 )
             }
             emitProgress(onProgress, 0, "Preparation", "Extracting scripts...", 5)
             if (!extractScripts()) {
-                return@withContext MigrationResult.Failure("Script extraction failed!")
+                return@withContext untouched("Script extraction failed!")
             }
 
             if (route.route == TransferRoute.WEBVIEW_SOURCE) {
@@ -157,7 +165,7 @@ class DataMover(private val context: Context) {
                     onProgress, 0, "WebView source",
                     "WebView source transfer to ${dstEngine.name}", 6
                 )
-                return@withContext crossEngineMigrator.migrateWebViewSource(
+                return@withContext CrossEngineMigrator(context, ledger, cancelRequested::get).migrateWebViewSource(
                     sourcePkg = sourcePkg,
                     targetPkg = targetPkg,
                     targetEngine = dstEngine,
@@ -169,7 +177,7 @@ class DataMover(private val context: Context) {
             val srcType = TransferCapabilities.toBrowserType(srcEngine)
             val dstType = TransferCapabilities.toBrowserType(dstEngine)
             if (srcType == null || dstType == null) {
-                return@withContext MigrationResult.Failure(
+                return@withContext untouched(
                     "Could not determine the browser engine for $sourcePkg or $targetPkg. " +
                         "Open both browsers once and retry."
                 )
@@ -180,23 +188,23 @@ class DataMover(private val context: Context) {
                     onProgress, 0, "Cross-engine",
                     "Cross-engine transfer: ${srcType.name} -> ${dstType.name}", 6
                 )
-                return@withContext crossEngineMigrator.migrate(
+                return@withContext CrossEngineMigrator(context, ledger, cancelRequested::get).migrate(
                     sourcePkg, targetPkg, srcType, dstType, options, onProgress
                 )
             }
 
             val engineKind = migrationEngine(srcEngine, dstEngine)
-                ?: return@withContext MigrationResult.Failure(
+                ?: return@withContext untouched(
                     "Could not determine the browser engine for $sourcePkg or $targetPkg. " +
                         "Open both browsers once and retry."
                 )
             val engine = TransferCapabilities.toBrowserType(engineKind)
-                ?: return@withContext MigrationResult.Failure("Engine selection failed")
+                ?: return@withContext untouched("Engine selection failed")
 
             val scriptName = when (engine) {
                 BrowserType.GECKO -> "gecko_migrate.sh"
                 BrowserType.CHROMIUM -> "chromium_migrate.sh"
-                else -> return@withContext MigrationResult.Failure("Engine selection failed")
+                else -> return@withContext untouched("Engine selection failed")
             }
 
             emitProgress(onProgress, 0, "Initializing", "Engine: ${engine.name}", 8)
@@ -210,6 +218,7 @@ class DataMover(private val context: Context) {
             // and Klar keep their extension files untouched.
             val extensionsSupported = TransferCapabilities.targetSupportsExtensions(dstEngine, targetPkg)
             val effectiveOptions = if (!extensionsSupported) {
+                ledger.skipped(TransferCategory.EXTENSIONS, "TARGET_HAS_NO_EXTENSION_UI")
                 options.copy(includeExtensions = false)
             } else {
                 options
@@ -231,7 +240,7 @@ class DataMover(private val context: Context) {
                     "${BrowserPaths.q("$WORK_DIR/.protocol_error")} 2>/dev/null || true"
             )
             if (!writeExtensionSelection(effectiveOptions)) {
-                return@withContext MigrationResult.Failure(
+                return@withContext untouched(
                     "Could not prepare the selected extensions for transfer."
                 )
             }
@@ -240,10 +249,11 @@ class DataMover(private val context: Context) {
                 val safeLine = SafeLog.redactLine(line, 2000)
                 logLines.add(safeLine)
                 if (logLines.size > 10_000) logLines.subList(0, 2_000).clear()
-                val phaseMatch = Regex("""PHASE\s+(\d+):\s*(.*)""").find(safeLine)
+                val phaseMatch = PHASE_RE.find(safeLine)
                 if (phaseMatch != null) {
                     phase = phaseMatch.groupValues[1].toIntOrNull() ?: phase
                     phaseName = phaseMatch.groupValues[2].trim()
+                    trackPhase(ledger, engine, phase)
                 }
                 emitProgress(onProgress, phase, phaseName, safeLine, progressPct(phase, engine))
                 if ("[WARN]" in safeLine) warnings.add(safeLine.substringAfter("[WARN]").trim())
@@ -271,6 +281,7 @@ class DataMover(private val context: Context) {
                         protocolEvents.add(event)
                         if (event.code == "PHASE") {
                             phase = event.phase
+                            trackPhase(ledger, engine, phase)
                         }
                     }
                 },
@@ -289,11 +300,11 @@ class DataMover(private val context: Context) {
                     }
                     if (effectiveOptions.includeExtensions) {
                         patchFailures.addAll(
-                            verifyChromiumExtensions(sourcePkg, targetPkg, effectiveOptions)
+                            verifyChromiumExtensions(sourcePkg, targetPkg, effectiveOptions, ledger)
                         )
                     }
                 } else if (engine == BrowserType.GECKO) {
-                    val (reports, mergeFailures) = mergeGeckoPending(targetPkg, onProgress)
+                    val (reports, mergeFailures) = mergeGeckoPending(targetPkg, ledger, onProgress)
                     mergeReports.addAll(reports)
                     patchFailures.addAll(mergeFailures)
                     if (effectiveOptions.includeExtensions) {
@@ -301,12 +312,17 @@ class DataMover(private val context: Context) {
                             if (!it.success) patchFailures.add(it.message)
                         }
                         patchFailures.addAll(
-                            verifyGeckoExtensions(sourcePkg, targetPkg, effectiveOptions)
+                            verifyGeckoExtensions(sourcePkg, targetPkg, effectiveOptions, ledger)
                         )
                     }
                     if (options.copyFirefoxAccount) {
-                        repairFirefoxAccount(sourcePkg, targetPkg)?.let { patchFailures.add(it) }
-                        verifyFirefoxAccount(sourcePkg, targetPkg)?.let { patchFailures.add(it) }
+                        val problems = listOfNotNull(
+                            repairFirefoxAccount(sourcePkg, targetPkg),
+                            verifyFirefoxAccount(sourcePkg, targetPkg)
+                        )
+                        patchFailures.addAll(problems)
+                        if (problems.isEmpty()) ledger.finish(TransferCategory.FIREFOX_ACCOUNT)
+                        else ledger.failed(TransferCategory.FIREFOX_ACCOUNT, problems.first())
                     }
                 }
             }
@@ -411,11 +427,38 @@ class DataMover(private val context: Context) {
             args = listOf(backupPath),
             environment = emptyMap(),
             onProtocolLine = {},
-            onLogLine = { line ->
-                withContext(Dispatchers.Main) { onLine(line) }
-            }
+            onLogLine = onLine
         )
         code == ScriptProtocol.EXIT_COMPLETE
+    }
+
+    private fun untouched(error: String, detail: String = "") =
+        MigrationResult.Failure(error, detail, LOG_FILE, Aftermath.UNTOUCHED)
+
+    /** Same-engine scripts report phases; the ledger speaks in categories. */
+    private fun trackPhase(ledger: TransferLedger, engine: BrowserType, phase: Int) {
+        if (engine == BrowserType.GECKO) {
+            when (phase) {
+                2 -> ledger.begin(TransferCategory.OPEN_TABS)
+                3 -> ledger.finish(TransferCategory.OPEN_TABS)
+                4 -> ledger.begin(TransferCategory.EXTENSIONS)
+                5 -> ledger.begin(TransferCategory.FIREFOX_ACCOUNT)
+            }
+        } else {
+            when (phase) {
+                1 -> ledger.begin(TransferCategory.HISTORY)
+                2 -> {
+                    ledger.finish(TransferCategory.HISTORY)
+                    ledger.finish(TransferCategory.BOOKMARKS)
+                    ledger.finish(TransferCategory.COOKIES)
+                    ledger.begin(TransferCategory.OPEN_TABS)
+                }
+                3 -> {
+                    ledger.finish(TransferCategory.OPEN_TABS)
+                    ledger.begin(TransferCategory.EXTENSIONS)
+                }
+            }
+        }
     }
 
     /**
@@ -454,6 +497,7 @@ class DataMover(private val context: Context) {
 
     /** Request cooperative cancellation of the running script. */
     suspend fun requestCancel(): Boolean = withContext(Dispatchers.IO) {
+        cancelRequested.set(true)
         RootHelper.exec(
             "mkdir -p ${BrowserPaths.q(WORK_DIR)} && " +
                 "touch ${BrowserPaths.q("$WORK_DIR/cancel_requested")}"
@@ -819,7 +863,8 @@ class DataMover(private val context: Context) {
     private suspend fun verifyGeckoExtensions(
         srcPkg: String,
         dstPkg: String,
-        options: MigrationOptions
+        options: MigrationOptions,
+        ledger: TransferLedger
     ): List<String> {
         val warnings = mutableListOf<String>()
         val src = BrowserPaths.geckoProfile(srcPkg) ?: return warnings
@@ -831,6 +876,10 @@ class DataMover(private val context: Context) {
 
         val targetById = target.associateBy { it.id }
         val missing = source.filter { it.id !in targetById }
+        ledger.moved(
+            TransferCategory.EXTENSIONS, (source.size - missing.size).toLong(), missing.size.toLong()
+        )
+        ledger.finish(TransferCategory.EXTENSIONS)
         if (missing.isNotEmpty()) {
             val names = missing.take(6).joinToString(", ") { it.name }
             val suffix = if (missing.size > 6) " +${missing.size - 6} more" else ""
@@ -867,7 +916,8 @@ class DataMover(private val context: Context) {
     private suspend fun verifyChromiumExtensions(
         srcPkg: String,
         dstPkg: String,
-        options: MigrationOptions
+        options: MigrationOptions,
+        ledger: TransferLedger
     ): List<String> {
         val warnings = mutableListOf<String>()
         val src = BrowserPaths.chromiumProfile(srcPkg) ?: return warnings
@@ -877,6 +927,10 @@ class DataMover(private val context: Context) {
         if (source.isEmpty()) return warnings
         val targetIds = ExtensionMigrator.collectChromium(dst).map { it.id }.toSet()
         val missing = source.filter { it.id !in targetIds }
+        ledger.moved(
+            TransferCategory.EXTENSIONS, (source.size - missing.size).toLong(), missing.size.toLong()
+        )
+        ledger.finish(TransferCategory.EXTENSIONS)
         if (missing.isNotEmpty()) {
             val names = missing.take(6).joinToString(", ") { it.name }
             val suffix = if (missing.size > 6) " +${missing.size - 6} more" else ""
@@ -945,6 +999,7 @@ class DataMover(private val context: Context) {
      */
     private suspend fun mergeGeckoPending(
         targetPkg: String,
+        ledger: TransferLedger,
         onProgress: suspend (MigrationResult.Progress) -> Unit
     ): Pair<List<String>, List<String>> = withContext(Dispatchers.IO) {
         val reports = mutableListOf<String>()
@@ -967,6 +1022,8 @@ class DataMover(private val context: Context) {
         val appUid = android.os.Process.myUid()
 
         for (item in pending) {
+            val touched = categoriesOf(item.kind)
+            touched.forEach(ledger::begin)
             val srcLocal = File(context.cacheDir, "gecko_merge_src_${item.kind}.db")
             val dstLocal = File(context.cacheDir, "gecko_merge_dst_${item.kind}.db")
             try {
@@ -976,6 +1033,7 @@ class DataMover(private val context: Context) {
                     val detail = "${item.kind}: the staged database could not be read; " +
                         "the target database was preserved."
                     failures.add(detail)
+                    touched.forEach { ledger.failed(it, detail) }
                     logMergeLine("Gecko merge failed: $detail")
                     continue
                 }
@@ -984,6 +1042,7 @@ class DataMover(private val context: Context) {
                 )
                 if (!outcome.ok) {
                     failures.add(outcome.detail)
+                    touched.forEach { ledger.failed(it, outcome.detail) }
                     logMergeLine("Gecko merge failed: ${outcome.detail}")
                     continue
                 }
@@ -991,8 +1050,18 @@ class DataMover(private val context: Context) {
                     val detail = "${item.kind}: the merged database could not be written back; " +
                         "the target database was preserved."
                     failures.add(detail)
+                    touched.forEach { ledger.failed(it, detail) }
                     logMergeLine("Gecko merge failed: $detail")
                     continue
+                }
+                for (category in touched) {
+                    val count = when (category) {
+                        TransferCategory.HISTORY -> outcome.visits
+                        TransferCategory.BOOKMARKS -> outcome.bookmarks
+                        else -> outcome.cookies
+                    }
+                    ledger.moved(category, count.toLong())
+                    ledger.finish(category)
                 }
                 reports.add("Gecko merge: ${outcome.detail}")
                 logMergeLine("Gecko merge: ${outcome.detail}")
@@ -1007,6 +1076,15 @@ class DataMover(private val context: Context) {
         }
         RootHelper.exec("rm -f ${BrowserPaths.q(MERGE_MANIFEST)} 2>/dev/null || true")
         reports to failures
+    }
+
+    /** Categories whose counters a staged database carries. */
+    private fun categoriesOf(kind: String): List<TransferCategory> = when (kind) {
+        "places" -> listOf(TransferCategory.HISTORY, TransferCategory.BOOKMARKS)
+        "places_history" -> listOf(TransferCategory.HISTORY)
+        "places_bookmarks" -> listOf(TransferCategory.BOOKMARKS)
+        "cookies" -> listOf(TransferCategory.COOKIES)
+        else -> emptyList()
     }
 
     private suspend fun logMergeLine(line: String) {
@@ -1141,7 +1219,13 @@ class DataMover(private val context: Context) {
     }
 
     private fun progressPct(p: Int, e: BrowserType) = if (e == BrowserType.GECKO) intArrayOf(12,22,45,70,85,92).getOrElse(p){92} else intArrayOf(8,22,38,52,62,75,85,92).getOrElse(p){95}
-    private suspend fun emitProgress(cb: suspend (MigrationResult.Progress) -> Unit, ph: Int, nm: String, d: String, pct: Int) = withContext(Dispatchers.Main) { cb(MigrationResult.Progress(ph, nm, d, pct)) }
+
+    // The callback updates a StateFlow, which is thread safe. Hopping to the
+    // main thread for every log line made long transfers wait for the UI.
+    private suspend fun emitProgress(
+        cb: suspend (MigrationResult.Progress) -> Unit, ph: Int, nm: String, d: String, pct: Int
+    ) = cb(MigrationResult.Progress(ph, nm, d, pct))
+
     private fun isBenignDiscoveryError(error: String): Boolean =
         error.contains("PROFILE NOT FOUND")
 
@@ -1195,29 +1279,34 @@ class DataMover(private val context: Context) {
             ScriptProtocol.ExitState.VALIDATION_FAILED -> MigrationResult.Failure(
                 "Migration stopped before changing the target (exit=20).",
                 detail,
-                LOG_FILE
+                LOG_FILE,
+                Aftermath.UNTOUCHED
             )
             ScriptProtocol.ExitState.FAILED_ROLLED_BACK -> MigrationResult.Failure(
                 "Migration failed; the target was restored from its backup (exit=21).",
                 detail,
-                LOG_FILE
+                LOG_FILE,
+                Aftermath.ROLLED_BACK
             )
             ScriptProtocol.ExitState.FAILED_ROLLBACK_INCOMPLETE -> MigrationResult.Failure(
                 "Migration failed and the rollback is incomplete (exit=22). " +
                     "Restore the backup before using the target.",
                 detail,
-                LOG_FILE
+                LOG_FILE,
+                Aftermath.ROLLBACK_INCOMPLETE
             )
             ScriptProtocol.ExitState.CANCELLED_ROLLED_BACK -> MigrationResult.Failure(
                 "Migration cancelled; the target was restored from its backup (exit=30).",
                 detail,
-                LOG_FILE
+                LOG_FILE,
+                Aftermath.CANCELLED
             )
             ScriptProtocol.ExitState.CANCELLED_ROLLBACK_INCOMPLETE -> MigrationResult.Failure(
                 "Migration cancelled and the rollback is incomplete (exit=31). " +
                     "Restore the backup before using the target.",
                 detail,
-                LOG_FILE
+                LOG_FILE,
+                Aftermath.CANCELLED_INCOMPLETE
             )
             ScriptProtocol.ExitState.UNKNOWN -> MigrationResult.Failure(
                 "Failed (exit=$exit)",

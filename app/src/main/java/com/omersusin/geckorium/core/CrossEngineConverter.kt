@@ -430,7 +430,9 @@ internal object CrossEngineConverter {
                 true,
                 "Imported $importedBookmarks bookmarks and $importedVisits history visits " +
                     "($importedPlaces URLs).",
-                emptyList()
+                visits = importedVisits,
+                bookmarks = importedBookmarks,
+                bookmarksSkipped = (data.bookmarks.size - importedBookmarks).coerceAtLeast(0)
             )
         } catch (e: Exception) {
             return ConversionResult(false, "Gecko import failed: ${e.message}")
@@ -727,7 +729,7 @@ internal object CrossEngineConverter {
             return ConversionResult(
                 true,
                 "Imported $importedVisits history visits ($importedPlaces URLs).",
-                emptyList()
+                visits = importedVisits
             )
         } catch (e: Exception) {
             return ConversionResult(false, "Chromium import failed: ${e.message}")

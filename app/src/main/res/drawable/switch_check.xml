@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thumb icon: a check when on, nothing when off. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/sym_check" android:state_checked="true" />
+    <item android:drawable="@android:color/transparent" />
+</selector>

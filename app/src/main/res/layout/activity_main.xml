@@ -1,48 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/md_background">
+    android:background="?attr/colorSurface">
 
-    <ViewFlipper
-        android:id="@+id/screenFlipper"
+    <LinearLayout
+        android:id="@+id/shell"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:animateFirstView="false"
-        android:inAnimation="@anim/screen_enter"
-        android:outAnimation="@anim/screen_exit">
+        android:orientation="vertical">
 
-        <include
-            android:id="@+id/screenHome"
-            layout="@layout/screen_home"
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/tabs"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
-        <include
-            android:id="@+id/screenReview"
-            layout="@layout/screen_review"
+        <com.omersusin.geckorium.ui.shell.WorkBarView
+            android:id="@+id/workBar"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
 
-        <include
-            android:id="@+id/screenProgress"
-            layout="@layout/screen_progress"
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/nav"
+            tools:viewBindingType="com.google.android.material.navigation.NavigationBarView"
+            style="@style/Widget.Kit.NavigationBar"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="wrap_content"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/nav" />
+    </LinearLayout>
 
-        <include
-            android:id="@+id/screenResult"
-            layout="@layout/screen_result"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <include
-            android:id="@+id/screenExtensions"
-            layout="@layout/screen_extensions"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-    </ViewFlipper>
-
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 </FrameLayout>

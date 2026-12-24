@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="16dp">
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/confirmYes"
+        style="@style/Widget.Kit.Button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/confirmDanger"
+        style="@style/Widget.Kit.Button.Danger"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/confirmNo"
+        style="@style/Widget.Kit.Button.Quiet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" />
+</LinearLayout>

@@ -1,80 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:fillViewport="true">
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingTop="16dp">
 
-    <LinearLayout
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/recoveryRestore"
+        style="@style/Widget.Kit.Button"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="24dp">
+        android:text="@string/rec_restore" />
 
-        <View
-            android:layout_width="32dp"
-            android:layout_height="4dp"
-            android:layout_gravity="center_horizontal"
-            android:background="@drawable/bg_sheet_handle" />
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/recoveryKeep"
+        style="@style/Widget.Kit.Button.Quiet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/rec_keep" />
 
-        <TextView
-            android:id="@+id/txtRecoveryTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="@string/recovery_title"
-            android:textAppearance="@style/TextAppearance.Geckorium.Headline"
-            android:textSize="24sp" />
-
-        <TextView
-            android:id="@+id/txtRecoveryBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:text="@string/recovery_body"
-            android:textAppearance="@style/TextAppearance.Geckorium.Body"
-            android:textSize="14sp" />
-
-        <TextView
-            android:id="@+id/txtRecoveryDetail"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_summary_strip"
-            android:padding="12dp"
-            android:textAppearance="@style/TextAppearance.Geckorium.Body"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnRecoveryRestore"
-            style="@style/Widget.Geckorium.Button"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:minHeight="48dp"
-            android:text="@string/recovery_restore"
-            app:icon="@drawable/ic_restore"
-            app:iconGravity="textStart" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnRecoveryArchive"
-            style="@style/Widget.Geckorium.Button.Outlined"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:minHeight="48dp"
-            android:text="@string/recovery_archive" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnRecoveryLater"
-            style="@style/Widget.Geckorium.Button.Text"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:minHeight="48dp"
-            android:text="@string/recovery_later" />
-    </LinearLayout>
-</androidx.core.widget.NestedScrollView>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/recoveryLater"
+        style="@style/Widget.Kit.Button.Text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/rec_later" />
+</LinearLayout>

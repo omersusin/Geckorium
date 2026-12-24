@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fade-through, incoming side: waits for the old screen, then settles in. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:ordering="together">
+    <objectAnimator android:duration="0" android:propertyName="alpha" android:valueFrom="0" android:valueTo="0" />
+    <objectAnimator android:duration="200" android:interpolator="@interpolator/decelerate" android:propertyName="alpha" android:startOffset="70" android:valueFrom="0" android:valueTo="1" />
+    <objectAnimator android:duration="270" android:interpolator="@interpolator/decelerate" android:propertyName="scaleX" android:valueFrom="0.97" android:valueTo="1" />
+    <objectAnimator android:duration="270" android:interpolator="@interpolator/decelerate" android:propertyName="scaleY" android:valueFrom="0.97" android:valueTo="1" />
+</set>

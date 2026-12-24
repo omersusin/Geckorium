@@ -21,7 +21,11 @@ data class SourcePlace(
 internal data class ConversionResult(
     val success: Boolean,
     val message: String,
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** Real counters for the UI. [visits] are history rows, not addresses. */
+    val visits: Int = 0,
+    val bookmarks: Int = 0,
+    val bookmarksSkipped: Int = 0
 )
 
 internal data class GeckoData(

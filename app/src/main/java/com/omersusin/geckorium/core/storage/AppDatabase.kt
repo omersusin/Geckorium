@@ -36,7 +36,7 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "geckorium.db"
-        const val DATABASE_VERSION = 1
+        const val DATABASE_VERSION = 2
 
         internal data class SchemaMigration(
             val fromVersion: Int,
@@ -49,7 +49,16 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(
          * upgrade from. Add a step here and bump DATABASE_VERSION together;
          * never drop user history or meta rows.
          */
-        private val MIGRATIONS: Map<Int, SchemaMigration> = emptyMap()
+        private val MIGRATIONS: Map<Int, SchemaMigration>
+            get() = mapOf(
+                1 to SchemaMigration(
+                    fromVersion = 1,
+                    toVersion = 2,
+                    statements = V2_HISTORY_COLUMNS.map { (name, type) ->
+                        "ALTER TABLE $TABLE_HISTORY ADD COLUMN $name $type"
+                    }
+                )
+            )
 
         internal fun migrationSteps(fromVersion: Int, toVersion: Int): List<SchemaMigration> {
             require(fromVersion >= 1) { "Invalid database version $fromVersion" }
@@ -101,6 +110,19 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(
         const val COL_HISTORY_LEGACY_STAMP = "legacy_stamp"
         const val COL_HISTORY_RAW_LEGACY = "raw_legacy"
 
+        // Added in schema version 2.
+        const val COL_HISTORY_DURATION = "duration_ms"
+        const val COL_HISTORY_BACKUP = "backup_path"
+        const val COL_HISTORY_TALLIES = "tallies"
+        const val COL_HISTORY_WARNINGS = "warnings"
+
+        private val V2_HISTORY_COLUMNS = listOf(
+            COL_HISTORY_DURATION to "INTEGER NOT NULL DEFAULT 0",
+            COL_HISTORY_BACKUP to "TEXT NOT NULL DEFAULT ''",
+            COL_HISTORY_TALLIES to "TEXT NOT NULL DEFAULT '[]'",
+            COL_HISTORY_WARNINGS to "TEXT NOT NULL DEFAULT '[]'"
+        )
+
         const val COL_META_KEY = "key"
         const val COL_META_VALUE = "value"
 
@@ -131,7 +153,8 @@ class AppDatabase(context: Context) : SQLiteOpenHelper(
                 $COL_HISTORY_SUMMARY TEXT NOT NULL DEFAULT '',
                 $COL_HISTORY_SAFE_LOG TEXT NOT NULL DEFAULT '',
                 $COL_HISTORY_LEGACY_STAMP TEXT NOT NULL DEFAULT '',
-                $COL_HISTORY_RAW_LEGACY TEXT
+                $COL_HISTORY_RAW_LEGACY TEXT,
+                ${V2_HISTORY_COLUMNS.joinToString(", ") { (name, type) -> "$name $type" }}
             )
         """.trimIndent()
 

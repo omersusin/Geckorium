@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <com.omersusin.geckorium.ui.kit.TransferMapView
+        android:id="@+id/runMap"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <include
+        android:id="@+id/head"
+        layout="@layout/part_run_head" />
+
+    <LinearLayout
+        android:id="@+id/runFoot"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingVertical="16dp">
+
+        <com.omersusin.geckorium.ui.kit.MorphButton
+            android:id="@+id/runStop"
+            style="@style/Widget.Kit.Button.Tonal"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="160dp"
+            android:text="@string/run_stop" />
+    </LinearLayout>
+
+    <com.omersusin.geckorium.ui.kit.FadeScrollView
+        android:id="@+id/runPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/kit_panel_top"
+        android:clipToOutline="true"
+        android:clipToPadding="false"
+        android:elevation="0dp"
+        android:visibility="gone">
+
+        <include
+            android:id="@+id/result"
+            layout="@layout/part_result" />
+    </com.omersusin.geckorium.ui.kit.FadeScrollView>
+</FrameLayout>

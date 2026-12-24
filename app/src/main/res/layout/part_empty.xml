@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a screen shows when it has nothing to show: shape, one sentence, one way on. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="center"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingHorizontal="40dp"
+    android:paddingBottom="48dp"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <com.omersusin.geckorium.ui.kit.ShapeIconView
+        android:id="@+id/emptyIcon"
+        android:layout_width="112dp"
+        android:layout_height="112dp"
+        app:shapeIconSize="44dp" />
+
+    <TextView
+        android:id="@+id/emptyTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:textAppearance="@style/Text.Title"
+        tools:text="@string/hist_empty" />
+
+    <TextView
+        android:id="@+id/emptyText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:breakStrategy="balanced"
+        android:gravity="center"
+        android:maxWidth="320dp"
+        android:textAppearance="@style/Text.Body.Quiet"
+        tools:text="@string/hist_empty_text" />
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/emptyAction"
+        style="@style/Widget.Kit.Button.Tonal"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:visibility="gone" />
+</LinearLayout>

@@ -37,7 +37,14 @@ class SettingsConsumerTest {
         SettingConsumer.LANGUAGE to "LANGUAGE_TAG",
         SettingConsumer.SOURCE_SELECTION to "SOURCE_PACKAGE",
         SettingConsumer.TARGET_SELECTION to "TARGET_PACKAGE",
-        SettingConsumer.BACKUP_RETENTION to "BACKUP_RETENTION"
+        SettingConsumer.BACKUP_RETENTION to "BACKUP_RETENTION",
+        SettingConsumer.HAPTICS to "HAPTIC_LEVEL",
+        SettingConsumer.MOTION to "REDUCE_MOTION",
+        SettingConsumer.ACCENT to "ACCENT",
+        SettingConsumer.BLACK_THEME to "BLACK_THEME",
+        SettingConsumer.START_CONTROL to "START_CONTROL",
+        SettingConsumer.CATEGORIES_OFF to "CATEGORIES_OFF",
+        SettingConsumer.KEEP_SCREEN_ON to "KEEP_SCREEN_ON"
     )
 
     @Test
@@ -152,14 +159,20 @@ class SettingsConsumerTest {
     fun allSpecsAreUniqueAndIndexedByKey() {
         val keys = SettingsSchema.all.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
-        assertEquals(5, SettingsSchema.all.size)
         assertEquals(
             setOf(
                 "theme_mode",
                 "language_tag",
                 "source_package",
                 "target_package",
-                "backup_retention"
+                "backup_retention",
+                "haptic_level",
+                "reduce_motion",
+                "accent",
+                "black_theme",
+                "start_control",
+                "categories_off",
+                "keep_screen_on"
             ),
             keys.toSet()
         )

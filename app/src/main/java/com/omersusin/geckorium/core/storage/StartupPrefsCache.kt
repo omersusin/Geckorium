@@ -24,6 +24,17 @@ class StartupPrefsCache(context: Context) {
         prefs.edit().putString(KEY_LANGUAGE_TAG, value).apply()
     }
 
+    /**
+     * Accent, black theme, motion and haptics in one compact string. SQLite is
+     * read off the main thread; without this copy the first frame would use the
+     * default accent and the app would flash and recreate itself.
+     */
+    fun look(): List<String>? = prefs.getString(KEY_LOOK, null)?.split('|')
+
+    fun setLook(values: List<String>) {
+        prefs.edit().putString(KEY_LOOK, values.joinToString("|")).apply()
+    }
+
     fun notificationPermissionPrompted(): Boolean =
         prefs.getBoolean(KEY_NOTIFICATION_PROMPTED, false)
 
@@ -39,5 +50,6 @@ class StartupPrefsCache(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LANGUAGE_TAG = "language_tag"
         private const val KEY_NOTIFICATION_PROMPTED = "notification_permission_prompted"
+        private const val KEY_LOOK = "look"
     }
 }

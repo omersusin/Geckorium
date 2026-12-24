@@ -32,6 +32,40 @@ class HistoryRepository(private val helper: AppDatabase) {
         return rows
     }
 
+    /**
+     * Rows for the History list. The technical log can be 16 KB per row, so the
+     * list never loads it; [byId] does.
+     */
+    fun list(limit: Int = MAX_QUERY_ROWS): List<HistoryRecord> {
+        val columns = COLUMNS.map {
+            if (it == AppDatabase.COL_HISTORY_SAFE_LOG) "'' AS $it" else it
+        }
+        return query(
+            "SELECT ${columns.joinToString(", ")} FROM ${AppDatabase.TABLE_HISTORY} " +
+                "ORDER BY ${AppDatabase.COL_HISTORY_CREATED_AT} DESC, " +
+                "${AppDatabase.COL_HISTORY_ID} DESC LIMIT ?",
+            limit.coerceIn(1, MAX_QUERY_ROWS).toString()
+        )
+    }
+
+    fun byId(id: Long): HistoryRecord? = query(
+        "SELECT ${COLUMNS.joinToString(", ")} FROM ${AppDatabase.TABLE_HISTORY} " +
+            "WHERE ${AppDatabase.COL_HISTORY_ID} = ?",
+        id.toString()
+    ).firstOrNull()
+
+    fun delete(id: Long): Boolean = helper.writableDatabase.delete(
+        AppDatabase.TABLE_HISTORY, "${AppDatabase.COL_HISTORY_ID} = ?", arrayOf(id.toString())
+    ) > 0
+
+    private fun query(sql: String, vararg args: String): List<HistoryRecord> {
+        val rows = ArrayList<HistoryRecord>()
+        helper.readableDatabase.rawQuery(sql, args).use { cursor ->
+            while (cursor.moveToNext()) rows.add(readRow(cursor))
+        }
+        return rows
+    }
+
     fun count(): Int =
         helper.readableDatabase.rawQuery(
             "SELECT COUNT(*) FROM ${AppDatabase.TABLE_HISTORY}", null
@@ -72,6 +106,10 @@ class HistoryRepository(private val helper: AppDatabase) {
             put(AppDatabase.COL_HISTORY_SUMMARY, safeText(record.summary, MAX_SUMMARY_CHARS))
             put(AppDatabase.COL_HISTORY_SAFE_LOG, safeText(record.safeLog, MAX_LOG_CHARS))
             put(AppDatabase.COL_HISTORY_LEGACY_STAMP, safeText(record.legacyStamp, 120))
+            put(AppDatabase.COL_HISTORY_DURATION, record.durationMs.coerceAtLeast(0))
+            put(AppDatabase.COL_HISTORY_BACKUP, safeText(record.backupPath, 200))
+            put(AppDatabase.COL_HISTORY_TALLIES, encodeTallies(record.tallies))
+            put(AppDatabase.COL_HISTORY_WARNINGS, encodeWarnings(record.warnings))
             val raw = record.rawLegacy
             if (raw == null) {
                 putNull(AppDatabase.COL_HISTORY_RAW_LEGACY)
@@ -134,7 +172,11 @@ class HistoryRepository(private val helper: AppDatabase) {
         legacyStamp = cursor.getString(
             cursor.getColumnIndexOrThrow(AppDatabase.COL_HISTORY_LEGACY_STAMP)
         ) ?: "",
-        rawLegacy = readOptionalString(cursor, AppDatabase.COL_HISTORY_RAW_LEGACY)
+        rawLegacy = readOptionalString(cursor, AppDatabase.COL_HISTORY_RAW_LEGACY),
+        durationMs = cursor.getLong(cursor.getColumnIndexOrThrow(AppDatabase.COL_HISTORY_DURATION)),
+        backupPath = readOptionalString(cursor, AppDatabase.COL_HISTORY_BACKUP).orEmpty(),
+        tallies = decodeTallies(readOptionalString(cursor, AppDatabase.COL_HISTORY_TALLIES)),
+        warnings = decodeCategories(readOptionalString(cursor, AppDatabase.COL_HISTORY_WARNINGS))
     )
 
     private fun readOptionalString(cursor: android.database.Cursor, column: String): String? {
@@ -148,6 +190,7 @@ class HistoryRepository(private val helper: AppDatabase) {
         private const val MAX_LOG_CHARS = 16_000
         private const val MAX_RAW_CHARS = 500
         private const val MAX_DECISIONS = 200
+        private const val MAX_WARNINGS = 40
 
         private val COLUMNS = listOf(
             AppDatabase.COL_HISTORY_ID,
@@ -167,8 +210,50 @@ class HistoryRepository(private val helper: AppDatabase) {
             AppDatabase.COL_HISTORY_SUMMARY,
             AppDatabase.COL_HISTORY_SAFE_LOG,
             AppDatabase.COL_HISTORY_LEGACY_STAMP,
-            AppDatabase.COL_HISTORY_RAW_LEGACY
+            AppDatabase.COL_HISTORY_RAW_LEGACY,
+            AppDatabase.COL_HISTORY_DURATION,
+            AppDatabase.COL_HISTORY_BACKUP,
+            AppDatabase.COL_HISTORY_TALLIES,
+            AppDatabase.COL_HISTORY_WARNINGS
         )
+
+        internal fun encodeTallies(tallies: List<HistoryTally>): String {
+            val array = JSONArray()
+            for (tally in tallies.take(MAX_DECISIONS)) {
+                array.put(
+                    JSONObject()
+                        .put("category", safeToken(tally.category))
+                        .put("state", safeToken(tally.state))
+                        .put("moved", tally.moved)
+                        .put("skipped", tally.skipped)
+                )
+            }
+            return array.toString()
+        }
+
+        internal fun decodeTallies(raw: String?): List<HistoryTally> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return try {
+                val array = JSONArray(raw)
+                (0 until array.length()).mapNotNull { index ->
+                    val obj = array.optJSONObject(index) ?: return@mapNotNull null
+                    HistoryTally(
+                        category = obj.optString("category", "UNKNOWN"),
+                        state = obj.optString("state", "UNKNOWN"),
+                        moved = obj.optLong("moved", -1),
+                        skipped = obj.optLong("skipped", -1)
+                    )
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+
+        internal fun encodeWarnings(warnings: List<String>): String {
+            val array = JSONArray()
+            for (warning in warnings.take(MAX_WARNINGS)) array.put(safeText(warning, 300))
+            return array.toString()
+        }
 
         internal fun encodeCategories(categories: List<String>): String {
             val array = JSONArray()

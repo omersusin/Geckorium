@@ -144,8 +144,9 @@ class UpdaterFlavorIsolationTest {
     fun mainActivityUsesFlavorFacadeWithoutDirectUpdaterDependencies() {
         val main = read("app/src/main/java/com/omersusin/geckorium/MainActivity.kt")
         assertTrue(main.contains("import com.omersusin.geckorium.updater.UpdaterController"))
-        assertTrue(main.contains("updaterController?.attachSettings"))
-        assertTrue(main.contains("updaterController?.onResume()"))
+        assertTrue(main.contains("updater?.onResume()"))
+        val settings = read("app/src/main/java/com/omersusin/geckorium/ui/settings/SettingsFragment.kt")
+        assertTrue(settings.contains("updater?.attachSettings"))
         assertFalse(main.contains("HttpURLConnection"))
         assertFalse(main.contains("PackageInstaller"))
     }

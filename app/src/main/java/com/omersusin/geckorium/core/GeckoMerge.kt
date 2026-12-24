@@ -25,7 +25,13 @@ internal object GeckoMerge {
     data class Outcome(
         val kind: String,
         val ok: Boolean,
-        val detail: String
+        val detail: String,
+        /** Rows added to the target. Only the matching counter is filled. */
+        val visits: Int = 0,
+        val bookmarks: Int = 0,
+        val cookies: Int = 0,
+        /** Rows that the target already had. */
+        val duplicates: Int = 0
     )
 
     private data class SourceFolder(
@@ -212,7 +218,9 @@ internal object GeckoMerge {
                     kind,
                     true,
                     "$scope +$placesAdded, visits +$visitsAdded, bookmarks +$bookmarksAdded " +
-                        "(now $totalPlaces places / $totalVisits visits / $totalBookmarks bookmarks)"
+                        "(now $totalPlaces places / $totalVisits visits / $totalBookmarks bookmarks)",
+                    visits = visitsAdded,
+                    bookmarks = bookmarksAdded
                 )
             } finally {
                 dst.close()
@@ -567,7 +575,10 @@ internal object GeckoMerge {
                     dst.endTransaction()
                 }
                 val total = count(dst, "moz_cookies", null)
-                return Outcome("cookies", true, "cookies +$added (now $total)")
+                return Outcome(
+                    "cookies", true, "cookies +$added (now $total)",
+                    cookies = added
+                )
             } finally {
                 dst.close()
             }

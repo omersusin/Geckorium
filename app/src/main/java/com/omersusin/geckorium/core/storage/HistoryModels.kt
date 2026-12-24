@@ -40,6 +40,14 @@ data class HistoryExtensionDecision(
     val reason: String = ""
 )
 
+/** Final counters of one category. -1 means the engine reported no number. */
+data class HistoryTally(
+    val category: String,
+    val state: String,
+    val moved: Long = -1,
+    val skipped: Long = -1
+)
+
 data class HistoryRecord(
     val id: Long = 0,
     val createdAt: Long,
@@ -58,5 +66,13 @@ data class HistoryRecord(
     val summary: String = "",
     val safeLog: String = "",
     val legacyStamp: String = "",
-    val rawLegacy: String? = null
-)
+    val rawLegacy: String? = null,
+    val durationMs: Long = 0,
+    val backupPath: String = "",
+    val tallies: List<HistoryTally> = emptyList(),
+    val warnings: List<String> = emptyList()
+) {
+    /** Rows imported from Trestle carry no engine or category detail. */
+    val isLegacy: Boolean
+        get() = rawLegacy != null || errorCode == "LEGACY" || route == "LEGACY"
+}

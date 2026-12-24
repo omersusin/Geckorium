@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <bool name="light_system_bars">true</bool>
+    <!-- Width classes. The layouts with the same name live in layout-w600dp and layout-w840dp. -->
+    <bool name="nav_rail">false</bool>
+    <bool name="two_pane">false</bool>
 </resources>

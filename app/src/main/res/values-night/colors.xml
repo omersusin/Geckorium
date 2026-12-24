@@ -46,4 +46,30 @@
     <color name="md_info">#BFC4F0</color>
     <color name="md_scrim">#000000</color>
 
+
+    <!-- Mineral tones. Used for data categories, accents and charts. -->
+    <color name="tone_malachite_container">#005049</color>
+    <color name="tone_malachite_on_container">#9BF2E7</color>
+    <color name="tone_malachite_accent">#7ED9CE</color>
+    <color name="tone_malachite_on_accent">#003731</color>
+    <color name="tone_azurite_container">#3F4670</color>
+    <color name="tone_azurite_on_container">#DDE1FF</color>
+    <color name="tone_azurite_accent">#BFC4F0</color>
+    <color name="tone_azurite_on_accent">#282E58</color>
+    <color name="tone_citrine_container">#444F00</color>
+    <color name="tone_citrine_on_container">#DDEB7A</color>
+    <color name="tone_citrine_accent">#C1CE66</color>
+    <color name="tone_citrine_on_accent">#2D3500</color>
+    <color name="tone_rhodonite_container">#72333F</color>
+    <color name="tone_rhodonite_on_container">#FFD9DE</color>
+    <color name="tone_rhodonite_accent">#FFB2BD</color>
+    <color name="tone_rhodonite_on_accent">#561D2A</color>
+    <color name="tone_amethyst_container">#573B71</color>
+    <color name="tone_amethyst_on_container">#F1DAFF</color>
+    <color name="tone_amethyst_accent">#DCB8F9</color>
+    <color name="tone_amethyst_on_accent">#3F2459</color>
+    <color name="tone_aquamarine_container">#004C6A</color>
+    <color name="tone_aquamarine_on_container">#C4E7FF</color>
+    <color name="tone_aquamarine_accent">#7DD0FF</color>
+    <color name="tone_aquamarine_on_accent">#00344A</color>
 </resources>

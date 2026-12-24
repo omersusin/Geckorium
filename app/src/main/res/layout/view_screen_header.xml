@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:parentTag="android.widget.LinearLayout">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/headerBack"
+        style="@style/Widget.Kit.IconButton"
+        android:contentDescription="@string/action_back"
+        android:visibility="gone"
+        app:icon="@drawable/sym_arrow_back" />
+
+    <TextView
+        android:id="@+id/headerTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:accessibilityHeading="true"
+        android:textAppearance="@style/Text.Screen"
+        tools:targetApi="28" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/headerAction"
+        style="@style/Widget.Kit.IconButton"
+        android:visibility="gone" />
+</merge>

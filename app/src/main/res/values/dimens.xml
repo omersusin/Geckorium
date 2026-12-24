@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Side margin of every screen. 24dp from 600dp width. -->
+    <dimen name="screen_margin">16dp</dimen>
+    <!-- Reading width. Wider windows get empty space, not longer lines. -->
+    <dimen name="content_max">640dp</dimen>
+    <!-- Space between two blocks of a screen. -->
+    <dimen name="block_gap">12dp</dimen>
+</resources>

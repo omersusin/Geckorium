@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="16dp">
+
+    <com.omersusin.geckorium.ui.kit.MorphButton
+        android:id="@+id/supportHub"
+        style="@style/Widget.Kit.Button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="8dp"
+        android:text="@string/support_prompt_support" />
+
+    <com.omersusin.geckorium.ui.kit.GroupLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        app:groupColor="?attr/colorSurfaceContainerHigh">
+
+        <com.omersusin.geckorium.ui.kit.RowView
+            android:id="@+id/supportStar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:kitShape="sunny"
+            app:rowIcon="@drawable/sym_star"
+            app:rowTitle="@string/support_prompt_star"
+            app:tone="citrine" />
+
+        <com.omersusin.geckorium.ui.kit.RowView
+            android:id="@+id/supportShare"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:kitShape="cookie4"
+            app:rowIcon="@drawable/sym_share"
+            app:rowTitle="@string/support_prompt_share"
+            app:tone="azurite" />
+
+        <com.omersusin.geckorium.ui.kit.RowView
+            android:id="@+id/supportContribute"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:kitShape="slanted"
+            app:rowIcon="@drawable/sym_code"
+            app:rowTitle="@string/support_prompt_contribute"
+            app:tone="malachite" />
+
+        <com.omersusin.geckorium.ui.kit.RowView
+            android:id="@+id/supportTelegram"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:kitShape="clover4"
+            app:rowIcon="@drawable/sym_forum"
+            app:rowTitle="@string/support_prompt_telegram"
+            app:tone="aquamarine" />
+    </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/supportNever"
+            style="@style/Widget.Kit.Button.Text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/support_prompt_never" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/supportLater"
+            style="@style/Widget.Kit.Button.Text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/support_prompt_not_now" />
+    </LinearLayout>
+</LinearLayout>

@@ -129,6 +129,7 @@ class MainActivity : AppCompatActivity() {
         const val STATE_HAPTIC_FINISHED = "state_haptic_finished"
         const val STATE_FINISHED_SHOWN_AT = "state_finished_shown_at"
         const val STATE_RECOVERY_CHECKED = "state_recovery_checked"
+        const val STATE_AWAITING_NOTIFICATION_PERMISSION = "state_awaiting_notification_permission"
 
         var foregroundLaunchState = ForegroundLaunchState()
     }
@@ -187,8 +188,14 @@ class MainActivity : AppCompatActivity() {
     private var extensionVisibleCount = EXTENSION_PAGE_SIZE
     private var userAccountChoice: Boolean? = null
     private var lastResultHapticAt = 0L
+    private var awaitingNotificationPermission = false
     private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+            if (awaitingNotificationPermission) {
+                awaitingNotificationPermission = false
+                startMigration()
+            }
+        }
 
     private val logBuilder = SpannableStringBuilder()
     private var logFlushScheduled = false
@@ -274,6 +281,8 @@ class MainActivity : AppCompatActivity() {
         mover = DataMover(this)
         ShizukuShell.initialize(this)
         migrationViewModel = ViewModelProvider(this)[MigrationViewModel::class.java]
+        awaitingNotificationPermission =
+            savedInstanceState?.getBoolean(STATE_AWAITING_NOTIFICATION_PERMISSION) == true
         pendingSavedState = savedInstanceState
         isMigrating = migrationViewModel.isMigrating
         isRestoring =
@@ -334,6 +343,10 @@ class MainActivity : AppCompatActivity() {
         outState.putLong(STATE_HAPTIC_FINISHED, lastResultHapticAt)
         outState.putLong(STATE_FINISHED_SHOWN_AT, lastFinishedShownAt)
         outState.putBoolean(STATE_RECOVERY_CHECKED, recoveryChecked)
+        outState.putBoolean(
+            STATE_AWAITING_NOTIFICATION_PERMISSION,
+            awaitingNotificationPermission
+        )
     }
 
     override fun onDestroy() {
@@ -1727,15 +1740,21 @@ class MainActivity : AppCompatActivity() {
                 .setTitle(R.string.notification_permission_title)
                 .setMessage(R.string.notification_permission_message)
                 .setPositiveButton(R.string.notification_permission_allow) { _, _ ->
+                    // Granting a runtime permission can kill the app process. Never
+                    // start the migration until the ActivityResult has resolved.
+                    awaitingNotificationPermission = true
                     notificationPermissionLauncher.launch(
                         Manifest.permission.POST_NOTIFICATIONS
                     )
-                    startMigration()
                 }
                 .setNegativeButton(R.string.notification_permission_skip) { _, _ ->
+                    awaitingNotificationPermission = false
                     startMigration()
                 }
-                .setOnCancelListener { startMigration() }
+                .setOnCancelListener {
+                    awaitingNotificationPermission = false
+                    startMigration()
+                }
                 .show()
             return
         }
@@ -1744,6 +1763,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startMigration() {
         if (isMigrating || isRestoring || migrationViewModel.isMigrating) return
+        awaitingNotificationPermission = false
         if (migrationViewModel.restore.value is MigrationViewModel.RestoreState.Running) return
         val source = sourceBrowser
         val target = targetBrowser

@@ -183,7 +183,7 @@
     <string name="settings_developer_desc">Proje ve kişisel sosyal bağlantılar. Hatalar ve günlükler GitHub Issues veya proje Telegram grubuna aittir.</string>
     <string name="diagnostic_summary">Tanılama özeti (temizlenmiş)</string>
     <string name="diagnostics_title">Tanılama özeti</string>
-    <string name="diagnostics_note">Yalnızca izin verilen teknik alanlar. Tarayıcı verisi, günlük, URL, çerez, belirteç veya kişisel yol içermez. Bu özeti kopyalayın veya önceden doldurulmuş GitHub sorun formunu açın.</string>
+    <string name="diagnostics_note">Yalnızca izin verilen teknik alanlar: uygulama ve Android sürümleri, erişim modu ile son Geckorium aktarımının tarayıcı adları, paketleri, motorları, rotası, durumu ve seçilen kategorileri. Tarayıcı verisi, günlük, URL, çerez, belirteç, e-posta veya kişisel yol içermez. Bu özeti kopyalayın veya önceden doldurulmuş GitHub sorun formunu açın.</string>
     <string name="diagnostics_copy">Özeti kopyala</string>
     <string name="diagnostics_copied">Tanılama özeti kopyalandı</string>
     <string name="diagnostics_open_issue">Sorun formunu aç</string>

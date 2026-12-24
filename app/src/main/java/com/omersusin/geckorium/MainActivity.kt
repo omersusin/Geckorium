@@ -2468,10 +2468,15 @@ class MainActivity : AppCompatActivity() {
             androidRelease = Build.VERSION.RELEASE.orEmpty(),
             androidSdk = Build.VERSION.SDK_INT,
             installMode = installModeFor(lastAccessMode),
+            sourceLabel = recent?.sourceLabel.orEmpty(),
+            sourcePackage = recent?.sourcePackage.orEmpty(),
             sourceEngine = recent?.sourceEngine.orEmpty(),
+            targetLabel = recent?.targetLabel.orEmpty(),
+            targetPackage = recent?.targetPackage.orEmpty(),
             targetEngine = recent?.targetEngine.orEmpty(),
             lastStatus = recent?.status?.name.orEmpty(),
-            lastRoute = recent?.route.orEmpty()
+            lastRoute = recent?.route.orEmpty(),
+            selectedCategories = recent?.selectedCategories.orEmpty()
         )
     }
 

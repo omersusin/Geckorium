@@ -183,7 +183,7 @@
     <string name="settings_developer_desc">Project and personal social links. Bugs and logs belong in GitHub Issues or the project Telegram group.</string>
     <string name="diagnostic_summary">Diagnostic summary (sanitized)</string>
     <string name="diagnostics_title">Diagnostic summary</string>
-    <string name="diagnostics_note">Allowlisted technical fields only. No browser data, logs, URLs, cookies, tokens or personal paths are included. Copy this summary or open a prefilled GitHub issue form.</string>
+    <string name="diagnostics_note">Allowlisted technical fields only: app and Android versions, access mode, and the last Geckorium transfer browser names, packages, engines, route, status and selected categories. No browser data, logs, URLs, cookies, tokens, emails or personal paths are included. Copy this summary or open a prefilled GitHub issue form.</string>
     <string name="diagnostics_copy">Copy summary</string>
     <string name="diagnostics_copied">Diagnostic summary copied</string>
     <string name="diagnostics_open_issue">Open issue form</string>

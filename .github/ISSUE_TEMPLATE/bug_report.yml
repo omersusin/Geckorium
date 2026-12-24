@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve Geckorium. Do not paste passwords, cookies, tokens, private URLs, account emails, raw browser data or personal paths. Redact logs and screenshots before attaching them. Bugs and logs belong in GitHub Issues or the project Telegram group, not personal messages.
+        Thanks for helping improve Geckorium. Do not paste passwords, cookies, tokens, private URLs, account emails, raw browser data or personal paths. Redact logs and screenshots before attaching them. Bugs and logs belong in GitHub Issues or the project Telegram group, not personal messages. The version, device, access mode, browser names and packages, engines, last transfer result, route and selected categories are prefilled when diagnostics are available.
   - type: input
     id: app_version
     attributes:
@@ -32,19 +32,35 @@ body:
     validations:
       required: true
   - type: input
-    id: source_engine
+    id: source_browser
     attributes:
-      label: Source browser and engine
-      description: Browser name and engine, for example Firefox / Gecko or Chrome / Chromium.
-      placeholder: "Firefox / Gecko"
+      label: Source browser, package and engine
+      description: Browser name, package and engine, for example Iceraven (io.github.forkmaintainers.iceraven) / GECKO.
+      placeholder: "Firefox (org.mozilla.firefox) / GECKO"
     validations:
       required: false
   - type: input
-    id: target_engine
+    id: target_browser
     attributes:
-      label: Target browser and engine
-      description: Browser name and engine, for example Brave / Chromium.
-      placeholder: "Brave / Chromium"
+      label: Target browser, package and engine
+      description: Browser name, package and engine, for example Brave (com.brave.browser) / CHROMIUM.
+      placeholder: "Brave (com.brave.browser) / CHROMIUM"
+    validations:
+      required: false
+  - type: input
+    id: transfer_result
+    attributes:
+      label: Last transfer result and route
+      description: Result and route of the last non-legacy Geckorium transfer, for example FAILED / SAME_ENGINE.
+      placeholder: "FAILED / SAME_ENGINE"
+    validations:
+      required: false
+  - type: input
+    id: transfer_categories
+    attributes:
+      label: Categories selected in the last transfer
+      description: Comma-separated categories from the last Geckorium transfer, for example History, Bookmarks, Cookies.
+      placeholder: "History, Bookmarks, Open tabs, Cookies, Passwords, Extensions, Firefox Account"
     validations:
       required: false
   - type: textarea

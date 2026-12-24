@@ -22,10 +22,15 @@ data class DiagnosticInfo(
     val androidRelease: String,
     val androidSdk: Int,
     val installMode: InstallMode,
+    val sourceLabel: String = "",
+    val sourcePackage: String = "",
     val sourceEngine: String = "",
+    val targetLabel: String = "",
+    val targetPackage: String = "",
     val targetEngine: String = "",
     val lastStatus: String = "",
-    val lastRoute: String = ""
+    val lastRoute: String = "",
+    val selectedCategories: List<String> = emptyList()
 )
 
 /**
@@ -36,10 +41,21 @@ data class DiagnosticInfo(
 object DiagnosticSummary {
     private val SAFE_VERSION = Regex("^[0-9A-Za-z._-]{1,24}$")
     private val SAFE_ANDROID = Regex("^[0-9A-Za-z ._-]{1,32}$")
+    private val SAFE_PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+$")
+    private val SAFE_LABEL = Regex("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._+()&'\\-]{0,47}$")
     private val ENGINE_VALUES = setOf("GECKO", "CHROMIUM", "WEBVIEW", "UNKNOWN")
     private val STATUS_VALUES = setOf("COMPLETE", "PARTIAL", "FAILED", "CANCELLED", "UNKNOWN")
     private val ROUTE_VALUES = setOf(
         "SAME_ENGINE", "CROSS_ENGINE", "WEBVIEW_SOURCE", "UNSUPPORTED", "UNKNOWN"
+    )
+    private val CATEGORY_VALUES = linkedMapOf(
+        "HISTORY" to "History",
+        "BOOKMARKS" to "Bookmarks",
+        "OPEN_TABS" to "Open tabs",
+        "COOKIES" to "Cookies",
+        "PASSWORDS" to "Passwords",
+        "EXTENSIONS" to "Extensions",
+        "FIREFOX_ACCOUNT" to "Firefox Account"
     )
 
     fun installModeLabel(mode: InstallMode): String = when (mode) {
@@ -65,38 +81,95 @@ object DiagnosticSummary {
     fun safeRoute(raw: String): String =
         raw.trim().uppercase().takeIf { it in ROUTE_VALUES } ?: "UNKNOWN"
 
+    fun safePackage(raw: String): String =
+        raw.trim().takeIf { it.length <= 128 && SAFE_PACKAGE.matches(it) } ?: "unknown"
+
+    fun safeLabel(raw: String): String {
+        val label = raw.trim().replace(Regex("\\s+"), " ")
+        return label.takeIf { it.length <= 48 && SAFE_LABEL.matches(it) } ?: "unknown"
+    }
+
+    fun safeCategories(raw: List<String>): List<String> {
+        val selected = raw.map { it.trim().uppercase() }.toSet()
+        return CATEGORY_VALUES.filterKeys { it in selected }.values.toList()
+    }
+
     private fun safeSdk(raw: Int): Int = raw.takeIf { it in 1..999 } ?: 0
 
     private fun safeCode(raw: Long): String =
         raw.takeIf { it in 0..999_999_999L }?.toString() ?: "unknown"
 
-    fun render(info: DiagnosticInfo): String {
-        val transfer = if (info.lastStatus.isBlank()) {
-            "NONE"
-        } else {
-            "${safeStatus(info.lastStatus)} · ${safeRoute(info.lastRoute)} · " +
-                "${safeEngine(info.sourceEngine)} -> ${safeEngine(info.targetEngine)}"
+    private fun hasTransfer(info: DiagnosticInfo): Boolean = info.lastStatus.isNotBlank()
+
+    private fun browserDisplay(label: String, pkg: String, engine: String): String {
+        val safeName = safeLabel(label)
+        val safePackage = safePackage(pkg)
+        val name = when {
+            safeName != "unknown" && safePackage != "unknown" -> "$safeName ($safePackage)"
+            safeName != "unknown" -> safeName
+            safePackage != "unknown" -> safePackage
+            else -> "UNKNOWN"
         }
+        return "$name / ${safeEngine(engine)}".take(96)
+    }
+
+    private fun categoriesDisplay(raw: List<String>): String =
+        safeCategories(raw).joinToString(", ").ifBlank { "NONE" }.take(128)
+
+    fun render(info: DiagnosticInfo): String {
+        val hasTransfer = hasTransfer(info)
         return buildString {
             appendLine("Geckorium diagnostics")
             appendLine("App: ${safeVersion(info.appVersionName)} (${safeCode(info.appVersionCode)})")
             appendLine("Android: ${safeAndroidRelease(info.androidRelease)} (API ${safeSdk(info.androidSdk)})")
             appendLine("Access: ${installModeLabel(info.installMode)}")
-            append("Last transfer: $transfer")
+            if (!hasTransfer) {
+                append("Last transfer: NONE")
+            } else {
+                appendLine("Last transfer: ${safeStatus(info.lastStatus)} · ${safeRoute(info.lastRoute)}")
+                appendLine(
+                    "Source: " + browserDisplay(
+                        info.sourceLabel, info.sourcePackage, info.sourceEngine
+                    )
+                )
+                appendLine(
+                    "Target: " + browserDisplay(
+                        info.targetLabel, info.targetPackage, info.targetEngine
+                    )
+                )
+                append("Categories: " + categoriesDisplay(info.selectedCategories))
+            }
         }
     }
 
     fun prefillParams(info: DiagnosticInfo): Map<String, String> {
         val version = "${safeVersion(info.appVersionName)} (${safeCode(info.appVersionCode)})"
         val android = "${safeAndroidRelease(info.androidRelease)} (API ${safeSdk(info.androidSdk)})"
-        val source = if (info.lastStatus.isBlank()) "UNKNOWN" else safeEngine(info.sourceEngine)
-        val target = if (info.lastStatus.isBlank()) "UNKNOWN" else safeEngine(info.targetEngine)
+        val hasTransfer = hasTransfer(info)
+        val source = if (!hasTransfer) {
+            "NONE"
+        } else {
+            browserDisplay(info.sourceLabel, info.sourcePackage, info.sourceEngine)
+        }
+        val target = if (!hasTransfer) {
+            "NONE"
+        } else {
+            browserDisplay(info.targetLabel, info.targetPackage, info.targetEngine)
+        }
+        val result = if (!hasTransfer) {
+            "NONE"
+        } else {
+            "${safeStatus(info.lastStatus)} / ${safeRoute(info.lastRoute)}"
+        }
+        val categories = if (!hasTransfer) "NONE" else categoriesDisplay(info.selectedCategories)
         return linkedMapOf(
             "app_version" to version.take(48),
             "android_version" to android.take(48),
             "install_mode" to installModeLabel(info.installMode).take(48),
-            "source_engine" to source,
-            "target_engine" to target
+            "source_browser" to source.take(96),
+            "target_browser" to target.take(96),
+            "transfer_result" to result.take(64),
+            "transfer_categories" to categories.take(128)
         )
     }
 

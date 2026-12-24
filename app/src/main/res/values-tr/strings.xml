@@ -474,5 +474,5 @@
     <string name="core_could_not_write_bookmarks">Hedef yer imi dosyası yazılamadı.</string>
     <string name="core_cross_engine_error">Tarayıcılar arası aktarım hatası: %1$s</string>
     <string name="core_webview_migration_error">WebView aktarım hatası: %1$s</string>
-    <string name="result_backup_saved">Hedef yedeği bu cihazda saklandı. Gerekirse Yedeği geri yükle'yi kullanın.</string>
+    <string name="result_backup_saved">Hedef yedeği bu cihazda saklandı. Gerekirse Yedeği geri yükle\'yi kullanın.</string>
 </resources>

@@ -195,8 +195,15 @@ burnt-orange/sage palette and visual language are rejected.
       restrictions, browser sync/desktop bridge/manual extension workflows and
       honest no-root app behavior. No fake ADB or rootless direct migration is
       implemented.
-- [ ] R8 Final acceptance: pending CI on the final documentation commit,
-      installing the exact signed stable APK alongside old Trestle, device
-      exercise for migration, backup/rollback, Trestle import, icon switching,
-      support prompt, links and diagnostics, and confirmation that old Trestle
-      remains untouched.
+- [ ] R8 Final acceptance: progress on 2026-12-24: final docs CI run
+      `51476107154` green on `e64aa77` (includes Support Hub pre-publish check,
+      unit tests, shell syntax/tests and stable APK build). The exact stable
+      artifact `Geckorium-APKs-stable` (release signature, package
+      `com.omersusin.geckorium`, version `3.0.0` / `26`) was installed over the
+      existing Geckorium install alongside untouched Trestle 2.6.0; old Trestle
+      database and prefs SHA-256 hashes remained unchanged (`c8c1b8e...` and
+      `3325d2a...`). Remaining before marking complete: the authorized device
+      is asleep/locked in pocket mode, so UI exercise (icon picker
+      click-through, Trestle import trigger, support prompt, links,
+      diagnostics), real README screenshots, and owner creation of
+      `omersusin/support` with GitHub Pages enabled are still pending.

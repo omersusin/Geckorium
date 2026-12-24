@@ -5,6 +5,7 @@
 # Geckorium manifests), then renamed into place. Incomplete or unsafe backups
 # are counted in skipped and never adopted.
 set -u
+umask 077
 
 OLD_DIR="${1:-}"
 NEW_DIR="${2:-}"
@@ -34,6 +35,61 @@ adopted=0
 skipped=0
 existing=0
 
+# Build a safe staged copy of a legacy Trestle backup that predates SCHEMA
+# manifests. Old Trestle copied extra top-level scratch folders and a Firefox
+# lock symlink into its backup folder. Keep only regular files inside the
+# allowlisted payload prefixes, leave the source untouched and let
+# verify_backup_dir validate the result against the legacy manifest.
+stage_legacy_backup() {
+    src="$1"
+    dest="$2"
+    rm -rf "$dest" 2>/dev/null
+    if ! mkdir -p "$dest" 2>/dev/null; then
+        return 1
+    fi
+    if [ ! -f "$src/manifest.txt" ] || [ -L "$src/manifest.txt" ] || \
+       [ ! -f "$src/COMPLETE" ] || [ -L "$src/COMPLETE" ]; then
+        rm -rf "$dest" 2>/dev/null
+        return 1
+    fi
+    if ! cp "$src/manifest.txt" "$dest/manifest.txt" 2>/dev/null || \
+       ! cp "$src/COMPLETE" "$dest/COMPLETE" 2>/dev/null; then
+        rm -rf "$dest" 2>/dev/null
+        return 1
+    fi
+    for top in target_files target_shared_prefs target_original_profile target_local_state; do
+        srcdir="$src/$top"
+        [ -d "$srcdir" ] && [ ! -L "$srcdir" ] || continue
+        find "$srcdir" -type d 2>/dev/null | while IFS= read -r dir; do
+            rel="${dir#"$src"/}"
+            backup_payload_rel_safe "$rel" || continue
+            if ! mkdir -p "$dest/$rel" 2>/dev/null; then
+                : > "$dest/.stage_failed" 2>/dev/null || true
+                break
+            fi
+        done
+        find "$srcdir" -type f 2>/dev/null | while IFS= read -r file; do
+            rel="${file#"$src"/}"
+            backup_payload_rel_safe "$rel" || continue
+            rel_dir=$(dirname "$rel")
+            if ! mkdir -p "$dest/$rel_dir" 2>/dev/null || \
+               ! cp "$file" "$dest/$rel" 2>/dev/null; then
+                : > "$dest/.stage_failed" 2>/dev/null || true
+                break
+            fi
+        done
+    done
+    if [ -e "$dest/.stage_failed" ]; then
+        rm -rf "$dest" 2>/dev/null
+        return 1
+    fi
+    if verify_backup_dir "$dest" >/dev/null 2>&1; then
+        return 0
+    fi
+    rm -rf "$dest" 2>/dev/null
+    return 1
+}
+
 if [ -d "$OLD_DIR" ] && [ ! -L "$OLD_DIR" ]; then
     for d in "$OLD_DIR"/backup_*; do
         [ -d "$d" ] || continue
@@ -56,8 +112,19 @@ if [ -d "$OLD_DIR" ] && [ ! -L "$OLD_DIR" ]; then
             continue
         fi
         stage="$NEW_DIR/.import_${base}_$$"
-        rm -rf "$stage" 2>/dev/null
-        if cp -a "$d" "$stage" 2>/dev/null && verify_backup_dir "$stage" >/dev/null 2>&1; then
+        staged=0
+        if [ -f "$d/manifest.txt" ] && [ ! -L "$d/manifest.txt" ] && \
+           grep -q '^SCHEMA=' "$d/manifest.txt" 2>/dev/null; then
+            # Modern manifests must verify exactly as copied; no sanitizing.
+            rm -rf "$stage" 2>/dev/null
+            if cp -a "$d" "$stage" 2>/dev/null && \
+               verify_backup_dir "$stage" >/dev/null 2>&1; then
+                staged=1
+            fi
+        elif stage_legacy_backup "$d" "$stage"; then
+            staged=1
+        fi
+        if [ "$staged" = "1" ]; then
             chmod 700 "$stage" 2>/dev/null || true
             if mv "$stage" "$NEW_DIR/$base" 2>/dev/null; then
                 adopted=$((adopted + 1))

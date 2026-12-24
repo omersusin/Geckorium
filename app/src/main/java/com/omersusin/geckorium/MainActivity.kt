@@ -2436,7 +2436,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildDiagnosticInfo(): DiagnosticInfo {
-        val recent = runCatching { historyRepository.recent(1).firstOrNull() }.getOrNull()
+        // Imported Trestle history rows carry LEGACY status/route markers and
+        // no engine names. They describe the old app, not Geckorium, so skip
+        // them when reporting the latest transfer for diagnostics.
+        val recent = runCatching {
+            historyRepository.recent(10).firstOrNull { record ->
+                record.errorCode != "LEGACY" && record.route != "LEGACY"
+            }
+        }.getOrNull()
         val version = runCatching {
             val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 packageManager.getPackageInfo(

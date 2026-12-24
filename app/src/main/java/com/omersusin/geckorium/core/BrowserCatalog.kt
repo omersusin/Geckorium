@@ -68,6 +68,7 @@ object BrowserCatalog {
         Known("org.torproject.torbrowser_alpha", "Tor Browser Alpha", EngineKind.GECKO),
         Known("us.spotco.fennec_dos", "Mull", EngineKind.GECKO),
         Known("io.github.forkmaintainers.iceraven", "Iceraven", EngineKind.GECKO),
+        Known("app.sideraven.browser", "Sideraven", EngineKind.GECKO),
         Known("net.waterfox.android.release", "Waterfox", EngineKind.GECKO),
         Known("org.gnu.icecat", "IceCat", EngineKind.GECKO),
         Known("com.jhaiian.clint.gecko", "Clint Gecko", EngineKind.GECKO),

@@ -80,14 +80,14 @@ class DiagnosticSummaryTest {
         val custom = info(
             sourcePackage = "com.example.custombrowser",
             source = "GECKO",
-            targetPackage = "app.sideraven.browser",
+            targetPackage = "com.example.unknownbrowser",
             target = "GECKO"
         )
         val summary = DiagnosticSummary.render(custom)
         assertTrue(summary.contains("Source: UNKNOWN / GECKO"))
         assertTrue(summary.contains("Target: UNKNOWN / GECKO"))
         assertFalse(summary.contains("custombrowser"))
-        assertFalse(summary.contains("sideraven"))
+        assertFalse(summary.contains("unknownbrowser"))
         val params = DiagnosticSummary.prefillParams(custom)
         assertEquals("UNKNOWN / GECKO", params["source_browser"])
         assertEquals("UNKNOWN / GECKO", params["target_browser"])

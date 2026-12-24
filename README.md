@@ -37,7 +37,7 @@ similar packages can appear when visible through the declared package queries.
 
 - **Gecko (Firefox family):** Firefox, Firefox Beta, Firefox Nightly, Firefox
   Preview, Firefox Focus, Klar, Fennec F-Droid, WebLibre, Tor Browser, Tor
-  Browser Alpha, Mull, Iceraven, Waterfox, IceCat, Clint Gecko, NicoFox and
+  Browser Alpha, Mull, Iceraven, Sideraven, Waterfox, IceCat, Clint Gecko, NicoFox and
   NicoFox Debug.
 - **Chromium family:** Chrome, Chrome Beta, Chrome Dev, Chrome Canary, Bare
   Browser, Brave, Brave Beta, Brave Nightly, Kiwi Browser, Vivaldi, Vivaldi

@@ -62,6 +62,7 @@ class AndroidManifestCatalogTest {
         listOf(
             "net.waterfox.android.release",
             "io.github.forkmaintainers.iceraven",
+            "app.sideraven.browser",
             "eu.weblibre.gecko",
             "org.mozilla.fenix"
         ).forEach { pkg ->

@@ -22,6 +22,7 @@
         <package android:name="org.torproject.torbrowser_alpha" />
         <package android:name="us.spotco.fennec_dos" />
         <package android:name="io.github.forkmaintainers.iceraven" />
+        <package android:name="app.sideraven.browser" />
         <package android:name="net.waterfox.android.release" />
         <package android:name="org.gnu.icecat" />
         <package android:name="com.jhaiian.clint.gecko" />

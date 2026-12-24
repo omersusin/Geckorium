@@ -13,6 +13,9 @@ class BrowserCatalogTest {
     fun classifiesKnownGeckoForksIncludingWaterfox() {
         assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("net.waterfox.android.release", "Waterfox"))
         assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("io.github.forkmaintainers.iceraven", "Iceraven"))
+        assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("app.sideraven.browser", "Sideraven"))
+        assertEquals("Sideraven", BrowserCatalog.catalogEntry("app.sideraven.browser")?.label)
+        assertEquals(EngineKind.GECKO, BrowserCatalog.catalogEntry("app.sideraven.browser")?.engine)
         assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("us.spotco.fennec_dos", "Mull"))
         assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("org.torproject.torbrowser", "Tor Browser"))
         assertEquals(EngineKind.GECKO, BrowserCatalog.typeFor("com.jhaiian.clint.gecko", "Clint Gecko"))

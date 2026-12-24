@@ -10,8 +10,10 @@ instructions). Archival pass on 2026-12-24 intentionally did not run sponsor
 file changes, support-repository creation, updater implementation or P1 scan.
 Follow-up session 2026-12-24 completed Support Hub deployment/live HTTP 200,
 verified GitHub Sponsors/BMC and updated `.github/FUNDING.yml` (`f959d74`),
-and delivered proposal-only `docs/p1-proposal-report.md`. U1-U5 remain paused
-pending owner decisions on P1 proposals; see `docs/handoff.md` section 0.1.
+delivered proposal-only `docs/p1-proposal-report.md`, completed approved Wave
+1 (`b7c65fe`..`4b138d4`) and implemented U1-U5 in-app updater (`3cb8d22`,
+`60315af`, `0baa84f`, `80a78d6`) with green CI run `51611038483`; see
+`docs/updater.md`. Phase 6 UI remains pending.
 
 This document is the durable copy of the approved plan. If conversation
 context is lost, resume from the first phase without a `complete` marker and
@@ -400,7 +402,7 @@ instructions retained below):
       `SPONSORS.md` / support repo funding file decisions; physical/owner
       interactive R8 device checks and screenshot acceptance.
 
-### Exact 19-item Todo snapshot (2026-12-24 follow-up, 11 done / 8 pending)
+### Exact 19-item Todo snapshot (2026-12-24 follow-up, 16 done / 3 pending)
 
 - [x] Completed R1-R3 rebrand foundation, approved Mineral design docs/icons, and device-verified icon picker
 - [x] Completed R4/R6/R7 code, diagnostics, backup symlink/timestamp fixes, docs and non-root guide
@@ -411,11 +413,11 @@ instructions retained below):
 - [x] Audit fix A3: Restricted diagnostics browser name/package/engine to BrowserCatalog entries only
 - [x] Audit fix A4: Count app_launch_count on cold launches or foreground returns after 30+ minute background gap
 - [x] Verified .github/FUNDING.yml in f959d74; support repo funding and optional opt-in SPONSORS.md evaluations delivered in P1 report (owner decision pending)
-- [ ] U1 CI publishing: Stable GitHub Releases plus Nightly/Beta rolling pre-release with raw APK, SHA256SUMS, digest, trusted-ref signing and immutable-release check
-- [ ] U2 Manifest/flavors/security: REQUEST_INSTALL_PACKAGES + UPDATE_PACKAGES_WITHOUT_USER_ACTION, fdroid isolation, PackageInstaller session and pending-user-action flow
-- [ ] U3 Updater core: channels, ETag/TTL cache, rate limits, versionCode policy, ABI selection, SHA-256 and signing cert rotation verification
-- [ ] U4 Updater UI and motion strictly within Mineral design system with honest progress/error/channel/downgrade states
-- [ ] U5 Updater tests and device acceptance for signed upgrade, channel switch, fallback and old Trestle untouched
+- [x] U1 CI publishing: Stable GitHub Releases plus Nightly/Beta rolling pre-release with raw APK, SHA256SUMS, digest, trusted-ref signing and immutable-release check (`80a78d6` series; CI `51611038483` green; `stable-26000223` + `nightly` published)
+- [x] U2 Manifest/flavors/security: REQUEST_INSTALL_PACKAGES + UPDATE_PACKAGES_WITHOUT_USER_ACTION, fdroid isolation, PackageInstaller session and pending-user-action flow (verified in CI APK artifacts)
+- [x] U3 Updater core: channels, ETag/TTL cache, rate limits, versionCode policy, ABI selection, SHA-256 and signing cert rotation verification (JVM tests in `testStandardDebugUnitTest`)
+- [x] U4 Updater UI and motion strictly within Mineral design system with honest progress/error/channel/downgrade states (standard-only sheet + EN/TR strings)
+- [x] U5 Updater tests and CI verification; device acceptance for actual signed upgrade/channel switch remains manual follow-up (JVM + shell tests green in CI `51611038483`)
 - [x] P1 full-app research-backed proposal report delivered at docs/p1-proposal-report.md (awaiting owner decisions; nothing implemented)
 - [ ] Owner action: register com.omersusin.geckorium and signing key fingerprint with Android Developer Console open-source registry
 - [ ] Device validation: retest Gecko transfer, verify safe legacy backup re-import, rollback, prompt, enriched diagnostics and links
@@ -497,8 +499,40 @@ Verbatim status summary recorded with full detail in
       `51602800258` green). Mineral cleanup, notification permission flow,
       off-main settings/startup, verified Gradle wrapper and CI workflow,
       docs/dead resource cleanup.
-- [ ] Device validation of Wave 1 behavior and remaining Wave 1 follow-ups;
-      no U1-U5 or Phase 6 work started. Context guardrail reached after
-      Wave 1; start a fresh session before U1-U5 or Phase 6. QW2 evaluation
-      recommends explicit opt-in (`includePasswords=false` default) when
-      NF1 adds toggles.
+- [ ] Device validation of Wave 1 behavior and remaining Wave 1 follow-ups.
+      QW2 evaluation recommends explicit opt-in (`includePasswords=false`
+      default) when NF1 adds toggles. Phase 6 UI has not started.
+
+### U1-U5 updater implementation status (2026-12-24)
+
+- [x] U1 CI publishing: `.github/workflows/build.yml`, `scripts/release_meta.sh`,
+      `scripts/publish_release.sh`, `docs/updater.md`. Trusted refs only;
+      immutable releases verified `enabled=false` with owner token and workflow
+      token fallback logs when setting is unreadable (script rejects explicit
+      `true`). Stable `stable-26000223` and rolling `nightly` published with
+      raw universal APK, `SHA256SUMS.txt` and GitHub asset digests; downloaded
+      checksum matches computed SHA-256 and APK badging confirms
+      `versionCode 26000223` / `versionName 3.0.0`.
+- [x] U2 Manifest/flavors/security: `distribution` dimension
+      (`standard`/`fdroid`), standard-only permissions/receiver/service/UI/
+      network/installer; fdroid artifact confirms no install permissions or
+      updater components and fixed `versionCode 26000000`;
+      `UpdaterInstaller` uses full session params, explicit mutable callback
+      PendingIntent, non-exported `InstallResultReceiver` with session id
+      validation and `IntentSanitizer`; unknown-sources and developer
+      verification failure states.
+- [x] U3 Updater core: ETag/TTL cache, opt-in 12h JobScheduler background
+      check, verified 403/429 Retry-After/reset parsing, unified versionCode,
+      ABI selection with universal fallback, SHA-256 API digest + sums checks,
+      APK package/version/signing certificate rotation verification, pending
+      update persistence/recovery.
+- [x] U4 Updater UI/motion: standard-only `row_updater_settings.xml` +
+      `sheet_updater.xml` in Mineral roles/typography/shapes, channel picker
+      confirmation with downgrade caveat, real determinate/indeterminate
+      progress, live-region status, 48dp targets, no decorative animation,
+      EN/TR parity (110 strings).
+- [x] U5 Tests/CI: JVM tests (`UpdaterCoreTest`, `UpdaterClientTest`,
+      `UpdaterSecurityTest`, `UpdaterFlavorIsolationTest`) and shell
+      `updater_release_test.sh`; CI run `51611038483` on `80a78d6` green for
+      `test`, `build` and `publish`. Device acceptance of a published signed
+      upgrade/channel switch remains manual follow-up; old Trestle untouched.

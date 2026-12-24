@@ -36,7 +36,8 @@ Latest code commit before this archival documentation commit: `c7ee88e`
   `main`; `buy_me_a_coffee: omersusin` remains active.
 - P1 proposal-only scan delivered at `docs/p1-proposal-report.md` (5
   prioritized groups, evidence, research links, effort/risk/timing). No P1
-  proposal was implemented; U1-U5 remain paused pending owner decisions.
+  proposal was implemented; U1-U5 were implemented later on 2026-12-24 (see
+  section 0.2 and `docs/updater.md`).
 - Evaluations only (not applied): recommend a minimal
   `omersusin/support/.github/FUNDING.yml` with verified `github: omersusin`
   and `buy_me_a_coffee: omersusin`; recommend deferring `SPONSORS.md` until a
@@ -92,18 +93,30 @@ updater code or Phase 6 UI was started; no device validation was run.
   browsers. Recommend making passwords explicit opt-in (`false` default) when
   NF1 adds per-category controls, rather than changing behavior silently
   without a toggle.
-- Next step: verify batch 3 CI and device behavior on a fresh session if
-  context is high; remaining Wave 1 follow-ups are device validation
-  (recovery sheet, clear logs/temp, notification prompt, log redaction,
-  Sideraven catalog) and recorded deferred items. U1-U5 and Phase 6 remain
-  unstarted pending fresh-session capacity/order.
+- Follow-up session 2026-12-24 (owner override: continue directly): U1-U5
+  implemented in commits `3cb8d22` and `60315af`, publish fallback in
+  `80a78d6` after CI run `51609493891` failed only on workflow-token
+  immutable-releases read. Final CI run `51611038483` on `80a78d6` is green
+  (`test`, `build`, `publish`). Published Stable `stable-26000223` and rolling
+  pre-release `nightly` with raw APKs, `SHA256SUMS.txt` and GitHub digests;
+  downloaded stable APK matches checksum/digest and badging confirms package
+  `com.omersusin.geckorium`, versionCode `26000223`, versionName `3.0.0`;
+  F-Droid artifact confirms fixed `26000000` and no install permissions or
+  updater components. Device acceptance of published signed upgrade and
+  channel switch remains manual follow-up; old Trestle untouched.
+- Next step: manual device acceptance of updater/release behavior on a fresh
+  session when owner wants; remaining Phase 6 items (NF1-NF3, UI1-UI4) and
+  Wave 1 device validation remain pending.
 
 ## 1. Identity, repository and order
 
 - App name: `Geckorium`; package, namespace and applicationId:
   `com.omersusin.geckorium`.
 - Version identity: `versionName = "3.0.0"`, baseline `versionCode = 26`;
-  compileSdk/targetSdk 36, minSdk 26.
+  compileSdk/targetSdk 36, minSdk 26. Standard updater builds use
+  `26000000 + GitHub run number` (Stable and Nightly share it); `fdroid`
+  flavor uses fixed `26000000` or `-PfdroidVersionCode`; see
+  `docs/updater.md`.
 - License: Geckorium is `GPL-3.0-or-later` (`LICENSE` is full GNU GPLv3 text;
   `NOTICE` has the copyright/o-later notice). Support Hub static site is MIT.
 - Exact copyright string: `Ömer Süsin, 2026` (never `Ömer Süsün`).
@@ -131,10 +144,16 @@ updater code or Phase 6 UI was started; no device validation was run.
 - Stable release signing secrets (names only; never commit values):
   `RELEASE_KEYSTORE_B64`, `RELEASE_STORE_PASSWORD`; key alias `browsermover`.
   Without secrets, CI creates an ephemeral key that cannot update installs.
-- Artifact name: `Geckorium-APKs-stable`; paths inside artifact:
-  `release/app-release.apk`, `debug/app-debug.apk`.
-- Gradle commands: `./gradlew testDebugUnitTest --no-daemon`,
-  `./gradlew assembleDebug assembleRelease --no-daemon --parallel --build-cache`.
+- Artifact name: `Geckorium-APKs-stable` (or `-ephemeral` on PRs); paths inside:
+  `apk/standard/release/app-standard-release.apk`,
+  `apk/standard/debug/app-standard-debug.apk`,
+  `apk/fdroid/release/app-fdroid-release.apk`,
+  `mapping/standardRelease/mapping.txt`.
+- Gradle commands: `./gradlew testStandardDebugUnitTest testFdroidDebugUnitTest
+  --no-daemon`, `./gradlew assembleStandardDebug assembleStandardRelease
+  assembleFdroidRelease --no-daemon --parallel --build-cache`. CI also runs
+  `sh -n` on `scripts/release_meta.sh` and `scripts/publish_release.sh` and all
+  `app/src/test/shell/*_test.sh`.
 - Shell checks: `sh -n` on `app/src/main/assets/scripts/*.sh` and
   `app/src/test/shell/*_test.sh` via `sh`. Support Hub check:
   `python3 scripts/verify_support_hub.py`.
@@ -464,7 +483,10 @@ layer, no gradients/shadows.
 
 ## 8. Approved In-App Updater (Option A + guardrails)
 
-Locked by owner 2026-12-24. No updater implementation yet.
+Locked by owner 2026-12-24. Implemented as U1-U5 in commits `3cb8d22`,
+`60315af`, `0baa84f`, `80a78d6`; see `docs/updater.md` for release process,
+security rules and CI evidence (run `51611038483` green, releases
+`stable-26000223` + `nightly` published).
 
 - Channels: Stable = official non-prerelease GitHub Releases
   (`GET /repos/omersusin/Geckorium/releases/latest`, excludes drafts and

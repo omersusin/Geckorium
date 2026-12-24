@@ -176,5 +176,11 @@ python3 scripts/verify_support_hub.py
 - `app/src/test/shell/updater_release_test.sh` checks versionCode/tag/asset
   naming, `SHA256SUMS.txt` generation, trusted-ref rejection and workflow
   hooks.
-- Device acceptance (install a published signed update over an existing build,
-  verify channel switch/appearance) remains a manual follow-up after CI green.
+- CI verification 2026-12-24: run `51611038483` on `80a78d6` is green
+  (`test`, `build`, `publish` jobs); Stable release `stable-26000223`
+  (non-prerelease, latest) and rolling pre-release `nightly` are published
+  with matching checksum/digest assets; downloaded APK badging confirms
+  `com.omersusin.geckorium`, versionName `3.0.0`, versionCode `26000223`, and
+  F-Droid artifact build shows `26000000` with no install permissions or
+  updater components. Device acceptance of an actual published signed upgrade
+  and channel switch remains manual follow-up.

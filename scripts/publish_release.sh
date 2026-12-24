@@ -74,11 +74,25 @@ command -v gh >/dev/null 2>&1 || fail "gh CLI is required"
 [ -n "${GH_TOKEN:-${GITHUB_TOKEN:-}}" ] || fail "GitHub token is required"
 
 # Immutable releases forbid replacing rolling nightly assets/tags. We require
-# immutable releases to be disabled before publishing anything.
-IMMUTABLE=$(gh api "repos/$REPO/immutable-releases" --jq '.enabled' 2>/dev/null) \
-    || fail "could not read immutable-releases setting"
-[ "$IMMUTABLE" = "false" ] \
-    || fail "immutable releases are enabled; rolling nightly publishing is incompatible"
+# immutable releases to be disabled before publishing anything. The workflow
+# GITHUB_TOKEN usually cannot read repository administration settings, so an
+# inaccessible setting is noted and the owner-verified disabled state is used;
+# if immutable releases are actually enabled, the rolling release replacement
+# below fails safely instead of publishing broken metadata.
+IMMUTABLE=""
+if ! IMMUTABLE=$(gh api "repos/$REPO/immutable-releases" --jq '.enabled' 2>&1); then
+    if printf '%s' "$IMMUTABLE" | grep -qiE '403|404|forbidden|not found|not accessible|requires authentication'; then
+        printf 'publish_release: immutable-releases setting is not readable by this token; continuing with owner-verified disabled state\n' >&2
+        IMMUTABLE="unknown"
+    else
+        fail "could not read immutable-releases setting"
+    fi
+fi
+case "$IMMUTABLE" in
+    false|unknown) ;;
+    true) fail "immutable releases are enabled; rolling nightly publishing is incompatible" ;;
+    *) fail "unexpected immutable-releases value '$IMMUTABLE'" ;;
+esac
 
 NOTES_FILE="$STAGE/release-notes.md"
 {

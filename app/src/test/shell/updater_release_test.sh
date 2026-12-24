@@ -116,6 +116,46 @@ else
     pass "publish rejects missing APK"
 fi
 
+# Stub gh to exercise immutable-release gating and release creation calls.
+STUB="$TMP/bin"
+mkdir -p "$STUB"
+cat > "$STUB/gh" <<'GH'
+#!/bin/sh
+if [ "${1:-}" = "api" ]; then
+    printf '%s\n' "${IMMUTABLE_MOCK:-false}"
+    exit 0
+fi
+printf '%s\n' "$*" >> "$GH_CALL_LOG"
+if [ "${1:-}" = "release" ] && [ "${2:-}" = "view" ]; then
+    exit 1
+fi
+exit 0
+GH
+chmod +x "$STUB/gh"
+GH_CALL_LOG="$TMP/gh-calls.log"
+: > "$GH_CALL_LOG"
+if env PATH="$STUB:$PATH" GH_CALL_LOG="$GH_CALL_LOG" IMMUTABLE_MOCK=true \
+    GH_TOKEN=test SIGNING_MODE=stable GITHUB_REPOSITORY=omersusin/Geckorium \
+    GITHUB_REF=refs/heads/main GITHUB_EVENT_NAME=push GITHUB_SHA=abc \
+    UPDATER_BUILD_NUMBER=42 PUBLISH_CHANNELS=both APK_PATH="$TMP/app.apk" \
+    sh "$ROOT/scripts/publish_release.sh" >/dev/null 2>&1; then
+    fail "immutable releases enabled did not block publish"
+else
+    pass "publish refuses immutable releases"
+fi
+if env PATH="$STUB:$PATH" GH_CALL_LOG="$GH_CALL_LOG" IMMUTABLE_MOCK=false \
+    GH_TOKEN=test SIGNING_MODE=stable GITHUB_REPOSITORY=omersusin/Geckorium \
+    GITHUB_REF=refs/heads/main GITHUB_EVENT_NAME=push GITHUB_SHA=abc \
+    UPDATER_BUILD_NUMBER=42 PUBLISH_CHANNELS=both APK_PATH="$TMP/app.apk" \
+    sh "$ROOT/scripts/publish_release.sh" >/dev/null 2>&1 \
+    && grep -q 'release create stable-26000042' "$GH_CALL_LOG" \
+    && grep -q 'release create nightly' "$GH_CALL_LOG" \
+    && grep -q -- '--prerelease' "$GH_CALL_LOG"; then
+    pass "publish creates stable release and rolling nightly pre-release"
+else
+    fail "publish release creation calls missing: $(cat "$GH_CALL_LOG" 2>/dev/null)"
+fi
+
 WORKFLOW="$ROOT/.github/workflows/build.yml"
 for needle in \
     "actions/checkout@v7.0.1" \

@@ -27,10 +27,14 @@ includes the updater; the `fdroid` flavor compiles it out completely.
 - `push` publishes both channels; `schedule` publishes Nightly only;
   `workflow_dispatch` accepts `both`, `stable` or `nightly`.
 - **Immutable releases:** verified 2026-12-24 through
-  `GET /repos/omersusin/Geckorium/immutable-releases` that `enabled` is
-  `false`. Rolling Nightly replacement requires immutable releases to stay
-  disabled. `scripts/publish_release.sh` fails closed if the setting is
-  enabled.
+  `GET /repos/omersusin/Geckorium/immutable-releases` with an owner token that
+  `enabled` is `false`. Rolling Nightly replacement requires immutable releases
+  to stay disabled. `scripts/publish_release.sh` queries the setting before
+  publishing and fails closed if it is `true`; the workflow `GITHUB_TOKEN`
+  usually cannot read repository administration settings (403/404), so that
+  specific inaccessible response is logged and the owner-verified disabled
+  state is used, while an immutable-enabled repo makes the rolling release
+  replacement fail safely.
 - Actions use the SP3 verified tags: `actions/checkout@v7.0.1`,
   `actions/setup-java@v6.3.0`, `gradle/actions/setup-gradle@v6.5.0`,
   `actions/upload-artifact@v7.0.2` and `actions/download-artifact@v8.0.2`.

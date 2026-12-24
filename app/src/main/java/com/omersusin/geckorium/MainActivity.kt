@@ -601,7 +601,7 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         ""
                     }
-                    "$header\n$stamp$summary"
+                    return "$header\n$stamp$summary"
                 }
 
                 val successful = entries.filter {

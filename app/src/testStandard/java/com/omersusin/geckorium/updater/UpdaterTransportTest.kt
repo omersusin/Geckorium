@@ -122,7 +122,7 @@ class UpdaterTransportTest {
             ChecksumPolicy.parseSums(sums, "Geckorium-v26000226-universal.apk")
         )
         assertEquals(
-            ChecksumResult.Mismatch,
+            ChecksumResult.MissingSumsEntry,
             ChecksumPolicy.verify(
                 computedHex = "ab".repeat(32),
                 sumsText = sums,

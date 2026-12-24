@@ -54,8 +54,10 @@ import com.omersusin.geckorium.core.FirefoxAccountInspector
 import com.omersusin.geckorium.core.FirefoxAccountState
 import com.omersusin.geckorium.core.InstalledBrowser
 import com.omersusin.geckorium.core.LauncherIcon
+import com.omersusin.geckorium.core.MigrationCacheCleaner
 import com.omersusin.geckorium.core.MigrationOptions
 import com.omersusin.geckorium.core.PackageValidator
+import com.omersusin.geckorium.core.SafeLog
 import com.omersusin.geckorium.core.TrestleImportState
 import com.omersusin.geckorium.core.TrestleImporter
 import com.omersusin.geckorium.core.capability.EngineKind
@@ -241,6 +243,11 @@ class MainActivity : AppCompatActivity() {
         isMigrating = migrationViewModel.isMigrating
         isRestoring =
             migrationViewModel.restore.value is MigrationViewModel.RestoreState.Running
+        if (!isMigrating && !isRestoring) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { MigrationCacheCleaner.cleanup(applicationContext.cacheDir) }
+            }
+        }
 
         setupListeners()
         setupBackNavigation()
@@ -1785,20 +1792,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun appendLogLine(line: String) {
         if (line.isBlank()) return
+        val display = SafeLog.redactLine(line, 600)
         val color = when {
-            line.contains("[ERR]") -> cError
-            line.contains("[WARN]") -> cWarning
-            line.contains("[OK]") -> cSuccess
-            line.contains("PHASE") || line.contains("[INFO]") -> cPrimary
+            display.contains("[ERR]") -> cError
+            display.contains("[WARN]") -> cWarning
+            display.contains("[OK]") -> cSuccess
+            display.contains("PHASE") || display.contains("[INFO]") -> cPrimary
             else -> cOnSurfaceVariant
         }
         val start = logBuilder.length
-        val text = line.take(600)
-        logBuilder.append(text).append('\n')
+        logBuilder.append(display).append('\n')
         logBuilder.setSpan(
             ForegroundColorSpan(color),
             start,
-            start + text.length,
+            start + display.length,
             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
         )
         if (logBuilder.length > 64_000) {
@@ -2051,7 +2058,8 @@ class MainActivity : AppCompatActivity() {
     private fun renderWarnings(warnings: List<String>) {
         val container = b.screenResult.layoutWarnings
         container.removeAllViews()
-        val cleaned = warnings.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val cleaned = warnings.map { SafeLog.redactLine(it.trim(), 500) }
+            .filter { it.isNotBlank() }.distinct()
         val visible = cleaned.isNotEmpty()
         b.screenResult.cardWarnings.visibility = if (visible) View.VISIBLE else View.GONE
         container.visibility = if (visible) View.VISIBLE else View.GONE
@@ -2330,6 +2338,10 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnPruneBackups.setOnClickListener {
             confirmPruneBackups { updateBackups() }
+        }
+        binding.btnClearLogsTemp.isEnabled = !isMigrating && !isRestoring
+        binding.btnClearLogsTemp.setOnClickListener {
+            confirmClearLogsTemp()
         }
 
         dialog.show()
@@ -2835,6 +2847,29 @@ class MainActivity : AppCompatActivity() {
                         else getString(R.string.no_backup)
                     )
                     onDone?.invoke()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmClearLogsTemp() {
+        if (isMigrating || isRestoring || migrationViewModel.isMigrating) {
+            toast(getString(R.string.do_not_close))
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.confirm_clear_logs_temp)
+            .setMessage(R.string.confirm_clear_logs_temp_msg)
+            .setPositiveButton(R.string.clear_logs_temp) { _, _ ->
+                lifecycleScope.launch {
+                    val ok = mover.clearLogsAndTemp()
+                    toast(
+                        getString(
+                            if (ok) R.string.logs_temp_cleared
+                            else R.string.logs_temp_failed
+                        )
+                    )
                 }
             }
             .setNegativeButton(R.string.cancel, null)

@@ -12,6 +12,16 @@ object Privacy {
 
     private val URL_RE = Regex("""(?i)\bhttps?://[^\s"'<>]+""")
 
+    /** Email addresses are personal data even without a URL or key=value. */
+    private val EMAIL_RE = Regex(
+        """(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"""
+    )
+
+    /** Shared-storage paths can contain user folder or file names. */
+    private val STORAGE_PATH_RE = Regex(
+        """(?i)(?:/storage/emulated/\d+|/sdcard)/[^\s"'<>]+"""
+    )
+
     /** Headers or query keys that commonly carry session/auth material. */
     private val SENSITIVE_KEY_RE = Regex(
         "(?i)\\b(sxsrf|sca_esv|ei|ved|usg|gclid|fbclid|token|access_token|" +
@@ -27,6 +37,8 @@ object Privacy {
         out = SENSITIVE_KEY_RE.replace(out) { match ->
             "${match.groupValues[1]}=[redacted]"
         }
+        out = EMAIL_RE.replace(out, "[email]")
+        out = STORAGE_PATH_RE.replace(out, "[path]")
         return out
     }
 

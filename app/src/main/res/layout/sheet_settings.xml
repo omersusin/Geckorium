@@ -430,6 +430,16 @@
             app:iconGravity="textStart"
             app:iconTint="@color/md_error" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnClearLogsTemp"
+            style="@style/Widget.Geckorium.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/settings_clear_logs_temp"
+            app:icon="@drawable/ic_description"
+            app:iconGravity="textStart" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

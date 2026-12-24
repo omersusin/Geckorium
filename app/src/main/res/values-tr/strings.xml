@@ -50,7 +50,7 @@
     <string name="move_bookmarks">Yer imleri ve geçmiş</string>
     <string name="move_bookmarks_desc">Yerler, simgeler ve ziyaret verileri</string>
     <string name="move_site_data">Site oturumları ve çerezler</string>
-    <string name="move_site_data_desc">Google dahil site oturumları korunur; parolalar taşınmaz</string>
+    <string name="move_site_data_desc">Site oturumları korunur; kayıtlı parolalar yalnızca desteklenen Gecko tarayıcıları arasında taşınır</string>
     <string name="move_tabs">Açık sekmeler</string>
     <string name="move_tabs_desc">Kaynak sekme çubuğunu yeniden aç</string>
     <string name="move_extensions">Uzantılar</string>
@@ -227,6 +227,7 @@
     <string name="settings_backups_count">%1$d yedek bulundu</string>
     <string name="settings_delete_backups">Tüm yedekleri sil</string>
     <string name="settings_delete_backups_desc">Yalnızca Geckorium tarafından oluşturulan kopyaları siler.</string>
+    <string name="settings_clear_logs_temp">Günlükleri ve geçici dosyaları temizle</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_version">Sürüm %1$s</string>
     <string name="settings_root_ready">Root hazır</string>
@@ -239,6 +240,11 @@
     <!-- Dialogs -->
     <string name="confirm_delete_backups">Tüm yedekler silinsin mi?</string>
     <string name="confirm_delete_backups_msg">Önceki taşımaları geri alamayacaksınız.</string>
+    <string name="confirm_clear_logs_temp">Günlükler ve geçici dosyalar temizlensin mi?</string>
+    <string name="confirm_clear_logs_temp_msg">Günlükler, raporlar ve geçici çalışma alanı dosyaları silinir. Yedekler korunur.</string>
+    <string name="clear_logs_temp">Temizle</string>
+    <string name="logs_temp_cleared">Günlükler ve geçici dosyalar temizlendi.</string>
+    <string name="logs_temp_failed">Günlükler ve geçici dosyalar temizlenemedi.</string>
     <string name="settings_prune_backups">En yeni 5 kalsın</string>
     <string name="settings_prune_backups_keep">En yeni %1$d kalsın</string>
     <string name="confirm_prune_backups">Eski yedekler silinsin mi?</string>

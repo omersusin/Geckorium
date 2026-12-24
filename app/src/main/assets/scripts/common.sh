@@ -35,14 +35,31 @@ redact_log() {
     sed -E \
         -e 's#https?://[^[:space:]"'"'"']+#[url]#g' \
         -e 's/(sxsrf|sca_esv|ei|ved|usg|gclid|fbclid|token|access_token|refresh_token|id_token|auth|authorization|api_key|apikey|key|secret|password|passwd|session|sessionid|sid|sig|signature|code|email)=[^&[:space:]"'"'"']*/\1=[redacted]/g' \
+        -e 's#[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}#[email]#g' \
+        -e 's#/storage/emulated/[0-9][0-9]*/[^[:space:]"'"'"']*#[path]#g' \
+        -e 's#/sdcard/[^[:space:]"'"'"']*#[path]#g' \
         "$1" 2>/dev/null
 }
 
-# No automatic copy to shared storage. Leaves the log root-private 0600;
-# UI-initiated redacted sharing is an explicit user action in the app.
+redact_log_file() {
+    local file="$1" tmp
+    [ -f "$file" ] || return 0
+    tmp="${file}.redact.$$"
+    if redact_log "$file" > "$tmp" 2>/dev/null && [ -f "$tmp" ]; then
+        if ! mv -f "$tmp" "$file" 2>/dev/null; then
+            rm -f "$tmp" 2>/dev/null || true
+        fi
+    else
+        rm -f "$tmp" 2>/dev/null || true
+    fi
+    chmod 600 "$file" 2>/dev/null || true
+}
+
+# No automatic copy to shared storage. Leaves the log and journal root-private
+# 0600 and redacts URL/token/email/storage-path material on every export path.
 export_log() {
-    [ -f "$LOG_FILE" ] && chmod 600 "$LOG_FILE" 2>/dev/null || true
-    [ -f "$JOURNAL_FILE" ] && chmod 600 "$JOURNAL_FILE" 2>/dev/null || true
+    redact_log_file "$LOG_FILE"
+    redact_log_file "$JOURNAL_FILE"
 }
 
 allocate_backup_dir() {

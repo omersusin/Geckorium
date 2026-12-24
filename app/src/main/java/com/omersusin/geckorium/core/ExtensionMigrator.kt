@@ -73,6 +73,20 @@ internal object ExtensionMigrator {
             get() = name.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "")
     }
 
+    private val CONTROL_CHARS = Regex("[\\u0000-\\u001F\\u007F]+")
+
+    /** Extension manifests are untrusted local files; keep names single-line. */
+    internal fun sanitizeExtensionName(raw: String?, fallback: String): String {
+        fun clean(value: String): String = value
+            .replace(CONTROL_CHARS, " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(160)
+        val name = clean(raw.orEmpty())
+        if (name.isNotEmpty()) return name
+        return clean(fallback).ifEmpty { "Extension" }
+    }
+
     enum class ExtensionAction {
         /** Same-engine copy verified; registration behaves as in the source. */
         COPY,
@@ -196,7 +210,7 @@ internal object ExtensionMigrator {
                 continue
             }
             val rawName = manifest.optString("name", id)
-            val name = resolveChromiumName(idDir, rawName)
+            val name = sanitizeExtensionName(resolveChromiumName(idDir, rawName), id)
             val version = manifest.optString("version", "")
             val dataPaths = chromiumDataPaths(profile.profileDir, id)
             result.add(
@@ -237,10 +251,11 @@ internal object ExtensionMigrator {
                         continue
                     }
                     val locale = addon.optJSONObject("defaultLocale")
-                    val name = locale?.optString("name")
+                    val rawName = locale?.optString("name")
                         ?.takeIf { it.isNotBlank() }
                         ?: addon.optString("name").takeIf { it.isNotBlank() }
                         ?: id
+                    val name = sanitizeExtensionName(rawName, id)
                     val path = addon.optString("path").takeIf { it.isNotBlank() }
                     val active = addon.optBoolean("active", true)
                     if (!seen.add(id)) {
@@ -289,7 +304,7 @@ internal object ExtensionMigrator {
                 result.add(
                     Extension(
                         id = id,
-                        name = id,
+                        name = sanitizeExtensionName(id, "Extension"),
                         version = "",
                         engine = BrowserType.GECKO,
                         packagePath = path,

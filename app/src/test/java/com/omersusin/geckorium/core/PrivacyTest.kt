@@ -32,4 +32,12 @@ class PrivacyTest {
     fun leavesPlainTextAlone() {
         assertEquals("Copied places.sqlite", Privacy.redact("Copied places.sqlite"))
     }
+
+    @Test
+    fun masksEmailsAndSharedStoragePaths() {
+        val out = Privacy.redact(
+            "Contact admin@example.com or open /storage/emulated/0/Download/secret.txt"
+        )
+        assertEquals("Contact [email] or open [path]", out)
+    }
 }

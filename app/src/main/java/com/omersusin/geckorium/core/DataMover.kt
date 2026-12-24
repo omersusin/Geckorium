@@ -236,16 +236,17 @@ class DataMover(private val context: Context) {
             }
 
             val handleLogLine: suspend (String) -> Unit = { line ->
-                logLines.add(line)
+                val safeLine = SafeLog.redactLine(line, 2000)
+                logLines.add(safeLine)
                 if (logLines.size > 10_000) logLines.subList(0, 2_000).clear()
-                val phaseMatch = Regex("""PHASE\s+(\d+):\s*(.*)""").find(line)
+                val phaseMatch = Regex("""PHASE\s+(\d+):\s*(.*)""").find(safeLine)
                 if (phaseMatch != null) {
                     phase = phaseMatch.groupValues[1].toIntOrNull() ?: phase
                     phaseName = phaseMatch.groupValues[2].trim()
                 }
-                emitProgress(onProgress, phase, phaseName, line, progressPct(phase, engine))
-                if ("[WARN]" in line) warnings.add(line.substringAfter("[WARN]").trim())
-                if ("[ERR]" in line) errors.add(line.substringAfter("[ERR]").trim())
+                emitProgress(onProgress, phase, phaseName, safeLine, progressPct(phase, engine))
+                if ("[WARN]" in safeLine) warnings.add(safeLine.substringAfter("[WARN]").trim())
+                if ("[ERR]" in safeLine) errors.add(safeLine.substringAfter("[ERR]").trim())
             }
 
             val exitCode = RootHelper.execStreaming(
@@ -365,6 +366,36 @@ class DataMover(private val context: Context) {
             }
             count
         } catch (_: Exception) { 0 }
+    }
+
+    /**
+     * Explicit Settings cleanup: remove logs, reports and temporary workspace
+     * files while preserving every backup_* directory. Never called while a
+     * transfer or restore is active.
+     */
+    suspend fun clearLogsAndTemp(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val d = BrowserPaths.q(WORK_DIR)
+            val cmd = buildString {
+                append("d=$d; ")
+                append("[ -d \"\$d\" ] || { echo __CLEAR_OK__; exit 0; }; ")
+                append("for f in \"\$d\"/migration.log \"\$d\"/journal.tsv ")
+                append("\"\$d\"/journal_interrupted_*.tsv \"\$d\"/gecko_merge_pending.tsv ")
+                append("\"\$d\"/extension_selection.tsv \"\$d\"/cancel_requested ")
+                append("\"\$d\"/.protocol_error \"\$d\"/.manifest_payload.* ")
+                append("\"\$d\"/open_tabs_*.txt \"\$d\"/extension_report_* ")
+                append("\"\$d\"/extension_bridge_* \"\$d\"/extension_data_*.tar.gz; do ")
+                append("[ -e \"\$f\" ] && rm -rf \"\$f\" 2>/dev/null || true; done; ")
+                append("for dir in \"\$d\"/prechange_* \"\$d\"/scripts; do ")
+                append("[ -e \"\$dir\" ] && rm -rf \"\$dir\" 2>/dev/null || true; done; ")
+                append("echo __CLEAR_OK__")
+            }
+            val result = RootHelper.exec(cmd)
+            MigrationCacheCleaner.cleanup(context.cacheDir)
+            result.success && result.stdout.contains("__CLEAR_OK__")
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /**
@@ -967,11 +998,9 @@ class DataMover(private val context: Context) {
     }
 
     private suspend fun logMergeLine(line: String) {
-        val safe = line.replace('\n', ' ').replace('\r', ' ')
+        val safe = SafeLog.redactLine(line, 600)
         android.util.Log.i("Geckorium", safe)
-        RootHelper.exec(
-            "printf '%s\\n' ${BrowserPaths.q(safe)} >> ${BrowserPaths.q(LOG_FILE)} 2>/dev/null || true"
-        )
+        SafeLog.appendCommand(LOG_FILE, line)?.let { RootHelper.exec(it) }
     }
 
     private suspend fun copyDbToCache(source: String, dest: String, ownerUid: Int): Boolean {

@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.omersusin.geckorium.core.DataMover
 import com.omersusin.geckorium.core.MigrationOptions
+import com.omersusin.geckorium.core.SafeLog
 import com.omersusin.geckorium.model.MigrationResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -129,7 +130,7 @@ class MigrationViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun appendProgress(progress: MigrationResult.Progress) {
         val current = _migration.value as? MigrationState.Running ?: return
-        val detail = progress.detail.trim().take(600)
+        val detail = SafeLog.redactLine(progress.detail.trim(), 600)
         if (detail.isNotBlank()) {
             logLines.add(detail)
             trimLog()
@@ -174,7 +175,7 @@ class MigrationViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 val ok = try {
                     mover.rollback(backupPath) { line ->
-                        val safe = line.trim().take(600)
+                        val safe = SafeLog.redactLine(line.trim(), 600)
                         if (safe.isNotBlank()) {
                             restoreLines.add(safe)
                             if (restoreLines.size > MAX_LOG_LINES) {

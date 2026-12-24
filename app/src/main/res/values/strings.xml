@@ -50,7 +50,7 @@
     <string name="move_bookmarks">Bookmarks &amp; history</string>
     <string name="move_bookmarks_desc">Places, favicons and visit data</string>
     <string name="move_site_data">Website sessions &amp; cookies</string>
-    <string name="move_site_data_desc">Google and other website logins are kept; passwords are not copied</string>
+    <string name="move_site_data_desc">Site sessions are kept; saved passwords are copied only between supported Gecko browsers</string>
     <string name="move_tabs">Open tabs</string>
     <string name="move_tabs_desc">Reopen the source tab tray</string>
     <string name="move_extensions">Extensions</string>
@@ -227,6 +227,7 @@
     <string name="settings_backups_count">%1$d backup(s) found</string>
     <string name="settings_delete_backups">Delete all backups</string>
     <string name="settings_delete_backups_desc">This only removes copies made by Geckorium.</string>
+    <string name="settings_clear_logs_temp">Clear logs and temp files</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_root_ready">Root ready</string>
@@ -239,6 +240,11 @@
     <!-- Dialogs -->
     <string name="confirm_delete_backups">Delete all backups?</string>
     <string name="confirm_delete_backups_msg">You will not be able to roll back previous migrations.</string>
+    <string name="confirm_clear_logs_temp">Clear logs and temporary files?</string>
+    <string name="confirm_clear_logs_temp_msg">Logs, reports and temporary workspace files will be deleted. Backups are kept.</string>
+    <string name="clear_logs_temp">Clear</string>
+    <string name="logs_temp_cleared">Logs and temporary files cleared.</string>
+    <string name="logs_temp_failed">Could not clear logs and temporary files.</string>
     <string name="settings_prune_backups">Keep newest 5</string>
     <string name="settings_prune_backups_keep">Keep newest %1$d</string>
     <string name="confirm_prune_backups">Remove older backups?</string>

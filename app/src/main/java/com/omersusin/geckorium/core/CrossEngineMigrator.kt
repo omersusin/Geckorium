@@ -2295,11 +2295,8 @@ class CrossEngineMigrator(private val context: Context) {
     }
 
     private suspend fun appendLog(message: String) {
-        val safe = message.replace("\r", "")
-        RootHelper.exec(
-            "mkdir -p ${BrowserPaths.q(WORK_DIR)}; " +
-                "cat >> ${BrowserPaths.q(LOG_FILE)} <<'CE_LOG'\n$safe\nCE_LOG"
-        )
+        val command = SafeLog.appendCommand(LOG_FILE, message) ?: return
+        RootHelper.exec(command)
     }
 
     private fun cleanupCache() {

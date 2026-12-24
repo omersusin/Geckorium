@@ -152,6 +152,19 @@ class ExtensionMigratorTest {
     }
 
     @Test
+    fun sanitizesControlCharactersInExtensionNames() {
+        val name = ExtensionMigrator.sanitizeExtensionName(
+            "Safe\nCE_LOG\tExtension\u0007",
+            "fallback"
+        )
+        assertEquals("Safe CE_LOG Extension", name)
+        assertFalse(name.contains('\n'))
+        assertFalse(name.contains('\u0007'))
+        assertEquals("fallback", ExtensionMigrator.sanitizeExtensionName("\n\t", "fallback"))
+        assertEquals("Extension", ExtensionMigrator.sanitizeExtensionName(null, "\u0000"))
+    }
+
+    @Test
     fun perExtensionSelectionFiltersDecisionsAndReport() {
         val source = listOf(
             extension("keep", "Keep Me"),

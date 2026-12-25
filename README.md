@@ -9,6 +9,27 @@ extensions, settings and supported account state between installed Android
 browsers. Geckorium is local-first: browser data moves directly on the device,
 with no cloud upload, account or tracking.
 
+## What's new in Geckorium Next
+
+- **Four-tab shell:** Home, Transfer, History and Settings, with a bottom bar on
+  phones and a navigation rail on wider screens.
+- **One transfer engine for every pair:** merged history, bookmarks, tabs,
+  cookies, passwords, addresses, extensions, settings and supported account
+  state, with a verified target backup and rollback.
+- **Safer by construction:** private working copies, atomic swaps, journal
+  recovery, root-command encoding, redacted logs, SELinux relabelling,
+  64-bit backup accounting and legacy backup preservation.
+- **In-code design kit:** 24 morphing Material shapes, mineral tones, selectable
+  accents or wallpaper colours, pure-black theme, haptic levels and
+  reduced-motion support.
+- **New data paths:** password CSV bridge for Google Password Manager targets,
+  same-engine browser settings and extension store lists built from bundled ID
+  data without online extension searches.
+
+See [docs/features.md](docs/features.md) for the full feature list,
+[docs/audit-report.md](docs/audit-report.md) for the audit evidence and
+[docs/gap-list.md](docs/gap-list.md) for remaining device checks.
+
 ## In-app updater
 
 Standard GitHub builds include an optional in-app updater in **Settings ->
@@ -130,10 +151,22 @@ Preview screenshots from the 2026-12-25 emulator kit are in
 document the new four-tab shell on the emulator and are not final device
 acceptance evidence.
 
+![Geckorium Next overview](docs/design/preview/overview.png)
+
+| Home | Transfer | Run |
+| --- | --- | --- |
+| <img src="docs/design/preview/home.png" width="240" alt="Home screen"> | <img src="docs/design/preview/transfer.png" width="240" alt="Transfer screen"> | <img src="docs/design/preview/transfer2.png" width="240" alt="Transfer run screen"> |
+
+| History | Settings |
+| --- | --- |
+| <img src="docs/design/preview/history.png" width="240" alt="History screen"> | <img src="docs/design/preview/settings.png" width="240" alt="Settings screen"> |
+
 ## Installation and migrating from Trestle
 
 1. Install the signed Geckorium APK. If you already have Geckorium installed,
-   keep the same signing key so the update installs over it.
+   keep the same signing key so the update installs over it and keeps app data.
+   Standard GitHub builds also offer **Settings -> Updates** for signed Nightly
+   and Stable updates.
 2. Old Trestle (`com.browserrelay.app`) may remain installed. Geckorium does
    not uninstall it.
 3. Open Geckorium, grant root or Shizuku root access, then open **Settings**.
@@ -175,6 +208,20 @@ acceptance evidence.
 Read [PRIVACY.md](PRIVACY.md) for permissions, storage, network destinations
 and deletion details, and [docs/no-root.md](docs/no-root.md) for non-root
 alternatives.
+
+## Project documentation
+
+- [docs/features.md](docs/features.md): current feature and transfer matrix.
+- [docs/audit-report.md](docs/audit-report.md): implementation audit and CI
+  evidence.
+- [docs/gap-list.md](docs/gap-list.md): remaining device/runtime gaps.
+- [docs/task-cards.md](docs/task-cards.md): device validation task cards.
+- [docs/design/next-design-guide.md](docs/design/next-design-guide.md):
+  four-tab shell and design-kit guide with preview gallery.
+- [docs/design/design-system.md](docs/design/design-system.md): approved
+  Mineral visual foundation.
+- [docs/updater.md](docs/updater.md): updater channels, signing and releases.
+- [docs/no-root.md](docs/no-root.md): non-root fallback workflows.
 
 ## Build from source
 
@@ -269,7 +316,8 @@ reset that choice.
 
 - AndroidX Core KTX 1.13.1, AppCompat 1.7.0, RecyclerView 1.3.2, CardView 1.0.0
   and Lifecycle 2.8.2 (Apache-2.0).
-- Material Components for Android 1.13.0 (Apache-2.0).
+- Material Components for Android 1.13.0, Material Symbols/Shapes
+  (Apache-2.0).
 - Kotlin 1.9.22 and kotlinx-coroutines-android 1.8.1 (Apache-2.0).
 - Shizuku API and Provider 13.1.5 (Apache-2.0).
 - org.iq80 LevelDB 0.9 and Snappy 0.4 (Apache-2.0).

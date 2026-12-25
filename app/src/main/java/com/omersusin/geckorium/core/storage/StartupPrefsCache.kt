@@ -39,7 +39,38 @@ class StartupPrefsCache(context: Context) {
         prefs.getBoolean(KEY_NOTIFICATION_PROMPTED, false)
 
     fun setNotificationPermissionPrompted() {
-        prefs.edit().putBoolean(KEY_NOTIFICATION_PROMPTED, true).apply()
+        // This flag must survive a process kill while the permission dialog is shown.
+        prefs.edit().putBoolean(KEY_NOTIFICATION_PROMPTED, true).commit()
+    }
+
+    /**
+     * A transfer waiting for the notification permission result. Older than
+     * [PENDING_MAX_AGE_MS] is stale and discarded instead of starting later.
+     */
+    fun pendingTransfer(
+        nowMillis: Long = System.currentTimeMillis(),
+        maxAgeMillis: Long = PENDING_MAX_AGE_MS
+    ): String? {
+        val raw = prefs.getString(KEY_PENDING_TRANSFER, null) ?: return null
+        val writtenAt = prefs.getLong(KEY_PENDING_TRANSFER_AT, 0L)
+        if (writtenAt <= 0L || nowMillis - writtenAt > maxAgeMillis || writtenAt > nowMillis + 60_000L) {
+            setPendingTransfer(null)
+            return null
+        }
+        return raw
+    }
+
+    fun setPendingTransfer(value: String?, nowMillis: Long = System.currentTimeMillis()) {
+        val editor = prefs.edit()
+        if (value == null) {
+            editor.remove(KEY_PENDING_TRANSFER)
+            editor.remove(KEY_PENDING_TRANSFER_AT)
+        } else {
+            editor.putString(KEY_PENDING_TRANSFER, value)
+            editor.putLong(KEY_PENDING_TRANSFER_AT, nowMillis)
+        }
+        // A permission grant can kill the process immediately after this write.
+        editor.commit()
     }
 
     fun legacyThemeFallback(legacyPrefs: SharedPreferences): Int? =
@@ -50,6 +81,9 @@ class StartupPrefsCache(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LANGUAGE_TAG = "language_tag"
         private const val KEY_NOTIFICATION_PROMPTED = "notification_permission_prompted"
+        private const val KEY_PENDING_TRANSFER = "pending_transfer"
+        private const val KEY_PENDING_TRANSFER_AT = "pending_transfer_at"
+        private const val PENDING_MAX_AGE_MS = 15L * 60L * 1000L
         private const val KEY_LOOK = "look"
     }
 }

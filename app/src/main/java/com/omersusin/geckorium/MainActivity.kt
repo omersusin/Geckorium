@@ -109,7 +109,10 @@ class MainActivity : AppCompatActivity(), Shell {
             else startPending()
         }
         observe()
-        binding.root.post { syncOverlays() }
+        binding.root.post {
+            syncOverlays()
+            resumePendingTransfer()
+        }
         if (savedInstanceState == null) openWorkFrom(intent)
     }
 
@@ -329,7 +332,7 @@ class MainActivity : AppCompatActivity(), Shell {
     // ------------------------------------------------------------------- work
 
     override fun start(request: TransferRequest) {
-        app.transfers.pending = request
+        app.transfers.rememberPending(request)
         val missing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -351,9 +354,17 @@ class MainActivity : AppCompatActivity(), Shell {
     }
 
     private fun startPending() {
-        val request = app.transfers.pending ?: return
-        app.transfers.pending = null
+        val request = app.transfers.takePending() ?: return
         if (app.transfers.start(request)) openRun() else message(getString(R.string.transfer_busy))
+    }
+
+    /** Continues a request only after the permission is actually granted. */
+    private fun resumePendingTransfer() {
+        if (isFinishing || isDestroyed || !app.transfers.hasPending()) return
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) startPending()
     }
 
     override fun restore(backupPath: String, targetPackage: String) {

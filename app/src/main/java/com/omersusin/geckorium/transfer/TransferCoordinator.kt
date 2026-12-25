@@ -44,8 +44,28 @@ class TransferCoordinator(private val graph: AppGraph) {
     val interrupted: StateFlow<Interrupted?> = _interrupted.asStateFlow()
     private var interruptedChecked = false
 
-    /** Waits here while Android shows the notification permission dialog. */
-    var pending: TransferRequest? = null
+    /** Waits while Android shows the notification permission dialog. */
+    private var pending: TransferRequest? = null
+
+    /** Stores the waiting request in memory and, across permission process death, on disk. */
+    @Synchronized
+    fun rememberPending(request: TransferRequest?) {
+        pending = request
+        graph.startupPrefs.setPendingTransfer(request?.let(TransferRequestCodec::encode))
+    }
+
+    @Synchronized
+    fun hasPending(): Boolean =
+        pending != null || graph.startupPrefs.pendingTransfer() != null
+
+    /** Returns and clears the waiting request exactly once. */
+    @Synchronized
+    fun takePending(): TransferRequest? {
+        val request = pending ?: TransferRequestCodec.decode(graph.startupPrefs.pendingTransfer())
+        pending = null
+        graph.startupPrefs.setPendingTransfer(null)
+        return request
+    }
 
     /** Looks once per process for a transfer that was killed half way. */
     fun checkInterrupted() {

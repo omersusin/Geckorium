@@ -30,7 +30,7 @@ class SafeLogTest {
             val command = SafeLog.appendCommand(log.absolutePath, message)
             assertTrue(command != null)
             assertFalse(command!!.contains("<<"))
-            val process = ProcessBuilder("/bin/sh", "-c", command)
+            val process = ProcessBuilder("sh", "-c", command)
                 .redirectErrorStream(true)
                 .start()
             val exit = process.waitFor()

@@ -44,7 +44,8 @@ class SettingsConsumerTest {
         SettingConsumer.BLACK_THEME to "BLACK_THEME",
         SettingConsumer.START_CONTROL to "START_CONTROL",
         SettingConsumer.CATEGORIES_OFF to "CATEGORIES_OFF",
-        SettingConsumer.KEEP_SCREEN_ON to "KEEP_SCREEN_ON"
+        SettingConsumer.KEEP_SCREEN_ON to "KEEP_SCREEN_ON",
+        SettingConsumer.BACKUP_CHECK to "BACKUP_CHECK"
     )
 
     @Test
@@ -166,6 +167,7 @@ class SettingsConsumerTest {
                 "source_package",
                 "target_package",
                 "backup_retention",
+                "backup_check",
                 "haptic_level",
                 "reduce_motion",
                 "accent",

@@ -110,6 +110,11 @@ android {
         viewBinding = true
         aidl = true
     }
+
+    testOptions {
+        // The LevelDB library frees its buffers with a method that Java 17 locks.
+        unitTests.all { it.jvmArgs("--add-opens=java.base/java.nio=ALL-UNNAMED", "--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED") }
+    }
 }
 
 configurations.all {

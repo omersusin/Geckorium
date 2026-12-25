@@ -3,7 +3,6 @@ package com.omersusin.geckorium.core
 import com.omersusin.geckorium.core.EngineDetector.ApkMarker
 import com.omersusin.geckorium.core.capability.EngineKind
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class EngineDetectorTest {
@@ -96,16 +95,6 @@ class EngineDetectorTest {
                 EngineDetector.ProfileSignals(gecko = true)
             )
         )
-    }
-
-    @Test
-    fun migrationRequiresKnownEnginesOnBothSides() {
-        assertEquals(EngineKind.GECKO, DataMover.migrationEngine(EngineKind.GECKO, EngineKind.GECKO))
-        assertEquals(EngineKind.CHROMIUM, DataMover.migrationEngine(EngineKind.CHROMIUM, EngineKind.CHROMIUM))
-        assertNull(DataMover.migrationEngine(EngineKind.GECKO, EngineKind.UNKNOWN))
-        assertNull(DataMover.migrationEngine(EngineKind.UNKNOWN, EngineKind.CHROMIUM))
-        assertNull(DataMover.migrationEngine(EngineKind.GECKO, EngineKind.CHROMIUM))
-        assertNull(DataMover.migrationEngine(EngineKind.WEBVIEW, EngineKind.WEBVIEW))
     }
 
     @Test

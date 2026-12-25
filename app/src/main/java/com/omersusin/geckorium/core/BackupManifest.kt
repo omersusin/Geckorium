@@ -28,6 +28,8 @@ object BackupManifest {
         "target_original_profile/",
         "target_files/",
         "target_shared_prefs/",
+        "target_databases/",
+        "target_tabs/",
         "target_local_state/"
     )
 

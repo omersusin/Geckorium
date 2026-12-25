@@ -5,6 +5,7 @@ import org.iq80.leveldb.DB
 import org.iq80.leveldb.Options
 import org.iq80.leveldb.impl.Iq80DBFactory
 import java.io.File
+import java.io.IOException
 
 /**
  * LevelDB folders of Chromium. Works on copies.
@@ -25,22 +26,24 @@ object LevelDb {
      * state and half of another one is a state that the website never had.
      * Returns how many websites were added.
      */
-    fun mergeLocalStorage(source: File, target: File): Int = open(source).use { from ->
-        open(target).use { to ->
-            val known = HashSet<String>()
-            to.each { key, _ -> siteOf(key)?.let(known::add) }
-            val added = HashSet<String>()
-            to.createWriteBatch().use { batch ->
-                from.each { key, value ->
-                    val site = siteOf(key) ?: return@each
-                    if (site in known || site.startsWith("chrome")) return@each
-                    batch.put(key, value)
-                    added.add(site)
+    fun mergeLocalStorage(source: File, target: File): Int = guarded {
+        open(source).use { from ->
+            open(target).use { to ->
+                val known = HashSet<String>()
+                to.each { key, _ -> siteOf(key)?.let(known::add) }
+                val added = HashSet<String>()
+                to.createWriteBatch().use { batch ->
+                    from.each { key, value ->
+                        val site = siteOf(key) ?: return@each
+                        if (site in known || site.startsWith("chrome")) return@each
+                        batch.put(key, value)
+                        added.add(site)
+                    }
+                    if (to.get(VERSION) == null) from.get(VERSION)?.let { batch.put(VERSION, it) }
+                    to.write(batch)
                 }
-                if (to.get(VERSION) == null) from.get(VERSION)?.let { batch.put(VERSION, it) }
-                to.write(batch)
+                added.size
             }
-            added.size
         }
     }
 
@@ -50,13 +53,25 @@ object LevelDb {
      * Adds settings of an extension. A setting that the target already has
      * stays as it is. The values are JSON.
      */
-    fun mergeSettings(target: File, values: Map<String, String>): Merge = open(target).use { db ->
-        val missing = values.filterKeys { db.get(it.toByteArray()) == null }
-        db.createWriteBatch().use { batch ->
-            for ((name, json) in missing) batch.put(name.toByteArray(), json.toByteArray())
-            db.write(batch)
+    fun mergeSettings(target: File, values: Map<String, String>): Merge = guarded {
+        open(target).use { db ->
+            val missing = values.filterKeys { db.get(it.toByteArray()) == null }
+            db.createWriteBatch().use { batch ->
+                for ((name, json) in missing) batch.put(name.toByteArray(), json.toByteArray())
+                db.write(batch)
+            }
+            Merge(missing.size, values.size - missing.size)
         }
-        Merge(missing.size, values.size - missing.size)
+    }
+
+    /**
+     * The library reaches into java.nio (DirectByteBuffer.cleaner), which a
+     * future Android may lock. That must cost one step and not the transfer.
+     */
+    private inline fun <T> guarded(work: () -> T): T = try {
+        work()
+    } catch (e: LinkageError) {
+        throw IOException("LevelDB does not work on this phone", e)
     }
 
     private val VERSION = "VERSION".toByteArray()

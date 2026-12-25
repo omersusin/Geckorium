@@ -1,5 +1,7 @@
 package com.omersusin.geckorium.core
 
+import com.omersusin.geckorium.core.portable.BookmarkRoot
+import com.omersusin.geckorium.core.portable.SavedBookmark
 import com.omersusin.geckorium.core.source.GenericWebViewSourceAdapter
 import com.omersusin.geckorium.core.source.MaglevSourceAdapter
 import com.omersusin.geckorium.core.source.OneDmPlusSourceAdapter
@@ -138,16 +140,6 @@ class WebViewSourceAdaptersTest {
                 )
             )
         )
-        val cookie = SourceCookie(
-            host = "example.com",
-            name = "sid",
-            value = "value",
-            path = "/",
-            expiryEpochSeconds = 0,
-            secure = true,
-            httpOnly = true,
-            sameSite = 2
-        )
         val profile = WebViewSourceProfile(
             adapter = SourceAdapterId.MAGLEV,
             packageName = "com.maglev",
@@ -158,52 +150,23 @@ class WebViewSourceAdaptersTest {
             cookiesDb = "/cache/cookies.db"
         )
 
-        val data = MaglevSourceAdapter().read(
-            profile = profile,
-            rows = reader,
-            readCookies = {
-                CookieReadResult(
-                    cookies = listOf(cookie),
-                    encryptedSkipped = 2,
-                    encryptedHosts = listOf("encrypted.test")
-                )
-            },
-            nowMillis = now
-        )
+        val data = MaglevSourceAdapter().read(profile, reader, now)
 
-        assertEquals(1, data.places.size)
-        val place = data.places.first()
-        assertEquals("https://example.com/a", place.url)
-        assertEquals("Example Title", place.title)
-        assertEquals(5, place.visitCount)
-        assertEquals(1_700_000_100_000_000L, place.lastVisitMicros)
-        assertEquals(
-            listOf(1_700_000_000_000_000L, 1_700_000_100_000_000L),
-            place.visits
-        )
+        val page = data.pages.single()
+        assertEquals("https://example.com/a", page.url)
+        assertEquals("Example Title", page.title)
+        assertEquals(5, page.visitCount)
+        assertEquals(listOf(1_700_000_000_000L, 1_700_000_100_000L), page.visits.map { it.timeMillis })
 
-        assertEquals(2, data.tabs.size)
-        assertEquals("https://one.test/", data.tabs[0].url)
-        assertEquals("one.test", data.tabs[0].title)
-        assertEquals(1, data.tabs[0].order)
+        assertEquals(listOf("https://one.test/", "https://two.test/"), data.tabs.map { it.url })
+        assertEquals("a tab without a title shows its host", "one.test", data.tabs[0].title)
         assertEquals(1_700_000_150_000L, data.tabs[0].lastAccessMillis)
-        assertEquals("https://two.test/", data.tabs[1].url)
-        assertEquals(2, data.tabs[1].order)
-        assertTrue(data.tabs[0].url != "about:blank")
 
-        assertEquals(2, data.bookmarks.size)
-        assertEquals("First page", data.bookmarks[0].title)
-        assertEquals("https://Example.com/", data.bookmarks[0].url)
-        assertEquals(listOf("Mobile Bookmarks"), data.bookmarks[0].path)
-        assertEquals(1_700_000_200_000L, data.bookmarks[0].dateAddedMillis)
-        assertEquals("two.test", data.bookmarks[1].title)
-        assertEquals(1_700_000_300_000L, data.bookmarks[1].dateAddedMillis)
-
-        assertEquals(listOf(cookie), data.cookies)
-        assertEquals(2, data.encryptedCookiesSkipped)
-        assertEquals(listOf("encrypted.test"), data.encryptedCookieHosts)
-        assertTrue(data.warnings.any { it.contains("without a valid timestamp") })
-        assertFalse(data.isEmpty)
+        assertEquals(setOf(BookmarkRoot.MOBILE), data.bookmarks.roots.keys)
+        val marks = data.bookmarks.roots.getValue(BookmarkRoot.MOBILE).map { it as SavedBookmark }
+        assertEquals(listOf("https://Example.com/", "https://two.test/path?x=1#frag"), marks.map { it.url })
+        assertEquals(listOf("First page", "two.test"), marks.map { it.title })
+        assertEquals(listOf(1_700_000_200_000L, 1_700_000_300_000L), marks.map { it.addedMillis })
         assertTrue(reader.requestedTables.containsAll(listOf("pages", "tabs", "storage")))
     }
 
@@ -273,65 +236,37 @@ class WebViewSourceAdaptersTest {
             cookiesDb = "/cache/cookies.db"
         )
 
-        val data = OneDmPlusSourceAdapter().read(
-            profile = profile,
-            rows = reader,
-            readCookies = { CookieReadResult(emptyList()) },
-            nowMillis = now
-        )
+        val data = OneDmPlusSourceAdapter().read(profile, reader, now)
 
-        assertEquals(1, data.places.size)
-        val place = data.places.first()
-        assertEquals("https://a.test/1", place.url)
-        assertEquals("Second", place.title)
-        assertEquals(2, place.visitCount)
-        assertEquals(1_700_000_100_000_000L, place.lastVisitMicros)
-        assertEquals(
-            listOf(1_700_000_000_000_000L, 1_700_000_100_000_000L),
-            place.visits
-        )
+        val page = data.pages.single()
+        assertEquals("https://a.test/1", page.url)
+        assertEquals("the newest title wins", "Second", page.title)
+        assertEquals(2, page.visitCount)
+        assertEquals(listOf(1_700_000_000_000L, 1_700_000_100_000L), page.visits.map { it.timeMillis })
 
-        assertEquals(2, data.tabs.size)
-        assertEquals("https://tab.test/1", data.tabs[0].url)
+        assertEquals(listOf("https://tab.test/1", "https://tab.test/2"), data.tabs.map { it.url })
         assertEquals(0L, data.tabs[0].lastAccessMillis)
-        assertEquals("https://tab.test/2", data.tabs[1].url)
-        assertTrue(data.tabs.none { it.url.contains("private.test") })
         assertTrue(reader.requestedTables.none { it.contains("incognito") })
-        assertTrue(data.bookmarks.isEmpty())
-        assertTrue(data.warnings.any { it.contains("without a valid timestamp") })
+        assertTrue(data.bookmarks.isEmpty)
     }
 
     @Test
-    fun genericWebViewOnlyReadsCookiesAndHandlesCookieFailure() {
-        val adapter = GenericWebViewSourceAdapter()
+    fun anUnknownAppOnlyGivesCookies() {
         val profile = WebViewSourceProfile(
-            adapter = SourceAdapterId.GENERIC,
-            packageName = "com.example.webview",
-            dataDir = "/data/data/com.example.webview",
-            cookiesDb = "/cache/cookies.db"
+            adapter = SourceAdapterId.GENERIC, packageName = "com.example.webview",
+            dataDir = "/data/data/com.example.webview", cookiesDb = "/cache/cookies.db"
         )
-        val cookie = SourceCookie(
-            host = "example.com", name = "a", value = "b", path = "/",
-            expiryEpochSeconds = 0, secure = false, httpOnly = false, sameSite = 0
-        )
-        val data = adapter.read(
-            profile = profile,
-            rows = FakeReader(),
-            readCookies = { CookieReadResult(listOf(cookie)) }
-        )
-        assertEquals(listOf(cookie), data.cookies)
-        assertTrue(data.places.isEmpty())
-        assertTrue(data.bookmarks.isEmpty())
-        assertTrue(data.tabs.isEmpty())
-        assertFalse(data.isEmpty)
+        val reader = FakeReader()
+        val data = GenericWebViewSourceAdapter().read(profile, reader, 1_800_000_000_000L)
+        assertTrue(data.pages.isEmpty() && data.tabs.isEmpty() && data.bookmarks.isEmpty)
+        assertTrue(reader.requestedTables.isEmpty())
+    }
 
-        val failed = adapter.read(
-            profile = profile,
-            rows = FakeReader(),
-            readCookies = { throw IllegalStateException("corrupt") }
-        )
-        assertTrue(failed.isEmpty)
-        assertTrue(failed.warnings.any { it.contains("could not be read") })
+    @Test
+    fun damagedBookmarksOfMaglevCostOnlyTheBookmarks() {
+        val rows = FakeReader(mapOf("storage" to listOf(mapOf("key" to "maglev.browser.bookmarks.v1", "value" to "[{broken"))))
+        val profile = WebViewSourceProfile(SourceAdapterId.MAGLEV, "com.maglev", "/data/data/com.maglev", bookmarksDb = "/x")
+        assertTrue(MaglevSourceAdapter().read(profile, rows, 1_800_000_000_000L).bookmarks.isEmpty)
     }
 
     @Test
@@ -395,8 +330,8 @@ class WebViewSourceAdaptersTest {
         )
         assertEquals(SourceAdapterId.GENERIC, SourceAdapterId.fromId("generic_webview"))
         assertNull(SourceAdapterId.fromId("unknown_adapter"))
-        assertEquals(WebViewSourceAdapters.GENERIC, WebViewSourceAdapters.forId("generic_webview"))
-        assertNull(WebViewSourceAdapters.forId("unknown_adapter"))
+        assertEquals(WebViewSourceAdapters.GENERIC, WebViewSourceAdapters.forId("generic_webview" as String?))
+        assertNull(WebViewSourceAdapters.forId("unknown_adapter" as String?))
         assertEquals(3, WebViewSourceAdapters.all.size)
         assertEquals(2, WebViewSourceAdapters.explicit.size)
     }

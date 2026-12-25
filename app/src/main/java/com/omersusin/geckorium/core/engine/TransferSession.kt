@@ -101,7 +101,8 @@ internal class TransferSession(
             throw e
         } catch (e: TransferCancelled) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Also a full memory or a missing class. The target must not stay half done.
             show("[ERR] ${categories.joinToString { it.name }}: ${e.javaClass.simpleName}")
             categories.forEach { ledger.failed(it, e.javaClass.simpleName) }
             note(onError, label)
@@ -123,7 +124,7 @@ internal class TransferSession(
         // The app itself is shutting the work down. The target comes first.
         withContext(NonCancellable) { stopped() }
         throw e
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         workspace.log("[ERR] ${e.stackTraceToString().take(1_500)}")
         withContext(NonCancellable) {
             failed(CoreMessages.text(CoreMessageId.GENERIC_ERROR, e.javaClass.simpleName), e.stackTraceToString().take(1_000))

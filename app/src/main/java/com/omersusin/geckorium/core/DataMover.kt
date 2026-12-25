@@ -97,6 +97,6 @@ class DataMover(
     suspend fun clearLogsAndTemp(): Boolean = withContext(Dispatchers.IO) {
         val result = RootHelper.exec(WorkspaceCleanupPolicy.clearCommand())
         MigrationCacheCleaner.cleanup(context.cacheDir)
-        result.success && result.stdout.contains("__CLEAR_OK__")
+        result.success && result.stdout.contains(WorkspaceCleanupPolicy.CLEARED)
     }
 }

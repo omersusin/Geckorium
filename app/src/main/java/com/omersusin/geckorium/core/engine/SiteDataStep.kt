@@ -17,7 +17,8 @@ import com.omersusin.geckorium.root.RootHelper
  * enough. The formats of the two engines have nothing in common, so this works
  * inside one engine only.
  *
- * Websites that the target already knows stay as they are.
+ * Websites that the target already knows stay as they are. [WebsiteData]
+ * excludes extension and internal origins from website storage.
  */
 internal class SiteDataStep(
     private val session: TransferSession,
@@ -39,7 +40,7 @@ internal class SiteDataStep(
 
     private suspend fun gecko(from: String, to: String): Boolean {
         val known = files.names("$to/$GECKO").toSet()
-        val new = files.names("$from/$GECKO").filter { it.startsWith("http") && it !in known }
+        val new = files.names("$from/$GECKO").filter { WebsiteData.isWebsiteFolder(it) && it !in known }
         val done = copy("$from/$GECKO", "$to/$GECKO", new)
         if (done && new.isNotEmpty()) QuotaCache.forget(files, to, target.packageName)
         return done
@@ -48,7 +49,7 @@ internal class SiteDataStep(
     private suspend fun chromium(from: ChromiumProfile, to: ChromiumProfile): Boolean {
         val known = files.names("${to.profileDir}/$DATABASES").toSet()
         val new = files.names("${from.profileDir}/$DATABASES").filter { name ->
-            name.startsWith("http") && name.endsWith(DATABASE) && name !in known
+            WebsiteData.isWebsiteFolder(name) && name.endsWith(DATABASE) && name !in known
         }
         // Big values of a database are in a second folder with nearly the same name.
         val blobs = files.names("${from.profileDir}/$DATABASES").filter { it.removeSuffix(BLOBS) + DATABASE in new }

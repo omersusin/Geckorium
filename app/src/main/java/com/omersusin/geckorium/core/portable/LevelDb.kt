@@ -35,7 +35,7 @@ object LevelDb {
                 to.createWriteBatch().use { batch ->
                     from.each { key, value ->
                         val site = siteOf(key) ?: return@each
-                        if (site in known || site.startsWith("chrome")) return@each
+                        if (site in known || !WebsiteData.isWebsiteOrigin(site)) return@each
                         batch.put(key, value)
                         added.add(site)
                     }
@@ -88,4 +88,22 @@ object LevelDb {
         rows.seekToFirst()
         while (rows.hasNext()) rows.next().let { block(it.key, it.value) }
     }
+}
+
+/**
+ * Website storage only. Extension pages and internal browser origins can use
+ * the same folders and databases, but their data belongs to an extension and
+ * must not travel with ordinary website data, especially not when the user
+ * left that extension out of the transfer.
+ */
+internal object WebsiteData {
+
+    /** Keys in Chromium's Local Storage LevelDB hold a full origin as their site. */
+    fun isWebsiteOrigin(site: String): Boolean =
+        site.startsWith("http://") || site.startsWith("https://")
+
+    /** Folder names in Firefox storage/default and Chromium IndexedDB. */
+    fun isWebsiteFolder(name: String): Boolean =
+        name.startsWith("http+++") || name.startsWith("https+++") ||
+            name.startsWith("http_") || name.startsWith("https_")
 }

@@ -3,6 +3,7 @@ package com.omersusin.geckorium.core.portable
 import org.iq80.snappy.Snappy
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -36,7 +37,9 @@ class SiteStorageTest {
         val source = db(
             "source", "VERSION" to "1", "META:https://a.example" to "m", "_https://a.example\u0000\u0001k" to "from source",
             "META:https://b.example" to "m", "METAACCESS:https://b.example" to "t", "_https://b.example\u0000\u0001k" to "new",
-            "_chrome://settings\u0000\u0001k" to "internal"
+            "_chrome://settings\u0000\u0001k" to "internal",
+            "_chrome-extension://abcdefghijklmnop\u0000\u0001k" to "extension",
+            "_extension://other\u0000\u0001k" to "extension"
         )
         val target = db("target", "META:https://a.example" to "m", "_https://a.example\u0000\u0001own" to "stays")
         assertEquals(1, LevelDb.mergeLocalStorage(source, target))
@@ -47,6 +50,28 @@ class SiteStorageTest {
         assertTrue(now.containsKey("METAACCESS:https://b.example"))
         assertEquals("1", now["VERSION"])
         assertTrue(now.keys.none { it.contains("chrome://") })
+        assertTrue(now.keys.none { it.contains("extension://") })
+    }
+
+    @Test
+    fun websiteFoldersExcludeExtensionAndInternalOrigins() {
+        assertTrue(WebsiteData.isWebsiteFolder("https+++example.com"))
+        assertTrue(WebsiteData.isWebsiteFolder("http+++example.com"))
+        assertTrue(WebsiteData.isWebsiteFolder("https_example.com_0.indexeddb.leveldb"))
+        assertTrue(WebsiteData.isWebsiteFolder("http_example.com_0.indexeddb.leveldb"))
+        assertFalse(WebsiteData.isWebsiteFolder("moz-extension+++d8d20b79-fe64-4a2e-86fd-eea881650abd"))
+        assertFalse(WebsiteData.isWebsiteFolder("chrome-extension_abcdefghijklmnop_0.indexeddb.leveldb"))
+        assertFalse(WebsiteData.isWebsiteFolder("chrome"))
+    }
+
+    @Test
+    fun onlyWebOriginsEnterLocalStorage() {
+        assertTrue(WebsiteData.isWebsiteOrigin("https://example.com"))
+        assertTrue(WebsiteData.isWebsiteOrigin("http://example.com"))
+        assertFalse(WebsiteData.isWebsiteOrigin("chrome-extension://abcdefghijklmnop"))
+        assertFalse(WebsiteData.isWebsiteOrigin("extension://other"))
+        assertFalse(WebsiteData.isWebsiteOrigin("chrome://settings"))
+        assertFalse(WebsiteData.isWebsiteOrigin("moz-extension://uuid"))
     }
 
     @Test

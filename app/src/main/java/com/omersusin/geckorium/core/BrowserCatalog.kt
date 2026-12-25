@@ -88,7 +88,10 @@ object BrowserCatalog {
         Known("com.microsoft.emmx", "Microsoft Edge", EngineKind.CHROMIUM),
         Known("com.opera.browser", "Opera", EngineKind.CHROMIUM),
         Known("com.sec.android.app.sbrowser", "Samsung Internet", EngineKind.CHROMIUM),
-        Known("com.duckduckgo.mobile.android", "DuckDuckGo", EngineKind.CHROMIUM),
+        // DuckDuckGo's Android app renders pages with the system WebView and
+        // keeps its cookies in the WebView store; it is a read-only source, not
+        // a Chromium profile with history or a target.
+        Known("com.duckduckgo.mobile.android", "DuckDuckGo", EngineKind.WEBVIEW),
         Known("com.yandex.browser", "Yandex Browser", EngineKind.CHROMIUM),
         Known("com.mi.globalbrowser", "Mi Browser", EngineKind.CHROMIUM),
         Known("com.uc.browser.en", "UC Browser", EngineKind.CHROMIUM),
@@ -285,7 +288,7 @@ object BrowserCatalog {
 
     private val CHROMIUM_TOKENS = listOf(
         "chrome", "chromium", "cromite", "bromite", "brave", "vivaldi",
-        "edge", "emmx", "opera", "samsung", "sbrowser", "duckduckgo",
+        "edge", "emmx", "opera", "samsung", "sbrowser",
         "yandex", "quark", "uc browser", "uc.browser", "helium",
         "barebrowser", "kiwi", "ecosia", "ghostery", "aloha", "mises",
         "startpage"

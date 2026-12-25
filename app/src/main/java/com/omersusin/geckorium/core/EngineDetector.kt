@@ -26,6 +26,8 @@ object EngineDetector {
         XUL,
         MOZGLUE,
         CHROME,
+        MONOCHROME,
+        CHROMIUM_LINKER,
         WEBVIEW_CHROMIUM
     }
 
@@ -90,7 +92,16 @@ object EngineDetector {
         var chromium = 0
         if (ApkMarker.XUL in markers) gecko += WEIGHT_STRONG_LIB
         if (ApkMarker.MOZGLUE in markers) gecko += WEIGHT_SECONDARY_LIB
+        val chromiumLibrary = ApkMarker.CHROME in markers || ApkMarker.MONOCHROME in markers
         if (ApkMarker.CHROME in markers) chromium += WEIGHT_STRONG_LIB
+        if (ApkMarker.MONOCHROME in markers) chromium += WEIGHT_STRONG_LIB
+        val webViewOnly = ApkMarker.WEBVIEW_CHROMIUM in markers && !chromiumLibrary
+        // Chrome/Chromium browsers using Trichrome or a shared Monochrome
+        // library can keep the engine in a shared APK. Their own APK still
+        // ships Chromium's linker (and a browser web-link intent filter).
+        if (ApkMarker.CHROMIUM_LINKER in markers && !webViewOnly) {
+            chromium += WEIGHT_STRONG_LIB
+        }
         if (profile.gecko) gecko += WEIGHT_PROFILE
         if (profile.chromium) chromium += WEIGHT_PROFILE
 
@@ -103,7 +114,7 @@ object EngineDetector {
         // A WebView provider ships libwebviewchromium.so without the browser
         // profile markers. It is not a browser engine we can migrate, so the
         // marker is deliberately not converted into a Chromium verdict.
-        if (ApkMarker.WEBVIEW_CHROMIUM in markers && gecko == 0 && chromium == 0) {
+        if (webViewOnly && gecko == 0 && chromium == 0) {
             return EngineKind.UNKNOWN
         }
 
@@ -132,8 +143,13 @@ object EngineDetector {
         val apks = buildList {
             if (sourceDir.isNotBlank()) add(sourceDir)
             info.splitSourceDirs?.filter { it.isNotBlank() }?.let(::addAll)
+            info.sharedLibraryFiles?.filter { it.isNotBlank() }?.let(::addAll)
         }.distinct()
         val markers = LinkedHashSet<ApkMarker>()
+        val nativeDir = info.nativeLibraryDir?.takeIf { it.isNotBlank() }?.let(::File)
+        nativeDir?.listFiles()?.forEach { file ->
+            if (file.isFile) markerForLibraryName(file.name)?.let(markers::add)
+        }
         for (apk in apks) {
             scanApk(File(apk), markers)
             if (markers.size == ApkMarker.values().size) break
@@ -155,18 +171,23 @@ object EngineDetector {
                 while (entries.hasMoreElements()) {
                     val name = entries.nextElement().name
                     if (!name.startsWith("lib/") || !name.endsWith(".so")) continue
-                    when {
-                        name.endsWith("/libxul.so") -> out.add(ApkMarker.XUL)
-                        name.endsWith("/libmozglue.so") -> out.add(ApkMarker.MOZGLUE)
-                        name.endsWith("/libchrome.so") -> out.add(ApkMarker.CHROME)
-                        name.endsWith("/libwebviewchromium.so") ->
-                            out.add(ApkMarker.WEBVIEW_CHROMIUM)
-                    }
+                    markerForLibraryName(name.substringAfterLast('/'))?.let(out::add)
                     if (out.size == ApkMarker.values().size) return
                 }
             }
         } catch (_: Exception) {
             // A corrupt or unreadable split just contributes no markers.
         }
+    }
+
+    /** Maps a native library file name to its engine evidence, or null. */
+    internal fun markerForLibraryName(name: String): ApkMarker? = when {
+        name == "libxul.so" -> ApkMarker.XUL
+        name == "libmozglue.so" -> ApkMarker.MOZGLUE
+        name == "libchrome.so" -> ApkMarker.CHROME
+        name == "libwebviewchromium.so" -> ApkMarker.WEBVIEW_CHROMIUM
+        name.startsWith("libmonochrome") && name.endsWith(".so") -> ApkMarker.MONOCHROME
+        name == "libchromium_android_linker.so" -> ApkMarker.CHROMIUM_LINKER
+        else -> null
     }
 }

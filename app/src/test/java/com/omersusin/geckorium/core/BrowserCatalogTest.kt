@@ -77,6 +77,18 @@ class BrowserCatalogTest {
     }
 
     @Test
+    fun duckDuckGoIsAWebViewSourceNotChromium() {
+        assertEquals(
+            EngineKind.WEBVIEW,
+            BrowserCatalog.typeFor("com.duckduckgo.mobile.android", "DuckDuckGo")
+        )
+        assertEquals(
+            EngineKind.UNKNOWN,
+            BrowserCatalog.detectType("com.example.other", "DuckDuckGo")
+        )
+    }
+
+    @Test
     fun nativeEngineDetectionStillAcceptsGeckoAndChromium() {
         assertTrue(
             BrowserCatalog.isSupportedBrowser(

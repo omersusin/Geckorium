@@ -106,5 +106,45 @@ class EngineDetectorTest {
                 setOf(ApkMarker.WEBVIEW_CHROMIUM)
             )
         )
+        assertEquals(
+            EngineKind.UNKNOWN,
+            EngineDetector.score(
+                "app.unknown", "Notes",
+                setOf(ApkMarker.WEBVIEW_CHROMIUM, ApkMarker.CHROMIUM_LINKER)
+            )
+        )
+    }
+
+    @Test
+    fun monochromeAndChromiumLinkerClassifySharedEngineBrowsers() {
+        assertEquals(
+            EngineKind.CHROMIUM,
+            EngineDetector.score("app.unknown", "Notes", setOf(ApkMarker.MONOCHROME))
+        )
+        assertEquals(
+            EngineKind.CHROMIUM,
+            EngineDetector.score("app.unknown", "Notes", setOf(ApkMarker.CHROMIUM_LINKER))
+        )
+        assertEquals(
+            EngineKind.UNKNOWN,
+            EngineDetector.score(
+                "app.unknown", "Notes", setOf(ApkMarker.XUL, ApkMarker.CHROMIUM_LINKER)
+            )
+        )
+    }
+
+    @Test
+    fun nativeLibraryNamesMapToEngineMarkers() {
+        assertEquals(ApkMarker.CHROME, EngineDetector.markerForLibraryName("libchrome.so"))
+        assertEquals(ApkMarker.MONOCHROME, EngineDetector.markerForLibraryName("libmonochrome.so"))
+        assertEquals(ApkMarker.MONOCHROME, EngineDetector.markerForLibraryName("libmonochrome_64.so"))
+        assertEquals(ApkMarker.MONOCHROME, EngineDetector.markerForLibraryName("libmonochrome.cr.so"))
+        assertEquals(
+            ApkMarker.CHROMIUM_LINKER,
+            EngineDetector.markerForLibraryName("libchromium_android_linker.so")
+        )
+        assertEquals(ApkMarker.XUL, EngineDetector.markerForLibraryName("libxul.so"))
+        assertEquals(ApkMarker.WEBVIEW_CHROMIUM, EngineDetector.markerForLibraryName("libwebviewchromium.so"))
+        assertEquals(null, EngineDetector.markerForLibraryName("libother.so"))
     }
 }

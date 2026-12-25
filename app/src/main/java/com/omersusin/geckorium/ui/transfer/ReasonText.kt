@@ -12,18 +12,14 @@ object ReasonText {
     /** Shown under a category that works, but not completely. Null = no limit. */
     fun limit(context: Context, capability: CategoryCapability): String? = when (capability.support) {
         CategorySupport.CATALOG_ONLY -> context.getString(R.string.limit_ext_links)
-        CategorySupport.LIMITED -> when (capability.reason) {
-            CapabilityReason.PLAINTEXT_ONLY -> context.getString(R.string.limit_cookies)
-            CapabilityReason.HMAC_PROTECTED_PREFERENCES -> context.getString(R.string.limit_ext_confirm)
-            else -> null
-        }
+        CategorySupport.LIMITED ->
+            if (capability.reason == CapabilityReason.MAY_NEED_FILE) context.getString(R.string.limit_password_file) else null
         else -> null
     }
 
     /** Why a category cannot move at all. */
     fun impossible(context: Context, capability: CategoryCapability, source: String, target: String): String =
         when (capability.reason) {
-            CapabilityReason.ENCRYPTED_IN_SOURCE -> context.getString(R.string.why_encrypted)
             CapabilityReason.SAME_ENGINE_ONLY -> context.getString(R.string.why_same_engine)
             CapabilityReason.GECKO_ONLY -> context.getString(R.string.why_gecko_only)
             CapabilityReason.NOT_AVAILABLE_IN_SOURCE -> context.getString(R.string.why_not_in_source, source)

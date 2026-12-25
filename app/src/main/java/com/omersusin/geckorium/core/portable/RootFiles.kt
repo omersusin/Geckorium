@@ -113,8 +113,7 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
         val done = RootHelper.exec(
             "chown -R $uid:$uid $stage && chmod 700 $stage && chmod 600 $stage/* && " +
                 "mv -f $stage/* $to/ && rmdir $stage && " +
-                "{ ! command -v restorecon >/dev/null 2>&1 || restorecon -RF $to 2>/dev/null || true; } && " +
-                "echo __PLACED__"
+                "{ ${relabel(to, packageName)}; } && echo __PLACED__"
         )
         if (!done.stdout.contains("__PLACED__")) {
             RootHelper.exec("rm -rf $stage")
@@ -129,7 +128,7 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
         val p = BrowserPaths.q(path)
         return RootHelper.exec(
             "[ -d $p ] || { mkdir -p $p && chown $uid:$uid $p && chmod 700 $p && " +
-                "{ ! command -v restorecon >/dev/null 2>&1 || restorecon -F $p 2>/dev/null || true; }; }"
+                "{ ${relabel(p, packageName)}; }; }"
         ).success
     }
 
@@ -140,6 +139,18 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
     /** File names in a folder of a browser. Empty when the folder is missing. */
     suspend fun names(dir: String): List<String> =
         RootHelper.exec("ls -1 ${BrowserPaths.q(dir)} 2>/dev/null").outputLines.map { it.trim() }
+
+    /**
+     * Shell text that gives a path in the browser's folder the browser's own
+     * SELinux label. Without -D restorecon skips everything below /data/data
+     * and still reports success; then the browser can read the new files but
+     * not write them.
+     */
+    private suspend fun relabel(quotedPath: String, packageName: String): String {
+        val home = BrowserPaths.q(BrowserPaths.dataDir(packageName) ?: "/data/data/$packageName")
+        return "restorecon -DRF $quotedPath >/dev/null 2>&1 || " +
+            "chcon -R \"\$(stat -c %C $home)\" $quotedPath 2>/dev/null || true"
+    }
 
     private suspend fun uid(packageName: String): String? =
         uids[packageName] ?: BrowserPaths.uid(packageName).also { uids[packageName] = it }

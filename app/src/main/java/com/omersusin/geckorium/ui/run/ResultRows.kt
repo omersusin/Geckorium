@@ -5,6 +5,7 @@ import android.widget.TextView
 import androidx.core.view.isVisible
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.core.StepState
+import com.omersusin.geckorium.core.capability.TransferCategory
 import com.omersusin.geckorium.core.storage.HistoryTally
 import com.omersusin.geckorium.ui.kit.CategoryLook
 import com.omersusin.geckorium.ui.kit.GroupLayout
@@ -26,18 +27,22 @@ object ResultRows {
             val look = CategoryLook.of(tally.category) ?: continue
             val failed = tally.state == StepState.FAILED.name
             val skipped = tally.state == StepState.SKIPPED.name
+            // The engine skips extensions only when the store has to deliver them.
+            val fromStore = skipped && tally.category == TransferCategory.EXTENSIONS.name
             val row = RowView(context)
             row.title = context.getString(look.label)
             row.setIcon(
                 look.icon,
                 if (failed) KitShape.SOFT_BOOM else look.shape,
-                if (failed) Tone.DANGER else if (skipped) Tone.NEUTRAL else look.tone
+                if (failed) Tone.DANGER else if (skipped && !fromStore) Tone.NEUTRAL else look.tone
             )
             if (tally.moved >= 0 && !failed) {
                 row.value = context.formatCount(tally.moved)
                 row.text = if (tally.skipped > 0) {
                     context.getString(R.string.step_left, context.formatCount(tally.skipped))
                 } else null
+            } else if (fromStore) {
+                row.text = context.getString(R.string.ext_store)
             } else {
                 row.text = RunText.tally(context, tally.state, tally.moved, tally.skipped, context::formatCount)
             }

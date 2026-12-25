@@ -1,8 +1,6 @@
 package com.omersusin.geckorium.transfer
 
 import com.omersusin.geckorium.core.MigrationOptions
-import com.omersusin.geckorium.core.TransferPlan
-import com.omersusin.geckorium.core.capability.CapabilityReason
 import com.omersusin.geckorium.core.capability.CategoryCapability
 import com.omersusin.geckorium.core.capability.CategorySupport
 import com.omersusin.geckorium.core.capability.TransferCapabilities
@@ -66,8 +64,10 @@ internal data class TransferSetup(
             val pair = pairKey(source.packageName, target.packageName)
             val known = preflight.takeIf { it.key == pair } ?: Preflight()
             val (possible, impossible) = TransferCapabilities
-                .forPair(source.engine, target.engine, target.packageName, source.sourceAdapterId)
-                .partition(::isPossible)
+                .forPair(
+                    source.engine, target.engine, target.packageName, source.sourceAdapterId, known.targetRunsExtensions
+                )
+                .partition { it.support != CategorySupport.UNAVAILABLE }
             val items = possible.map { item(it, pair, selection, known) }
             val block = when {
                 busy -> StartBlock.BUSY
@@ -81,10 +81,6 @@ internal data class TransferSetup(
             return TransferSetup(pair, items, impossible, block)
         }
 
-        /** A target that cannot run extensions gains nothing from copied files. */
-        private fun isPossible(it: CategoryCapability) =
-            it.support != CategorySupport.UNAVAILABLE && it.reason != CapabilityReason.TARGET_HAS_NO_EXTENSION_UI
-
         private fun item(
             capability: CategoryCapability,
             pair: String,
@@ -95,7 +91,8 @@ internal data class TransferSetup(
             val on = category !in selection.off
             return when (category) {
                 TransferCategory.PASSWORDS -> {
-                    val count = known.counts[category] ?: -1
+                    // A Chrome that uses Google Password Manager has at best old ones in its own file.
+                    val count = if (known.passwordsAtGoogle) 0 else known.counts[category] ?: -1
                     SetupItem(capability, selection.passwordsFor == pair, count != 0L, count)
                 }
                 TransferCategory.EXTENSIONS -> {
@@ -112,7 +109,7 @@ internal data class TransferSetup(
                     )
                 }
                 TransferCategory.FIREFOX_ACCOUNT ->
-                    SetupItem(capability, on, available = known.account?.canTransfer == true)
+                    SetupItem(capability, on, available = known.account?.found == true)
                 else -> {
                     val count = known.counts[category] ?: -1
                     SetupItem(capability, on, count != 0L, count)
@@ -126,26 +123,16 @@ internal data class TransferSetup(
             target: BrowserRef,
             setup: TransferSetup,
             selection: Selection,
-            preflight: Preflight
+            preflight: Preflight,
+            checkEveryFile: Boolean = false
         ): TransferRequest {
-            val chosen = setup.items.filter { it.moves }.mapTo(HashSet()) { it.category }
-            val left = if (selection.extensionsFor == setup.pair) selection.leftOut else emptySet()
+            val chosen = setup.items.filter { it.moves }.mapTo(LinkedHashSet()) { it.category }
             val withExtensions = TransferCategory.EXTENSIONS in chosen
-            val options = MigrationOptions(
-                copyFirefoxAccount = TransferCategory.FIREFOX_ACCOUNT in chosen,
-                includeHistory = TransferCategory.HISTORY in chosen,
-                includeBookmarks = TransferCategory.BOOKMARKS in chosen,
-                includeCookies = TransferCategory.COOKIES in chosen,
-                includePasswords = TransferCategory.PASSWORDS in chosen,
-                includeExtensions = withExtensions,
-                includeOpenTabs = TransferCategory.OPEN_TABS in chosen,
-                excludedExtensionIds = if (withExtensions) left else emptySet()
-            )
+            val left = if (withExtensions && selection.extensionsFor == setup.pair) selection.leftOut else emptySet()
             return TransferRequest(
                 source = source,
                 target = target,
-                options = options,
-                categories = TransferPlan.sort(chosen, source.engine, target.engine),
+                options = MigrationOptions(chosen, excludedExtensionIds = left, fullBackupHash = checkEveryFile),
                 extensionDecisions = if (withExtensions) decisions(preflight, left) else emptyList()
             )
         }
@@ -155,8 +142,7 @@ internal data class TransferSetup(
                 HistoryExtensionDecision(
                     extensionId = it.extension.id,
                     name = it.extension.name,
-                    decision = if (it.extension.id in left) LEFT_OUT else it.action.name,
-                    reason = it.reason
+                    decision = if (it.extension.id in left) LEFT_OUT else it.action.name
                 )
             }
 

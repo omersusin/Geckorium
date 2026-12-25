@@ -2,22 +2,29 @@ package com.omersusin.geckorium.ui.transfer
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.net.Uri
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.core.InstalledBrowser
+import com.omersusin.geckorium.core.MigrationOptions
 import com.omersusin.geckorium.core.capability.CategoryCapability
+import com.omersusin.geckorium.core.capability.EngineKind
 import com.omersusin.geckorium.core.capability.TransferCategory
 import com.omersusin.geckorium.core.storage.SettingsSchema
 import com.omersusin.geckorium.databinding.FragmentTransferBinding
 import com.omersusin.geckorium.transfer.AccessState
+import com.omersusin.geckorium.transfer.BrowserRef
+import com.omersusin.geckorium.transfer.PasswordFiles
 import com.omersusin.geckorium.transfer.Preflight
 import com.omersusin.geckorium.transfer.Role
 import com.omersusin.geckorium.transfer.Route
 import com.omersusin.geckorium.transfer.Selection
 import com.omersusin.geckorium.transfer.SetupItem
 import com.omersusin.geckorium.transfer.StartBlock
+import com.omersusin.geckorium.transfer.TransferRequest
 import com.omersusin.geckorium.transfer.TransferSetup
 import com.omersusin.geckorium.transfer.WorkState
 import com.omersusin.geckorium.transfer.toRef
@@ -40,6 +47,7 @@ import com.omersusin.geckorium.ui.picker.BrowserPickerSheet
 import com.omersusin.geckorium.ui.shell.AccessSheet
 import com.omersusin.geckorium.ui.shell.shell
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 /**
  * Chooses what moves and shows everything that matters before the start. All
@@ -62,6 +70,11 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         if (it.resultCode == Activity.RESULT_OK) allowPasswords() else redraw()
     }
 
+    private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        // The view may be gone when Android closed the app behind the picker.
+        if (uri != null) binding.root.post { if (isBound) askAboutFile(uri) }
+    }
+
     override fun onReady(binding: FragmentTransferBinding, first: Boolean) {
         binding.root.insetPadding(top = true, bottom = true)
         binding.transferSource.setAction { BrowserPickerSheet.open(this, Role.SOURCE) }
@@ -69,7 +82,9 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         binding.transferSwap.setOnClickListener { swap() }
         binding.transferStart.setOnClickListener { start() }
         binding.transferSlide.onStart = { start() }
+        binding.transferFileRow.setAction { openPasswordFile() }
         onSheet(KEY_PASSWORDS) { if (it.getBoolean("yes")) confirmOwner() else redraw() }
+        onSheet(KEY_FILE) { if (it.getBoolean("yes")) addFromFile() else graph.passwordFiles.forget() }
 
         val state = combine(
             graph.access.state, graph.browsers.state, graph.selection.state,
@@ -123,6 +138,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         binding.transferWhat.isVisible = m.setup.items.isNotEmpty()
         val changedPair = binding.transferItems.tag != null && binding.transferItems.tag != m.setup.pair
         binding.transferItems.tag = m.setup.pair
+        binding.transferFile.isVisible = m.route.target?.canBeTarget == true
         drawItems(m)
         drawImpossible(m)
         drawChecks(m)
@@ -159,6 +175,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
                 !item.available -> getString(R.string.account_none)
                 else -> m.preflight.account.email?.takeIf { it.isNotBlank() } ?: getString(R.string.account_somebody)
             }
+            item.category == TransferCategory.PASSWORDS && m.preflight.passwordsAtGoogle -> getString(R.string.pwfile_google)
             item.count == 0L -> getString(R.string.cat_none, source)
             item.count > 0 -> look.count(requireContext(), item.count)
             else -> getString(look.hint)
@@ -351,6 +368,53 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         if (pair.isNotEmpty()) graph.selection.allowPasswords(pair)
     }
 
+    // ---- Passwords from a file ----------------------------------------------------
+
+    private fun openPasswordFile() {
+        val m = model ?: return
+        when {
+            graph.transfers.isBusy -> shell.message(getString(R.string.transfer_busy))
+            !m.access.ready -> AccessSheet().open(childFragmentManager)
+            else -> runCatching { pickFile.launch(PASSWORD_FILE_TYPES) }
+                .onFailure { shell.message(getString(R.string.pwfile_empty)) }
+        }
+    }
+
+    private fun askAboutFile(uri: Uri) {
+        val target = model?.route?.target ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val found = graph.passwordFiles.load(requireContext().contentResolver, uri)
+            if (!isBound) return@launch
+            if (found == 0) return@launch shell.message(getString(R.string.pwfile_empty))
+            val count = CategoryLook.of(TransferCategory.PASSWORDS).count(requireContext(), found.toLong())
+            ConfirmSheet.open(
+                this@TransferFragment, KEY_FILE,
+                ConfirmSheet.Spec(
+                    title = getString(R.string.pwfile_ask, count, target.label),
+                    text = getString(R.string.pwfile_ask_text, target.label),
+                    yes = getString(R.string.pwfile_yes),
+                    no = getString(R.string.action_cancel),
+                    icon = R.drawable.sym_key,
+                    shape = KitShape.GEM,
+                    tone = Tone.AMETHYST
+                )
+            )
+        }
+    }
+
+    private fun addFromFile() {
+        val target = model?.route?.target ?: return
+        shell.start(
+            TransferRequest(
+                source = BrowserRef(PasswordFiles.SOURCE, getString(R.string.pwfile_name), EngineKind.UNKNOWN),
+                target = target.toRef(),
+                options = MigrationOptions(
+                    setOf(TransferCategory.PASSWORDS), fullBackupHash = graph.settings.get(SettingsSchema.BACKUP_CHECK)
+                )
+            )
+        )
+    }
+
     private fun swap() {
         val ok = graph.browsers.swap()
         Haptics.play(binding.transferSwap, if (ok) Haptics.Event.SELECT else Haptics.Event.REJECT)
@@ -370,12 +434,19 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
             return
         }
         if (binding.transferStart.isVisible) Haptics.play(binding.transferStart, Haptics.Event.CONFIRM)
-        shell.start(TransferSetup.request(source.toRef(), target.toRef(), m.setup, m.selection, m.preflight))
+        val checkEveryFile = graph.settings.get(SettingsSchema.BACKUP_CHECK)
+        shell.start(TransferSetup.request(source.toRef(), target.toRef(), m.setup, m.selection, m.preflight, checkEveryFile))
         // The Run screen covers this one; make the knob ready for next time.
         binding.transferSlide.postDelayed({ if (isBound) binding.transferSlide.reset() }, 600)
     }
 
     private companion object {
         const val KEY_PASSWORDS = "passwords"
+        const val KEY_FILE = "password_file"
+
+        /** Storage apps disagree about the type of a CSV file. */
+        val PASSWORD_FILE_TYPES = arrayOf(
+            "text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"
+        )
     }
 }

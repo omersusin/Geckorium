@@ -7,8 +7,8 @@ import android.util.Log
 import com.omersusin.geckorium.core.BrowserCatalog
 import com.omersusin.geckorium.core.CoreMessages
 import com.omersusin.geckorium.core.MigrationOptions
-import com.omersusin.geckorium.core.TransferPlan
-import com.omersusin.geckorium.core.capability.TransferCategory
+import com.omersusin.geckorium.core.capability.CategorySupport
+import com.omersusin.geckorium.core.capability.TransferCapabilities
 import com.omersusin.geckorium.graph
 import com.omersusin.geckorium.model.MigrationResult
 import com.omersusin.geckorium.transfer.HistoryRecorder
@@ -61,19 +61,11 @@ class LabReceiver : BroadcastReceiver() {
         val source = find("source", true) ?: return null
         val target = find("target", false) ?: return null
         val names = intent.getStringExtra("items")?.split(',')
-        val chosen = TransferCategory.entries.filter { names == null || it.name in names }
+        val chosen = TransferCapabilities.forPair(source.engine, target.engine, target.packageName, source.sourceAdapterId)
+            .filter { it.support != CategorySupport.UNAVAILABLE }.map { it.category }
+            .filter { names == null || it.name in names }.toSet()
         return TransferRequest(
-            source, target,
-            MigrationOptions(
-                copyFirefoxAccount = TransferCategory.FIREFOX_ACCOUNT in chosen,
-                includeHistory = TransferCategory.HISTORY in chosen,
-                includeBookmarks = TransferCategory.BOOKMARKS in chosen,
-                includeCookies = TransferCategory.COOKIES in chosen,
-                includePasswords = TransferCategory.PASSWORDS in chosen,
-                includeExtensions = TransferCategory.EXTENSIONS in chosen,
-                includeOpenTabs = TransferCategory.OPEN_TABS in chosen
-            ),
-            TransferPlan.sort(chosen, source.engine, target.engine)
+            source, target, MigrationOptions(chosen, fullBackupHash = intent.getBooleanExtra("check", false))
         )
     }
 

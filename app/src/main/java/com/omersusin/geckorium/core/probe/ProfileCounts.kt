@@ -14,7 +14,15 @@ import java.io.DataInputStream
 internal object ProfileCounts {
 
     /** File kinds the probe understands. The names are part of its command line. */
-    enum class Kind { GECKO_PLACES, GECKO_COOKIES, GECKO_LOGINS, GECKO_TABS, CHROMIUM_HISTORY, CHROMIUM_BOOKMARKS, CHROMIUM_COOKIES, CHROMIUM_LOGINS, CHROMIUM_TABS }
+    enum class Kind(
+        /** Set when a browser creates the file only together with the first item. Then no file means none. */
+        val emptyWithoutFile: TransferCategory? = null
+    ) {
+        GECKO_PLACES, GECKO_COOKIES, GECKO_TABS,
+        GECKO_LOGINS(TransferCategory.PASSWORDS),
+        GECKO_ADDRESSES(TransferCategory.ADDRESSES),
+        CHROMIUM_HISTORY, CHROMIUM_BOOKMARKS, CHROMIUM_COOKIES, CHROMIUM_LOGINS, CHROMIUM_ADDRESSES, CHROMIUM_TABS
+    }
 
     /** Counting queries. The first one that works on this schema wins. */
     fun queries(kind: Kind): Map<TransferCategory, List<String>> = when (kind) {
@@ -44,6 +52,17 @@ internal object ProfileCounts {
         )
         Kind.CHROMIUM_LOGINS -> mapOf(
             TransferCategory.PASSWORDS to listOf("SELECT COUNT(*) FROM logins WHERE blacklisted_by_user = 0")
+        )
+        Kind.GECKO_ADDRESSES -> mapOf(
+            TransferCategory.ADDRESSES to listOf("SELECT COUNT(*) FROM addresses_data")
+        )
+        // Three layouts, newest first. See ChromiumAddressStore.
+        Kind.CHROMIUM_ADDRESSES -> mapOf(
+            TransferCategory.ADDRESSES to listOf(
+                "SELECT COUNT(*) FROM addresses",
+                "SELECT COUNT(*) FROM local_addresses",
+                "SELECT COUNT(*) FROM autofill_profiles"
+            )
         )
         Kind.GECKO_TABS, Kind.CHROMIUM_TABS, Kind.CHROMIUM_BOOKMARKS -> emptyMap()
     }

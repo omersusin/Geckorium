@@ -5,6 +5,7 @@ import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.ChromiumCookieStore
 import com.omersusin.geckorium.core.portable.CookieMover
 import com.omersusin.geckorium.core.portable.CookieReadResult
+import com.omersusin.geckorium.core.portable.LoginReadResult
 import com.omersusin.geckorium.core.portable.PlacesMover
 import com.omersusin.geckorium.core.portable.PortableTab
 import com.omersusin.geckorium.core.portable.RootFiles
@@ -34,6 +35,19 @@ internal interface SourceReader {
     suspend fun cookies(): CookieReadResult?
 
     suspend fun tabs(): List<PortableTab>
+
+    /** Passwords that need no unlocking, because they come from a file. */
+    val passwords: LoginReadResult? get() = null
+}
+
+/** A CSV file that another browser or a password manager exported. It holds passwords and nothing else. */
+internal class PasswordFileSource(override val passwords: LoginReadResult) : SourceReader {
+    override val packageName get() = ""
+    override val label get() = ""
+    override val place: BrowserPlace? get() = null
+    override suspend fun places(history: Boolean, bookmarks: Boolean) = SavedPlaces(null, null)
+    override suspend fun cookies(): CookieReadResult? = null
+    override suspend fun tabs(): List<PortableTab> = emptyList()
 }
 
 internal class BrowserSource(override val place: BrowserPlace, private val files: RootFiles) : SourceReader {

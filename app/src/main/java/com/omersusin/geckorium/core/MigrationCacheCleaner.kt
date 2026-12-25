@@ -10,8 +10,11 @@ import java.io.File
  */
 object MigrationCacheCleaner {
 
-    /** The first two belong to this version, the others to earlier ones. */
-    private val STALE_DIRS = listOf(TransferEngine.FOLDER, "scripts", "cross_engine", "trestle_import")
+    /** Folder for the checks before a transfer. */
+    const val PREFLIGHT = "preflight"
+
+    /** The first three belong to this version, the others to earlier ones. */
+    private val STALE_DIRS = listOf(TransferEngine.FOLDER, PREFLIGHT, "scripts", "cross_engine", "trestle_import")
 
     private val STALE_PREFIXES = listOf(
         "gecko_merge_",

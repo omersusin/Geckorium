@@ -1,14 +1,16 @@
 package com.omersusin.geckorium.ui.run
 
 import android.view.View
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.dynamicanimation.animation.DynamicAnimation
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.R as M
 import com.omersusin.geckorium.R
-import com.omersusin.geckorium.core.capability.TransferCategory
+import com.omersusin.geckorium.core.BrowserCatalog
 import com.omersusin.geckorium.core.storage.SettingsSchema
 import com.omersusin.geckorium.databinding.FragmentRunBinding
 import com.omersusin.geckorium.model.MigrationResult.Aftermath
@@ -16,6 +18,7 @@ import com.omersusin.geckorium.model.MigrationResult
 import com.omersusin.geckorium.transfer.HistoryRecorder
 import com.omersusin.geckorium.transfer.HistoryRecorder.toHistory
 import com.omersusin.geckorium.transfer.Outcome
+import com.omersusin.geckorium.transfer.PasswordFiles
 import com.omersusin.geckorium.transfer.WorkState
 import com.omersusin.geckorium.ui.CoreText
 import com.omersusin.geckorium.ui.ScreenFragment
@@ -26,6 +29,7 @@ import com.omersusin.geckorium.ui.kit.ConfirmSheet
 import com.omersusin.geckorium.ui.kit.Haptics
 import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Motion
+import com.omersusin.geckorium.ui.kit.RowView
 import com.omersusin.geckorium.ui.kit.ShadeDrawable
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.TransferMapView
@@ -37,9 +41,12 @@ import com.omersusin.geckorium.ui.kit.insetPadding
 import com.omersusin.geckorium.ui.kit.onSheet
 import com.omersusin.geckorium.ui.openApp
 import com.omersusin.geckorium.ui.shell.shell
-import com.omersusin.geckorium.ui.transfer.ExtensionsFragment
+import com.omersusin.geckorium.ui.transfer.StoreList
+import com.omersusin.geckorium.ui.transfer.StoreListFragment
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 
 /**
  * Work in progress and its result on one screen, so the end of the way is the
@@ -73,6 +80,14 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
             val work = graph.transfers.state.value as? WorkState.Transferred ?: return@onSheet
             if (answer.getBoolean("yes")) shell.restore(work.backupPath, work.request.target.packageName)
         }
+        onSheet(KEY_LEAVE) { answer ->
+            if (!answer.getBoolean("yes")) return@onSheet
+            graph.passwordFiles.forget()
+            leave()
+        }
+        collect(combine(graph.passwordFiles.waiting, graph.passwordFiles.exposed) { waiting, file -> waiting to file }) {
+            (waiting, file) -> drawPasswordFile(waiting, file)
+        }
         binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeMap() }
         collect(graph.transfers.state) { draw(it) }
         collect(flow { while (true) { emit(Unit); delay(1000) } }) {
@@ -82,11 +97,32 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
 
     /** Leaving a result means it was seen. Leaving running work hides it. */
     override fun onBack(): Boolean {
+        if (askToLeave()) return true
         graph.transfers.dismiss()
         return false
     }
 
+    /** Passwords that wait for a file are gone when the result is. True when the user has to decide. */
+    private fun askToLeave(): Boolean {
+        val waiting = graph.passwordFiles.waiting.value ?: return false
+        if (graph.transfers.isBusy) return false
+        ConfirmSheet.open(
+            this, KEY_LEAVE,
+            ConfirmSheet.Spec(
+                title = getString(R.string.pwfile_leave_q),
+                text = getString(R.string.pwfile_leave_text, waiting.targetLabel),
+                yes = getString(R.string.pwfile_leave_yes),
+                no = getString(R.string.pwfile_leave_no),
+                icon = R.drawable.sym_key,
+                shape = KitShape.GEM,
+                tone = Tone.AMETHYST
+            )
+        )
+        return true
+    }
+
     private fun leave() {
+        if (askToLeave()) return
         when (val work = graph.transfers.state.value) {
             is WorkState.Active -> shell.pop()
             is WorkState.Transferred -> shell.resultClosed(work.outcome == Outcome.COMPLETE)
@@ -304,10 +340,9 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
         r.resultNotesTitle.isVisible = notes.main.isNotEmpty()
         ResultRows.notes(r.resultNotes, notes.main)
 
-        val links = moved && TransferCategory.EXTENSIONS in work.request.categories &&
-            work.request.extensionDecisions.any { it.decision == "STORE_LINKS_ONLY" || it.decision == "BRIDGE" }
-        r.resultExtensions.isVisible = links
-        r.resultExtensions.setAction { shell.push(ExtensionsFragment()) }
+        val record = graph.records.state.value?.firstOrNull { it.id == work.historyId }
+        r.resultExtensions.isVisible = record != null && StoreList.isUseful(record)
+        r.resultExtensions.setAction { shell.push(StoreListFragment.of(work.historyId)) }
         r.resultRestore.isVisible = moved && canRestore
         r.resultRestore.text = getString(R.string.done_restore_text, target.label)
         r.resultRestore.setAction { askToRestore(work) }
@@ -315,6 +350,46 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
         r.resultAgain.setAction { again() }
         r.resultLog.setAction { shell.push(LogFragment()) }
         r.resultDone.setOnClickListener { leave() }
+    }
+
+    // ---- The way of passwords into a browser that wants a file ---------------------------
+
+    private val createFile = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val resolver = requireContext().contentResolver
+        if (uri != null) requireActivity().lifecycleScope.launch {
+            val saved = graph.passwordFiles.save(resolver, uri)
+            if (isBound) shell.message(getString(if (saved) R.string.pwfile_saved else R.string.pwfile_save_failed))
+        }
+    }
+
+    /** Save the file, import it there, delete it. One row leads to the next. */
+    private fun drawPasswordFile(waiting: PasswordFiles.Waiting?, file: PasswordFiles.Exposed?) {
+        val row = binding.result.resultPasswords
+        val work = graph.transfers.state.value as? WorkState.Transferred
+        val target = file?.importInto.orEmpty().takeIf { it == work?.request?.target?.packageName }.orEmpty()
+        row.isVisible = waiting != null || target.isNotEmpty()
+        if (waiting != null) {
+            row.title = getString(R.string.pwfile_save)
+            row.text = getString(R.string.pwfile_save_text, waiting.targetLabel)
+            row.trailing = RowView.Trailing.CHEVRON
+            row.setAction {
+                runCatching { createFile.launch(FILE_NAME) }
+                    .onFailure { shell.message(getString(R.string.pwfile_save_failed)) }
+            }
+        } else if (target.isNotEmpty()) {
+            row.title = getString(R.string.pwfile_import, BrowserCatalog.labelFor(target))
+            row.text = getString(R.string.pwfile_import_text)
+            row.trailing = RowView.Trailing.EXTERNAL
+            row.setAction { if (!openApp(target)) shell.message(getString(R.string.picker_missing)) }
+        }
+        binding.result.resultFile.isVisible = file != null
+        binding.result.resultFile.setAction {
+            val resolver = requireContext().contentResolver
+            viewLifecycleOwner.lifecycleScope.launch {
+                val gone = graph.passwordFiles.delete(resolver)
+                shell.message(getString(if (gone) R.string.pwfile_deleted else R.string.pwfile_delete_failed))
+            }
+        }
     }
 
     private fun drawRestored(work: WorkState.Restored) {
@@ -372,6 +447,8 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
     private companion object {
         const val KEY_STOP = "stop"
         const val KEY_RESTORE = "restore"
+        const val KEY_LEAVE = "leave"
+        const val FILE_NAME = "passwords.csv"
 
         /** The result covers the screen from here down. */
         const val PANEL_TOP = 0.36f

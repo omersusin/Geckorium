@@ -13,16 +13,19 @@ fun Context.copyText(label: String, text: String) {
     getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
-/** Opens an https link. When no app can open it, the link is copied instead. */
-fun Fragment.openLink(url: String) {
+/**
+ * Opens an https link, in the browser [inPackage] when one is given. When no
+ * app can open it, the link is copied instead.
+ */
+fun Fragment.openLink(url: String, inPackage: String? = null) {
     val target = url.trim()
     if (!target.startsWith("https://") || target.any { it.isWhitespace() }) {
         shell.message(getString(R.string.link_unavailable))
         return
     }
-    runCatching {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)).addCategory(Intent.CATEGORY_BROWSABLE))
-    }.onFailure {
+    val view = Intent(Intent.ACTION_VIEW, Uri.parse(target)).addCategory(Intent.CATEGORY_BROWSABLE)
+    if (inPackage != null && runCatching { startActivity(Intent(view).setPackage(inPackage)) }.isSuccess) return
+    runCatching { startActivity(view) }.onFailure {
         requireContext().copyText(getString(R.string.link_clipboard_label), target)
         shell.message(getString(R.string.link_fallback_copied))
     }

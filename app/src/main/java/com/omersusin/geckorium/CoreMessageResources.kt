@@ -170,7 +170,6 @@ internal fun coreMessageRes(id: CoreMessageId): Int = when (id) {
     CoreMessageId.COOKIES_LOCKED -> R.string.core_cookies_locked
     CoreMessageId.COOKIES_LEFT_OUT -> R.string.core_cookies_left_out
     CoreMessageId.COOKIES_GOOGLE -> R.string.core_cookies_google
-    CoreMessageId.SITE_DATA_COPIED -> R.string.core_site_data_copied
     CoreMessageId.SITE_DATA_FAILED -> R.string.core_site_data_failed
     CoreMessageId.PASSWORDS_NONE -> R.string.core_passwords_none
     CoreMessageId.PASSWORDS_AT_GOOGLE -> R.string.core_passwords_at_google
@@ -179,7 +178,12 @@ internal fun coreMessageRes(id: CoreMessageId): Int = when (id) {
     CoreMessageId.PASSWORDS_NOT_WRITTEN -> R.string.core_passwords_not_written
     CoreMessageId.PASSWORDS_IN_FILE -> R.string.core_passwords_in_file
     CoreMessageId.PASSWORDS_SOME_LOCKED -> R.string.core_passwords_some_locked
+    CoreMessageId.PASSWORDS_FILE_ROWS -> R.string.core_passwords_file_rows
     CoreMessageId.PASSWORDS_KEPT -> R.string.core_passwords_kept
+    CoreMessageId.ADDRESSES_NONE -> R.string.core_addresses_none
+    CoreMessageId.ADDRESSES_KNOWN -> R.string.core_addresses_known
+    CoreMessageId.ADDRESSES_NO_STORE -> R.string.core_addresses_no_store
+    CoreMessageId.ADDRESSES_NOT_WRITTEN -> R.string.core_addresses_not_written
     CoreMessageId.TABS_NONE -> R.string.core_tabs_none
     CoreMessageId.TABS_ALREADY_OPEN -> R.string.core_tabs_already_open
     CoreMessageId.TABS_NOT_WRITTEN -> R.string.core_tabs_not_written
@@ -187,7 +191,8 @@ internal fun coreMessageRes(id: CoreMessageId): Int = when (id) {
     CoreMessageId.TABS_NEW_DATES -> R.string.core_tabs_new_dates
     CoreMessageId.EXT_NOT_COPIED -> R.string.core_ext_not_copied
     CoreMessageId.EXT_FROM_STORE -> R.string.core_ext_from_store
-    CoreMessageId.EXT_SETTINGS_ADDED -> R.string.core_ext_settings_added
+    CoreMessageId.EXT_NOT_WRITTEN -> R.string.core_ext_not_written
+    CoreMessageId.EXT_SETTINGS_READY -> R.string.core_ext_settings_ready
     CoreMessageId.SETTINGS_NOT_WRITTEN -> R.string.core_settings_not_written
     CoreMessageId.ACCOUNT_NONE -> R.string.core_account_none
     CoreMessageId.ACCOUNT_LOCKED -> R.string.core_account_locked

@@ -134,17 +134,47 @@ object CookieMerge {
     }
 
     /**
-     * The site that a host belongs to, close enough to group cookies: the last
-     * two labels, or three for registries like co.uk and com.tr.
+     * The site that a host belongs to: the last two labels, or three for
+     * registries like co.uk and com.tr. On shared hosts like github.io each
+     * customer is a site of their own.
      */
     internal fun siteOf(host: String): String {
         val name = host.trim('.').lowercase(Locale.ROOT)
-        if (name.endsWith("]") || name.all { it.isDigit() || it == '.' }) return name
+        if (isAddress(name)) return name
         val labels = name.split('.')
         if (labels.size <= 2) return name
-        val keep = if (labels.last().length == 2 && labels[labels.size - 2] in REGISTRIES) 3 else 2
+        val shared = SHARED_HOSTS.firstOrNull { name.endsWith(".$it") }
+        val keep = when {
+            shared != null -> shared.count { it == '.' } + 2
+            labels.last().length == 2 && labels[labels.size - 2] in REGISTRIES -> 3
+            else -> 2
+        }
         return labels.takeLast(keep).joinToString(".")
     }
+
+    /** Computers at home and plain addresses, which nearly always speak http. */
+    internal fun isLocal(host: String): Boolean {
+        val name = host.trim('.').lowercase(Locale.ROOT)
+        return isAddress(name) || '.' !in name || LOCAL_NAMES.any { name.endsWith(it) }
+    }
+
+    private fun isAddress(name: String) = name.endsWith("]") || name.all { it.isDigit() || it == '.' }
+
+    private val LOCAL_NAMES = listOf(".localhost", ".local", ".lan", ".home", ".internal", ".home.arpa")
+
+    /** The most used entries of the "private" part of the public suffix list. */
+    private val SHARED_HOSTS = listOf(
+        "github.io", "gitlab.io", "bitbucket.io", "codeberg.page", "blogspot.com", "blogspot.com.tr", "wordpress.com",
+        "herokuapp.com", "vercel.app", "now.sh", "netlify.app", "netlify.com", "web.app", "firebaseapp.com",
+        "appspot.com", "run.app", "cloudfunctions.net", "translate.goog", "pages.dev", "workers.dev",
+        "cloudfront.net", "s3.amazonaws.com", "amplifyapp.com", "azurewebsites.net", "azurestaticapps.net",
+        "cloudapp.net", "onrender.com", "fly.dev", "railway.app", "up.railway.app", "deno.dev", "repl.co", "replit.app",
+        "replit.dev", "glitch.me", "surge.sh", "readthedocs.io", "ngrok.io", "ngrok.app", "ngrok-free.app",
+        "trycloudflare.com", "duckdns.org", "ddns.net", "dyndns.org", "no-ip.org", "hopto.org", "synology.me",
+        "myqnapcloud.com", "myfritz.net", "ts.net", "myshopify.com", "weebly.com", "wixsite.com", "webflow.io",
+        "notion.site", "carrd.co", "itch.io", "neocities.org", "altervista.org", "supabase.co", "streamlit.app",
+        "hf.space", "gitbook.io", "stackblitz.io", "webcontainer.io", "codesandbox.io", "csb.app"
+    ).sortedByDescending { it.length }
 
     private val REGISTRIES = setOf(
         "co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "go", "gob", "gouv", "gen", "web", "bel", "pol",

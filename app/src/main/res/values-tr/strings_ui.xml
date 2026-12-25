@@ -39,18 +39,20 @@
     <string name="cat_cookies_hint">Çoğu sitede oturumun açık kalır</string>
     <string name="cat_passwords">Parolalar</string>
     <string name="cat_passwords_hint">Sen açana kadar kapalı</string>
+    <string name="cat_addresses">Adresler</string>
+    <string name="cat_addresses_hint">Formlar için ad, telefon ve e-posta</string>
     <string name="cat_extensions">Uzantılar</string>
     <string name="cat_extensions_hint">Eklentiler ve verileri</string>
+    <string name="cat_settings">Tarayıcı ayarları</string>
+    <string name="cat_settings_hint">Arama motoru, kısayollar ve site izinleri</string>
     <string name="cat_account">Firefox hesabı</string>
     <string name="cat_account_hint">Yeni tarayıcıda oturum açar</string>
     <string name="cat_none">%1$s içinde yok</string>
 
     <!-- Why something is limited or missing -->
-    <string name="limit_cookies">Bazı siteler yeniden oturum açmanı isteyebilir</string>
-    <string name="limit_ext_links">Yalnızca mağaza bağlantıları. Uzantılar motorlar arasında taşınamaz</string>
-    <string name="limit_ext_confirm">Yeniden etkinleştirmen gerekebilir</string>
+    <string name="limit_password_file">İçe aktaracağın bir dosya olarak gelebilir</string>
+    <string name="limit_ext_links">Yeni tarayıcı kendi sürümünü mağazadan ister</string>
     <string name="limit_ext_no_ui">%1$s uzantı çalıştıramaz</string>
-    <string name="why_encrypted">Kaynak bunu şifreli saklıyor</string>
     <string name="why_same_engine">Yalnızca aynı motoru kullanan tarayıcılar arasında çalışır</string>
     <string name="why_gecko_only">Yalnızca Firefox tabanlı tarayıcılarda bulunur</string>
     <string name="why_not_in_source">%1$s bunu saklamıyor</string>
@@ -164,10 +166,33 @@
     <string name="pw_lock_title">Sen olduğunu doğrula</string>
     <string name="pw_lock_text">Kayıtlı parolaları taşımak için gerekli</string>
 
+    <!-- Passwords from and to a file -->
+    <string name="pwfile_name">Parola dosyası</string>
+    <string name="pwfile_title">Dosyadan parolalar</string>
+    <string name="pwfile_text">Chrome, Firefox veya bir parola yöneticisinden CSV</string>
+    <string name="pwfile_google">Google\'da duruyor. Orada bir dosyaya aktar, sonra burada aç</string>
+    <string name="pwfile_empty">Bu dosyada parola bulunamadı</string>
+    <string name="pwfile_ask">%1$s, %2$s içine eklensin mi?</string>
+    <string name="pwfile_ask_text">%1$s içindeki daha yeni parolalar olduğu gibi kalır. Önce yedek alınır.</string>
+    <string name="pwfile_yes">Parolaları ekle</string>
+    <string name="pwfile_save">Parola dosyasını kaydet</string>
+    <string name="pwfile_save_text">%1$s parolaları yalnızca dosyadan alır</string>
+    <string name="pwfile_saved">Parola dosyası kaydedildi</string>
+    <string name="pwfile_save_failed">Dosya yazılamadı</string>
+    <string name="pwfile_import">%1$s içinde içe aktar</string>
+    <string name="pwfile_import_text">Ayarlar, Google Şifre Yöneticisi, Ayarlar, Şifreleri içe aktar</string>
+    <string name="pwfile_delete">Parola dosyasını sil</string>
+    <string name="pwfile_delete_text">Dosyayı açan herkes parolaları okuyabilir</string>
+    <string name="pwfile_deleted">Parola dosyası silindi</string>
+    <string name="pwfile_delete_failed">Dosya uygulamandan kendin sil</string>
+    <string name="pwfile_leave_q">Parola dosyası olmadan çıkılsın mı?</string>
+    <string name="pwfile_leave_text">O zaman %1$s için bekleyen parolalar unutulur.</string>
+    <string name="pwfile_leave_yes">Çık</string>
+    <string name="pwfile_leave_no">Kal</string>
+
     <!-- Extensions -->
     <string name="ext_copy">Verisiyle birlikte kopyalanır</string>
-    <string name="ext_limited">Kopyalanır. Yeni tarayıcıda bir kez onayla</string>
-    <string name="ext_bridge">Mağaza sürümü ve verilerin</string>
+    <string name="ext_bridge">Ayarları taşınır, mağazadan yükle</string>
     <string name="ext_no">Taşınamaz</string>
     <string name="ext_selected">%1$s / %2$s seçili</string>
     <string name="ext_fail">Uzantılar okunamadı</string>
@@ -177,7 +202,7 @@
     <string name="ext_empty">Uzantı bulunamadı</string>
     <string name="ext_empty_text">%1$s içinde yüklü uzantı yok</string>
     <string name="ext_share">Listeyi paylaş</string>
-    <string name="ext_store">Mağazada bul</string>
+    <string name="ext_store">Mağazadan yükle</string>
 
     <!-- Running work -->
     <string name="run_preparing">Hazırlanıyor</string>
@@ -190,7 +215,9 @@
     <string name="run_tabs">Açık sekmeler taşınıyor</string>
     <string name="run_cookies">Çerezler taşınıyor</string>
     <string name="run_passwords">Parolalar taşınıyor</string>
+    <string name="run_addresses">Adresler taşınıyor</string>
     <string name="run_extensions">Uzantılar taşınıyor</string>
+    <string name="run_settings">Ayarlar taşınıyor</string>
     <string name="run_account">Firefox hesabı taşınıyor</string>
     <string name="run_restoring">%1$s geri yükleniyor</string>
     <string name="run_restoring_any">Yedek geri yükleniyor</string>
@@ -230,7 +257,7 @@
     <string name="done_restore">Yedeği geri yükle</string>
     <string name="done_restore_text">%1$s uygulamasını eski hâline döndürür</string>
     <string name="done_ext">Uzantıları tamamla</string>
-    <string name="done_ext_text">Kopyalanamayanlar için mağaza bağlantıları</string>
+    <string name="done_ext_text">Her birinin mağaza sayfasını açar</string>
     <string name="done_again">Yeniden aktar</string>
     <string name="done_again_text">Aynı tarayıcılar, öğeleri yeniden seç</string>
     <string name="done_log_text">Her adım, kişisel veri olmadan</string>
@@ -352,6 +379,8 @@
     <string name="bk_deleted">Silindi: %1$s</string>
     <string name="bk_delete_failed">Silinemedi</string>
     <string name="bk_keep">Tutulacak yedek sayısı</string>
+    <string name="bk_check">Her dosyayı denetle</string>
+    <string name="bk_check_text">Daha yavaş. Kapalıyken yalnızca veritabanları karşılaştırılır</string>
     <string name="bk_unknown">Bilinmeyen tarayıcı</string>
 
     <!-- Notifications -->
@@ -378,7 +407,6 @@
     <string name="core_cookies_locked">%2$s içindeki kilitli çerez: %1$s. Bu siteler yeniden oturum açmanı isteyecek.</string>
     <string name="core_cookies_left_out">Geride kalan çerezler: %1$s süresi dolmuş, %2$s geçersiz, %3$s başka bir siteye bağlı. Hedefte daha yeni olan: %4$s.</string>
     <string name="core_cookies_google">Google oturum çerezi: %1$s. Google yine de yeniden oturum açmanı isteyebilir.</string>
-    <string name="core_site_data_copied">Depolaması kopyalanan site: %1$s.</string>
     <string name="core_site_data_failed">Sitelerin depolaması kopyalanamadı. Bazı siteler yeniden oturum açmanı isteyebilir.</string>
     <string name="core_passwords_none">%1$s tarayıcısında kayıtlı parola yok.</string>
     <string name="core_passwords_at_google">%1$s parolalarını Google Şifre Yöneticisi\'nde tutuyor. Oradan bir dosyaya aktar, sonra dosyayı Geckorium\'da içe aktar.</string>
@@ -387,7 +415,12 @@
     <string name="core_passwords_not_written">Parolalar yazılamadı. %1$s eski parolalarını korudu.</string>
     <string name="core_passwords_in_file">%1$s parolaları yalnızca bir dosyadan alır. Bekleyen parola: %2$s.</string>
     <string name="core_passwords_some_locked">%2$s içinde kilidi açılamayan parola: %1$s. Bunlar geride kaldı.</string>
+    <string name="core_passwords_file_rows">Dosyada sitesi veya parolası olmayan satır: %1$s. Bunlar geride kaldı.</string>
     <string name="core_passwords_kept">%2$s tarafında daha yeni olan parola: %1$s. Olduğu gibi kaldı.</string>
+    <string name="core_addresses_none">%1$s tarayıcısında kayıtlı adres yok.</string>
+    <string name="core_addresses_known">%2$s tarayıcısında zaten bulunan adres: %1$s.</string>
+    <string name="core_addresses_no_store">%1$s içinde henüz adres yeri yok. %1$s tarayıcısını bir kez aç, sonra adresleri yeniden aktar.</string>
+    <string name="core_addresses_not_written">Adresler yazılamadı. %1$s eski adreslerini korudu.</string>
     <string name="core_tabs_none">%1$s tarayıcısında açık sekme yok.</string>
     <string name="core_tabs_already_open">%2$s tarayıcısında zaten açık olan sekme: %1$s.</string>
     <string name="core_tabs_not_written">Açık sekmeler yazılamadı. %1$s eski sekmelerini korudu.</string>
@@ -395,8 +428,9 @@
     <string name="core_tabs_new_dates">%1$s, taşınan sekmeleri geçmişinde bugünün tarihiyle gösterir.</string>
     <string name="core_ext_not_copied">Kopyalanamayan uzantı: %1$s.</string>
     <string name="core_ext_from_store">%2$s tarayıcısına yüklenecek uzantı: %1$s.</string>
-    <string name="core_ext_settings_added">%1$s için yeni ayar: %2$s. Korunan ayar: %3$s.</string>
-    <string name="core_settings_not_written">Ayarlar yazılamadı. %1$s eski ayarlarını korudu.</string>
+    <string name="core_ext_not_written">Uzantılar kopyalanamadı. %1$s eski uzantılarını korudu.</string>
+    <string name="core_ext_settings_ready">Ayarları %2$s tarayıcısında hazır olan uzantı: %1$s. Uzantı yüklendiği anda geçerli olurlar.</string>
+    <string name="core_settings_not_written">Bazı ayarlar yazılamadı. %1$s orada eski ayarlarını korudu.</string>
     <string name="core_account_none">%1$s bir Mozilla hesabında oturum açmamış.</string>
     <string name="core_account_locked">%1$s hesabının kilidi açılamadı. %2$s tarayıcısında yeniden oturum aç.</string>
     <string name="core_account_not_written">Hesap yazılamadı. %1$s eski hesabını korudu.</string>
@@ -422,9 +456,17 @@
         <item quantity="one">%s parola</item>
         <item quantity="other">%s parola</item>
     </plurals>
+    <plurals name="n_addresses">
+        <item quantity="one">%s adres</item>
+        <item quantity="other">%s adres</item>
+    </plurals>
     <plurals name="n_extensions">
         <item quantity="one">%s uzantı</item>
         <item quantity="other">%s uzantı</item>
+    </plurals>
+    <plurals name="n_settings">
+        <item quantity="one">%s ayar</item>
+        <item quantity="other">%s ayar</item>
     </plurals>
     <plurals name="n_backups">
         <item quantity="one">%s yedek</item>

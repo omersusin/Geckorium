@@ -15,9 +15,9 @@
 # ViewBinding
 -keep class com.omersusin.geckorium.databinding.** { *; }
 
-# The Firefox Account bridge is launched by name with app_process. R8 must keep
-# its class name and static main() even though no Java code calls it directly.
--keep class com.omersusin.geckorium.core.FxaKeystoreBridge { *; }
+# work.sh starts the Keystore bridge by name with app_process. R8 must keep its
+# class name and static main() even though no Java code calls it directly.
+-keep class com.omersusin.geckorium.core.KeystoreBridge { *; }
 
 # Same for the profile probe that counts rows in a copied database.
 -keep class com.omersusin.geckorium.core.probe.ProfileProbeMain { *; }

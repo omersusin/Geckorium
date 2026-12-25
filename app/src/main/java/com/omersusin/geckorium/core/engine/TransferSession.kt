@@ -63,11 +63,10 @@ internal class TransferSession(
         if (cancelled()) throw TransferCancelled()
     }
 
-    /** Something the user should know when the transfer is over. */
+    /** Something the user should know when the transfer is over. The log gets only the id, because [args] can be private. */
     fun note(id: CoreMessageId, vararg args: Any) {
-        val text = CoreMessages.text(id, *args)
-        notes.add(text)
-        workspace.log("[NOTE] $text")
+        notes.add(CoreMessages.text(id, *args))
+        workspace.log("[NOTE] ${id.name}")
     }
 
     fun stop(id: CoreMessageId, vararg args: Any): Nothing =

@@ -245,12 +245,6 @@ object BrowserCatalog {
         if (asSource) TransferCapabilities.canBeSource(engine)
         else TransferCapabilities.canBeTarget(engine)
 
-    fun chromiumExtensionUiAvailable(pkg: String): Boolean =
-        TransferCapabilities.chromiumExtensionUiAvailable(pkg)
-
-    fun geckoExtensionUiAvailable(pkg: String): Boolean =
-        TransferCapabilities.geckoExtensionUiAvailable(pkg)
-
     private fun queryWebBrowsers(pm: PackageManager): Set<String> {
         val packages = LinkedHashSet<String>()
         listOf("https", "http").forEach { scheme ->

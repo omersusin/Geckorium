@@ -3,6 +3,7 @@ package com.omersusin.geckorium.transfer
 import com.omersusin.geckorium.core.CategoryTally
 import com.omersusin.geckorium.core.InstalledBrowser
 import com.omersusin.geckorium.core.MigrationOptions
+import com.omersusin.geckorium.core.TransferPlan
 import com.omersusin.geckorium.core.capability.EngineKind
 import com.omersusin.geckorium.core.capability.TransferCategory
 import com.omersusin.geckorium.core.storage.HistoryExtensionDecision
@@ -22,11 +23,15 @@ data class TransferRequest(
     val source: BrowserRef,
     val target: BrowserRef,
     val options: MigrationOptions,
-    /** Categories the user switched on and that this pair supports. */
-    val categories: List<TransferCategory>,
     /** What was decided for every extension before the start, for History. */
     val extensionDecisions: List<HistoryExtensionDecision> = emptyList()
-)
+) {
+    /** The source is a file with passwords, see [PasswordFiles]. */
+    val fromFile: Boolean get() = source.packageName == PasswordFiles.SOURCE
+
+    /** What the user switched on, in the order in which it moves. */
+    val categories: List<TransferCategory> = TransferPlan.sort(options.categories)
+}
 
 enum class Outcome { COMPLETE, PARTIAL, FAILED, CANCELLED }
 

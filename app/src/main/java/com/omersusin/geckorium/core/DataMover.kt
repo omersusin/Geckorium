@@ -4,7 +4,9 @@ import android.content.Context
 import com.omersusin.geckorium.core.engine.TransferEngine
 import com.omersusin.geckorium.core.engine.WorkScript
 import com.omersusin.geckorium.core.engine.Workspace
+import com.omersusin.geckorium.core.extensions.ExtensionTwins
 import com.omersusin.geckorium.core.portable.BrowserPlace
+import com.omersusin.geckorium.core.portable.LoginReadResult
 import com.omersusin.geckorium.core.portable.SavedLogin
 import com.omersusin.geckorium.model.MigrationResult
 import com.omersusin.geckorium.root.RootHelper
@@ -12,12 +14,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
+/** What the engine has to do. [passwordFile] is there when the source is a file and not a browser. */
+class TransferOrder(
+    val sourcePackage: String,
+    val targetPackage: String,
+    val options: MigrationOptions,
+    val passwordFile: LoginReadResult? = null
+)
+
 /**
  * The door between the app and the work that needs root. Screens and stores
  * talk to this class, the work itself is done in the package "engine".
  */
 class DataMover(
     private val context: Context,
+    private val twins: () -> ExtensionTwins,
     /** Gets passwords for a browser that takes them only from a file. */
     private val passwordsForFile: (packageName: String, label: String, logins: List<SavedLogin>) -> Unit
 ) {
@@ -26,15 +37,12 @@ class DataMover(
     private var cancelRequested = false
 
     suspend fun migrate(
-        sourcePkg: String,
-        targetPkg: String,
-        options: MigrationOptions,
+        order: TransferOrder,
         ledger: TransferLedger,
         onProgress: suspend (MigrationResult.Progress) -> Unit
     ): MigrationResult = withContext(Dispatchers.IO) {
         cancelRequested = false
-        TransferEngine(context, { cancelRequested }, ::keepForFile)
-            .run(sourcePkg, targetPkg, options, ledger, onProgress)
+        TransferEngine(context, twins(), { cancelRequested }, ::keepForFile).run(order, ledger, onProgress)
     }
 
     private fun keepForFile(target: BrowserPlace, logins: List<SavedLogin>) =

@@ -39,18 +39,20 @@
     <string name="cat_cookies_hint">Keeps you signed in on most sites</string>
     <string name="cat_passwords">Passwords</string>
     <string name="cat_passwords_hint">Off until you turn it on</string>
+    <string name="cat_addresses">Addresses</string>
+    <string name="cat_addresses_hint">Names, phones and emails for forms</string>
     <string name="cat_extensions">Extensions</string>
     <string name="cat_extensions_hint">Add-ons and their data</string>
+    <string name="cat_settings">Browser settings</string>
+    <string name="cat_settings_hint">Search engine, shortcuts and site permissions</string>
     <string name="cat_account">Firefox account</string>
     <string name="cat_account_hint">Signs the new browser in</string>
     <string name="cat_none">%1$s has none</string>
 
     <!-- Why something is limited or missing -->
-    <string name="limit_cookies">Some sites may ask you to sign in again</string>
-    <string name="limit_ext_links">Store links only. Extensions cannot cross engines</string>
-    <string name="limit_ext_confirm">You may need to turn them on again</string>
+    <string name="limit_password_file">May arrive as a file that you import</string>
+    <string name="limit_ext_links">The new browser needs its own version from the store</string>
     <string name="limit_ext_no_ui">%1$s cannot run extensions</string>
-    <string name="why_encrypted">The source keeps this encrypted</string>
     <string name="why_same_engine">Works only between browsers with the same engine</string>
     <string name="why_gecko_only">Only Firefox-based browsers have one</string>
     <string name="why_not_in_source">%1$s does not store this</string>
@@ -164,10 +166,33 @@
     <string name="pw_lock_title">Confirm it is you</string>
     <string name="pw_lock_text">Needed to move saved passwords</string>
 
+    <!-- Passwords from and to a file -->
+    <string name="pwfile_name">Password file</string>
+    <string name="pwfile_title">Passwords from a file</string>
+    <string name="pwfile_text">CSV from Chrome, Firefox or a password manager</string>
+    <string name="pwfile_google">Google keeps them. Export a file there, then open it here</string>
+    <string name="pwfile_empty">No passwords found in this file</string>
+    <string name="pwfile_ask">Add %1$s to %2$s?</string>
+    <string name="pwfile_ask_text">Newer passwords in %1$s stay as they are. A backup is made first.</string>
+    <string name="pwfile_yes">Add passwords</string>
+    <string name="pwfile_save">Save the password file</string>
+    <string name="pwfile_save_text">%1$s takes passwords only from a file</string>
+    <string name="pwfile_saved">Password file saved</string>
+    <string name="pwfile_save_failed">The file could not be written</string>
+    <string name="pwfile_import">Import it in %1$s</string>
+    <string name="pwfile_import_text">Settings, Google Password Manager, Settings, Import passwords</string>
+    <string name="pwfile_delete">Delete the password file</string>
+    <string name="pwfile_delete_text">Anyone who opens it can read the passwords</string>
+    <string name="pwfile_deleted">Password file deleted</string>
+    <string name="pwfile_delete_failed">Delete it yourself in your files app</string>
+    <string name="pwfile_leave_q">Leave without the password file?</string>
+    <string name="pwfile_leave_text">The passwords for %1$s are forgotten then.</string>
+    <string name="pwfile_leave_yes">Leave</string>
+    <string name="pwfile_leave_no">Stay</string>
+
     <!-- Extensions -->
     <string name="ext_copy">Copied with its data</string>
-    <string name="ext_limited">Copied. Approve it once in the new browser</string>
-    <string name="ext_bridge">Store version with your data</string>
+    <string name="ext_bridge">Settings move, install it from the store</string>
     <string name="ext_no">Cannot be moved</string>
     <string name="ext_selected">%1$s of %2$s selected</string>
     <string name="ext_fail">Extensions could not be read</string>
@@ -177,7 +202,7 @@
     <string name="ext_empty">No extensions found</string>
     <string name="ext_empty_text">%1$s has none installed</string>
     <string name="ext_share">Share the list</string>
-    <string name="ext_store">Find in store</string>
+    <string name="ext_store">Install from the store</string>
 
     <!-- Running work -->
     <string name="run_preparing">Getting ready</string>
@@ -190,7 +215,9 @@
     <string name="run_tabs">Moving open tabs</string>
     <string name="run_cookies">Moving cookies</string>
     <string name="run_passwords">Moving passwords</string>
+    <string name="run_addresses">Moving addresses</string>
     <string name="run_extensions">Moving extensions</string>
+    <string name="run_settings">Moving settings</string>
     <string name="run_account">Moving the Firefox account</string>
     <string name="run_restoring">Restoring %1$s</string>
     <string name="run_restoring_any">Restoring a backup</string>
@@ -230,7 +257,7 @@
     <string name="done_restore">Restore the backup</string>
     <string name="done_restore_text">Puts %1$s back to how it was</string>
     <string name="done_ext">Finish the extensions</string>
-    <string name="done_ext_text">Store links for what could not be copied</string>
+    <string name="done_ext_text">Opens the store page of each one</string>
     <string name="done_again">Transfer again</string>
     <string name="done_again_text">Same browsers, choose the items again</string>
     <string name="done_log_text">Every step, without personal data</string>
@@ -352,6 +379,8 @@
     <string name="bk_deleted">Deleted: %1$s</string>
     <string name="bk_delete_failed">Could not delete it</string>
     <string name="bk_keep">Backups to keep</string>
+    <string name="bk_check">Check every file</string>
+    <string name="bk_check_text">Slower. Without it only the databases are compared</string>
     <string name="bk_unknown">Unknown browser</string>
 
     <!-- Notifications -->
@@ -378,7 +407,6 @@
     <string name="core_cookies_locked">Locked cookies of %2$s: %1$s. Those websites will ask you to sign in again.</string>
     <string name="core_cookies_left_out">Cookies that stayed behind: %1$s expired, %2$s not valid, %3$s bound to another website. Newer in the target: %4$s.</string>
     <string name="core_cookies_google">Google sign-in cookies: %1$s. Google may still ask you to sign in again.</string>
-    <string name="core_site_data_copied">Websites whose storage was copied: %1$s.</string>
     <string name="core_site_data_failed">The storage of websites could not be copied. Some websites may ask you to sign in again.</string>
     <string name="core_passwords_none">%1$s has no saved passwords.</string>
     <string name="core_passwords_at_google">%1$s keeps its passwords in Google Password Manager. Export them there to a file, then import the file in Geckorium.</string>
@@ -387,7 +415,12 @@
     <string name="core_passwords_not_written">The passwords could not be written. %1$s keeps its old passwords.</string>
     <string name="core_passwords_in_file">%1$s takes passwords only from a file. Passwords waiting: %2$s.</string>
     <string name="core_passwords_some_locked">Passwords of %2$s that could not be unlocked: %1$s. They stayed behind.</string>
+    <string name="core_passwords_file_rows">Lines of the file without a website or a password: %1$s. They stayed behind.</string>
     <string name="core_passwords_kept">Passwords that were newer in %2$s: %1$s. They stayed as they are.</string>
+    <string name="core_addresses_none">%1$s has no saved addresses.</string>
+    <string name="core_addresses_known">Addresses that were already in %2$s: %1$s.</string>
+    <string name="core_addresses_no_store">%1$s has no place for addresses yet. Open %1$s once, then transfer the addresses again.</string>
+    <string name="core_addresses_not_written">The addresses could not be written. %1$s keeps its old addresses.</string>
     <string name="core_tabs_none">%1$s has no open tabs.</string>
     <string name="core_tabs_already_open">Tabs that were already open in %2$s: %1$s.</string>
     <string name="core_tabs_not_written">The open tabs could not be written. %1$s keeps its old tabs.</string>
@@ -395,8 +428,9 @@
     <string name="core_tabs_new_dates">%1$s shows the moved tabs in its history with today\'s date.</string>
     <string name="core_ext_not_copied">Extensions that could not be copied: %1$s.</string>
     <string name="core_ext_from_store">Extensions to install in %2$s: %1$s.</string>
-    <string name="core_ext_settings_added">New settings in %1$s: %2$s. Settings that stayed: %3$s.</string>
-    <string name="core_settings_not_written">The settings could not be written. %1$s keeps its old settings.</string>
+    <string name="core_ext_not_written">The extensions could not be copied. %1$s keeps its old extensions.</string>
+    <string name="core_ext_settings_ready">Extensions whose settings are already in %2$s: %1$s. They count as soon as the extension is installed.</string>
+    <string name="core_settings_not_written">Some settings could not be written. %1$s keeps its old ones there.</string>
     <string name="core_account_none">%1$s is not signed in to a Mozilla account.</string>
     <string name="core_account_locked">The account of %1$s could not be unlocked. Sign in again in %2$s.</string>
     <string name="core_account_not_written">The account could not be written. %1$s keeps its old account.</string>
@@ -422,9 +456,17 @@
         <item quantity="one">%s password</item>
         <item quantity="other">%s passwords</item>
     </plurals>
+    <plurals name="n_addresses">
+        <item quantity="one">%s address</item>
+        <item quantity="other">%s addresses</item>
+    </plurals>
     <plurals name="n_extensions">
         <item quantity="one">%s extension</item>
         <item quantity="other">%s extensions</item>
+    </plurals>
+    <plurals name="n_settings">
+        <item quantity="one">%s setting</item>
+        <item quantity="other">%s settings</item>
     </plurals>
     <plurals name="n_backups">
         <item quantity="one">%s backup</item>

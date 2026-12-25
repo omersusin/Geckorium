@@ -258,6 +258,27 @@ copy_tree_into() {
     cp -rpf "$1/." "$2/" 2>/dev/null || cp -rf "$1/." "$2/" 2>/dev/null
 }
 
+# Gives paths inside an app's folder the SELinux label of that app. Run it after
+# chown, because the label is worked out from the owner of a file.
+# The -D matters: without it restorecon skips everything below /data/data and
+# still reports success. If a phone does not know -D, the label is copied from
+# the folder of the app.
+fix_labels() {
+    command -v restorecon >/dev/null 2>&1 || return 0
+    restorecon -DRF "$@" >/dev/null 2>&1 && return 0
+    local path home rest label failed=0
+    for path in "$@"; do
+        case "$path" in
+            /data/data/*) home="/data/data"; rest="${path#/data/data/}" ;;
+            /data/user/*/*) rest="${path#/data/user/}"; home="/data/user/${rest%%/*}"; rest="${rest#*/}" ;;
+            *) continue ;;
+        esac
+        label=$(stat -c %C "${home}/${rest%%/*}" 2>/dev/null)
+        [ -n "$label" ] && chcon -R "$label" "$path" 2>/dev/null || failed=1
+    done
+    return "$failed"
+}
+
 # Files that root created belong to root and carry root's SELinux label. The
 # browser may then read them but not write them, so all three steps are needed.
 fix_perms() {
@@ -270,9 +291,7 @@ fix_perms() {
     chown -R "${uid}:${uid}" "$path" 2>/dev/null || rc=1
     find "$path" -type d -exec chmod 700 {} + 2>/dev/null || rc=1
     find "$path" -type f -exec chmod 600 {} + 2>/dev/null || rc=1
-    if command -v restorecon >/dev/null 2>&1; then
-        restorecon -RF "$path" 2>/dev/null || true
-    fi
+    fix_labels "$path" || log_warn "SELinux label could not be set: $path"
     [ "$rc" -eq 0 ] && return 0
     log_warn "Permissions could not be fully restored: $path"
     return 1

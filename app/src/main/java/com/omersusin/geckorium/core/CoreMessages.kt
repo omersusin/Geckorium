@@ -176,7 +176,6 @@ enum class CoreMessageId {
     COOKIES_LOCKED,
     COOKIES_LEFT_OUT,
     COOKIES_GOOGLE,
-    SITE_DATA_COPIED,
     SITE_DATA_FAILED,
     PASSWORDS_NONE,
     PASSWORDS_AT_GOOGLE,
@@ -185,7 +184,12 @@ enum class CoreMessageId {
     PASSWORDS_NOT_WRITTEN,
     PASSWORDS_IN_FILE,
     PASSWORDS_SOME_LOCKED,
+    PASSWORDS_FILE_ROWS,
     PASSWORDS_KEPT,
+    ADDRESSES_NONE,
+    ADDRESSES_KNOWN,
+    ADDRESSES_NO_STORE,
+    ADDRESSES_NOT_WRITTEN,
     TABS_NONE,
     TABS_ALREADY_OPEN,
     TABS_NOT_WRITTEN,
@@ -193,7 +197,8 @@ enum class CoreMessageId {
     TABS_NEW_DATES,
     EXT_NOT_COPIED,
     EXT_FROM_STORE,
-    EXT_SETTINGS_ADDED,
+    EXT_NOT_WRITTEN,
+    EXT_SETTINGS_READY,
     SETTINGS_NOT_WRITTEN,
     ACCOUNT_NONE,
     ACCOUNT_LOCKED,
@@ -252,7 +257,6 @@ object CoreMessages {
             "Cookies that stayed behind: {0} expired, {1} not valid, {2} bound to another website. Newer in the target: {3}.",
         CoreMessageId.COOKIES_GOOGLE to
             "Google sign-in cookies: {0}. Google may still ask you to sign in again.",
-        CoreMessageId.SITE_DATA_COPIED to "Websites whose storage was copied: {0}.",
         CoreMessageId.SITE_DATA_FAILED to
             "The storage of websites could not be copied. Some websites may ask you to sign in again.",
 
@@ -268,8 +272,17 @@ object CoreMessages {
             "{0} takes passwords only from a file. Passwords waiting: {1}.",
         CoreMessageId.PASSWORDS_SOME_LOCKED to
             "Passwords of {1} that could not be unlocked: {0}. They stayed behind.",
+        CoreMessageId.PASSWORDS_FILE_ROWS to
+            "Lines of the file without a website or a password: {0}. They stayed behind.",
         CoreMessageId.PASSWORDS_KEPT to
             "Passwords that were newer in {1}: {0}. They stayed as they are.",
+
+        CoreMessageId.ADDRESSES_NONE to "{0} has no saved addresses.",
+        CoreMessageId.ADDRESSES_KNOWN to "Addresses that were already in {1}: {0}.",
+        CoreMessageId.ADDRESSES_NO_STORE to
+            "{0} has no place for addresses yet. Open {0} once, then transfer the addresses again.",
+        CoreMessageId.ADDRESSES_NOT_WRITTEN to
+            "The addresses could not be written. {0} keeps its old addresses.",
 
         CoreMessageId.TABS_NONE to "{0} has no open tabs.",
         CoreMessageId.TABS_ALREADY_OPEN to "Tabs that were already open in {1}: {0}.",
@@ -280,10 +293,13 @@ object CoreMessages {
 
         CoreMessageId.EXT_NOT_COPIED to "Extensions that could not be copied: {0}.",
         CoreMessageId.EXT_FROM_STORE to "Extensions to install in {1}: {0}.",
-        CoreMessageId.EXT_SETTINGS_ADDED to "New settings in {0}: {1}. Settings that stayed: {2}.",
+        CoreMessageId.EXT_NOT_WRITTEN to
+            "The extensions could not be copied. {0} keeps its old extensions.",
+        CoreMessageId.EXT_SETTINGS_READY to
+            "Extensions whose settings are already in {1}: {0}. They count as soon as the extension is installed.",
 
         CoreMessageId.SETTINGS_NOT_WRITTEN to
-            "The settings could not be written. {0} keeps its old settings.",
+            "Some settings could not be written. {0} keeps its old ones there.",
         CoreMessageId.ACCOUNT_NONE to "{0} is not signed in to a Mozilla account.",
         CoreMessageId.ACCOUNT_LOCKED to
             "The account of {0} could not be unlocked. Sign in again in {1}.",

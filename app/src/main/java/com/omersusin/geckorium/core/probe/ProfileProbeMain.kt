@@ -1,6 +1,7 @@
 package com.omersusin.geckorium.core.probe
 
 import android.database.sqlite.SQLiteDatabase
+import com.omersusin.geckorium.core.capability.TransferCategory
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -39,7 +40,10 @@ object ProfileProbeMain {
                 val kind = ProfileCounts.Kind.entries
                     .firstOrNull { it.name == arg.substringBefore('=') } ?: continue
                 val source = File(arg.substringAfter('=', ""))
-                if (!source.isFile) continue
+                if (!source.isFile) {
+                    kind.emptyWithoutFile?.let { print(it, 0) }
+                    continue
+                }
                 // One unreadable file must not hide the other numbers.
                 runCatching { count(kind, source, folder) }
                     .onFailure { System.err.println("${kind.name}: ${it.javaClass.simpleName}") }
@@ -54,15 +58,15 @@ object ProfileProbeMain {
     private fun count(kind: ProfileCounts.Kind, source: File, folder: File) {
         when (kind) {
             ProfileCounts.Kind.CHROMIUM_BOOKMARKS -> print(
-                com.omersusin.geckorium.core.capability.TransferCategory.BOOKMARKS,
+                TransferCategory.BOOKMARKS,
                 ProfileCounts.chromiumBookmarks(text(source))
             )
             ProfileCounts.Kind.GECKO_TABS -> print(
-                com.omersusin.geckorium.core.capability.TransferCategory.OPEN_TABS,
+                TransferCategory.OPEN_TABS,
                 ProfileCounts.geckoTabs(text(source))
             )
             ProfileCounts.Kind.CHROMIUM_TABS -> print(
-                com.omersusin.geckorium.core.capability.TransferCategory.OPEN_TABS,
+                TransferCategory.OPEN_TABS,
                 FileInputStream(source).use { ProfileCounts.chromiumTabs(it.readNBytesCompat(16)) }
             )
             else -> countRows(kind, source, folder)
@@ -91,7 +95,7 @@ object ProfileProbeMain {
         folder.listFiles().orEmpty().filter { it.name.startsWith(kind.name) }.forEach { it.delete() }
     }
 
-    private fun print(category: com.omersusin.geckorium.core.capability.TransferCategory, count: Long) =
+    private fun print(category: TransferCategory, count: Long) =
         println(ProfileCounts.line(category, count))
 
     private fun text(file: File): String {

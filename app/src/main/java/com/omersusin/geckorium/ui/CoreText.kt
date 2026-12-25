@@ -129,13 +129,13 @@ object CoreText {
         CoreMessageId.COOKIES_NONE,
         CoreMessageId.COOKIES_LEFT_OUT,
         CoreMessageId.COOKIES_GOOGLE,
-        CoreMessageId.SITE_DATA_COPIED,
         CoreMessageId.PASSWORDS_NONE,
         CoreMessageId.PASSWORDS_KEPT,
+        CoreMessageId.ADDRESSES_NONE,
+        CoreMessageId.ADDRESSES_KNOWN,
         CoreMessageId.TABS_NONE,
         CoreMessageId.TABS_ALREADY_OPEN,
         CoreMessageId.TABS_NEW_DATES,
-        CoreMessageId.EXT_SETTINGS_ADDED,
         CoreMessageId.ACCOUNT_NONE
     )
 }

@@ -18,7 +18,8 @@ internal class ProfileProbe(private val context: Context) {
             ProfileCounts.Kind.GECKO_LOGINS to "${profile.dataDir}/databases/logins2.sqlite",
             ProfileCounts.Kind.GECKO_TABS to
                 "${profile.filesDir}/mozilla_components_session_storage_gecko.json",
-            ProfileCounts.Kind.GECKO_LOGINS to (dir?.let { "$it/logins2.sqlite" } ?: "")
+            ProfileCounts.Kind.GECKO_LOGINS to (dir?.let { "$it/logins2.sqlite" } ?: ""),
+            ProfileCounts.Kind.GECKO_ADDRESSES to "${profile.dataDir}/databases/autofill.sqlite"
         )
     }
 
@@ -27,6 +28,7 @@ internal class ProfileProbe(private val context: Context) {
         ProfileCounts.Kind.CHROMIUM_BOOKMARKS to profile.bookmarks,
         ProfileCounts.Kind.CHROMIUM_COOKIES to (BrowserPaths.chromiumCookies(profile) ?: ""),
         ProfileCounts.Kind.CHROMIUM_LOGINS to "${profile.profileDir}/Login Data",
+        ProfileCounts.Kind.CHROMIUM_ADDRESSES to "${profile.profileDir}/Web Data",
         ProfileCounts.Kind.CHROMIUM_TABS to "${profile.dataDir}/app_tabs/0/tab_state0"
     )
 

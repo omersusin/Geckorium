@@ -56,7 +56,11 @@ class PasswordMover(
             }
         }
         if (read.logins.isEmpty()) {
-            return if (read.unreadable > 0) PasswordOutcome.SourceLocked else PasswordOutcome.Empty
+            return when {
+                read.unreadable > 0 -> PasswordOutcome.SourceLocked
+                source is BrowserPlace.Chromium && usesGoogleStore(source.profile) -> PasswordOutcome.SourceHasNoStore
+                else -> PasswordOutcome.Empty
+            }
         }
         return write(target, read.logins, read.unreadable, nowMillis)
     }

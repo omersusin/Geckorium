@@ -62,6 +62,23 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" />
 
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/transferFile"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp">
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/transferFileRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:kitShape="gem"
+                    app:rowIcon="@drawable/sym_upload_file"
+                    app:rowText="@string/pwfile_text"
+                    app:rowTitle="@string/pwfile_title"
+                    app:rowTrailing="chevron" />
+            </com.omersusin.geckorium.ui.kit.GroupLayout>
+
             <TextView
                 android:id="@+id/transferChecksTitle"
                 style="@style/Widget.Kit.Section"

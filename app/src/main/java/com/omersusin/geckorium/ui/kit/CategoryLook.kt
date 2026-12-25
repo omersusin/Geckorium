@@ -52,13 +52,21 @@ data class CategoryLook(
                 R.string.cat_passwords, R.string.cat_passwords_hint,
                 R.drawable.sym_key, KitShape.GEM, Tone.AMETHYST, R.plurals.n_passwords
             )
+            TransferCategory.ADDRESSES -> CategoryLook(
+                R.string.cat_addresses, R.string.cat_addresses_hint,
+                R.drawable.sym_contact_page, KitShape.ARCH, Tone.MALACHITE, R.plurals.n_addresses
+            )
             TransferCategory.EXTENSIONS -> CategoryLook(
                 R.string.cat_extensions, R.string.cat_extensions_hint,
                 R.drawable.sym_extension, KitShape.PUFFY, Tone.AQUAMARINE, R.plurals.n_extensions
             )
+            TransferCategory.SETTINGS -> CategoryLook(
+                R.string.cat_settings, R.string.cat_settings_hint,
+                R.drawable.sym_tune, KitShape.COOKIE_12, Tone.CITRINE, R.plurals.n_settings
+            )
             TransferCategory.FIREFOX_ACCOUNT -> CategoryLook(
                 R.string.cat_account, R.string.cat_account_hint,
-                R.drawable.sym_account, KitShape.SUNNY, Tone.AZURITE
+                R.drawable.sym_account, KitShape.SUNNY, Tone.RHODONITE
             )
         }
 

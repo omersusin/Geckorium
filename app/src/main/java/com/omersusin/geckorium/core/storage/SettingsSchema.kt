@@ -21,6 +21,7 @@ enum class SettingConsumer(val id: String) {
     SOURCE_SELECTION("source_selection"),
     TARGET_SELECTION("target_selection"),
     BACKUP_RETENTION("backup_pruner"),
+    BACKUP_CHECK("backup_check"),
     HAPTICS("haptics"),
     MOTION("motion"),
     ACCENT("accent_overlay"),
@@ -144,6 +145,9 @@ object SettingsSchema {
         validate = { it in BACKUP_RETENTION_MIN..BACKUP_RETENTION_MAX }
     )
 
+    /** Compares every file of a new backup with the original. Off: only the databases. */
+    val BACKUP_CHECK: SettingSpec<Boolean> = boolean("backup_check", false, SettingConsumer.BACKUP_CHECK)
+
     val HAPTIC_LEVEL: SettingSpec<Int> = SettingSpec(
         key = "haptic_level",
         type = SettingType.INT,
@@ -219,6 +223,7 @@ object SettingsSchema {
         SOURCE_PACKAGE,
         TARGET_PACKAGE,
         BACKUP_RETENTION,
+        BACKUP_CHECK,
         HAPTIC_LEVEL,
         REDUCE_MOTION,
         ACCENT,

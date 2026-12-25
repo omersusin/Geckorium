@@ -8,6 +8,7 @@ import com.omersusin.geckorium.core.BrowserCatalog
 import com.omersusin.geckorium.core.RecoveryPolicy
 import com.omersusin.geckorium.core.SupportPromptStore
 import com.omersusin.geckorium.core.TransferLedger
+import com.omersusin.geckorium.core.TransferOrder
 import com.omersusin.geckorium.model.MigrationResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -80,12 +81,11 @@ class TransferCoordinator(private val graph: AppGraph) {
         }
         if (!claim(WorkState.Transferring(request, startedAt, tallies = ledger.snapshot()))) return false
         runGuarded {
-            val result = graph.mover.migrate(
-                request.source.packageName,
-                request.target.packageName,
-                request.options,
-                ledger
-            ) { onProgress(it) }
+            val order = TransferOrder(
+                request.source.packageName, request.target.packageName, request.options,
+                passwordFile = if (request.fromFile) graph.passwordFiles.take() else null
+            )
+            val result = graph.mover.migrate(order, ledger) { onProgress(it) }
             finish(request, startedAt, result, ledger)
         }
         return true
@@ -216,6 +216,8 @@ class TransferCoordinator(private val graph: AppGraph) {
         graph.backups.refresh()
         graph.preflight.invalidate()
         graph.selection.forbidPasswords()
+        // The target was put back, so there is nothing to complete with a file.
+        if (outcome == Outcome.FAILED || outcome == Outcome.CANCELLED) graph.passwordFiles.forget()
         _state.value = finished.copy(historyId = id)
         notifyIfHidden()
     }

@@ -81,6 +81,13 @@
                         </LinearLayout>
 
                         <com.omersusin.geckorium.ui.kit.RowView
+                            android:id="@+id/backupCheck"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            app:rowText="@string/bk_check_text"
+                            app:rowTitle="@string/bk_check" />
+
+                        <com.omersusin.geckorium.ui.kit.RowView
                             android:id="@+id/backupOld"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"

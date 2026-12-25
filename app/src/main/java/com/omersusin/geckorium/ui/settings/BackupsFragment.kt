@@ -36,6 +36,7 @@ class BackupsFragment : ScreenFragment<FragmentBackupsBinding>(FragmentBackupsBi
         binding.backupList.insetPadding(bottom = true, sides = false)
         binding.backupHeader.onBack { shell.pop() }
         bindKeep()
+        bindCheck()
         val list = GroupedList(binding.backupList)
         collect(combine(graph.backups.state, graph.access.state) { backups, access -> backups to access }) { (state, access) ->
             draw(list, state, access.ready || access.checking)
@@ -70,6 +71,12 @@ class BackupsFragment : ScreenFragment<FragmentBackupsBinding>(FragmentBackupsBi
             binding.keepValue.text = value.toInt().toString()
             drawOld(graph.backups.state.value)
         })
+    }
+
+    private fun bindCheck() {
+        binding.backupCheck.setToggle(graph.settings.get(SettingsSchema.BACKUP_CHECK)) { on ->
+            graph.settings.put(SettingsSchema.BACKUP_CHECK, on)
+        }
     }
 
     private fun draw(list: GroupedList, state: BackupState, access: Boolean) {

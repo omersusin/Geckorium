@@ -33,6 +33,17 @@ for_all_paths() {
     tr '\n' '\0' < "$list" | xargs -0 "$@" 2>/dev/null
 }
 
+# Many paths in one go first: restorecon needs a moment to start, and there can
+# be hundreds of paths. Only if that fails one by one.
+label_listed() {
+    local path failed=0
+    for_all_paths "$1" restorecon -DRF >/dev/null && return 0
+    while IFS= read -r path; do
+        fix_labels "$path" || failed=1
+    done < "$1"
+    return "$failed"
+}
+
 # List: <from> TAB <to> TAB <label>. Labels go into the log, so they never
 # hold the name of a website. A failed item leaves what was there before.
 copy_listed() {
@@ -59,7 +70,7 @@ copy_listed() {
         for_all_paths "$changed" chown -R "${uid}:${uid}" || failed=1
         for_all_paths "$changed" chmod -R u=rwX,go= || failed=1
         # Without the right label the browser can read the files, not write them.
-        for_all_paths "$changed" restorecon -RF || log_warn "restorecon reported a problem"
+        label_listed "$changed" || log_warn "SELinux labels could not be set for all copies"
     fi
     rm -f "$changed"
     return "$failed"

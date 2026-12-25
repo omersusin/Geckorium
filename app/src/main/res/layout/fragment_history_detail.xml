@@ -114,6 +114,17 @@
                 android:layout_height="wrap_content">
 
                 <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/detailExtensions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:kitShape="puffy"
+                    app:rowIcon="@drawable/sym_extension"
+                    app:rowText="@string/done_ext_text"
+                    app:rowTitle="@string/done_ext"
+                    app:rowTrailing="chevron"
+                    app:tone="aquamarine" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
                     android:id="@+id/detailAgain"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

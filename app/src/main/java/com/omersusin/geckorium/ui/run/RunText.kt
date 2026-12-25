@@ -43,7 +43,9 @@ object RunText {
         TransferCategory.OPEN_TABS -> R.string.run_tabs
         TransferCategory.COOKIES -> R.string.run_cookies
         TransferCategory.PASSWORDS -> R.string.run_passwords
+        TransferCategory.ADDRESSES -> R.string.run_addresses
         TransferCategory.EXTENSIONS -> R.string.run_extensions
+        TransferCategory.SETTINGS -> R.string.run_settings
         TransferCategory.FIREFOX_ACCOUNT -> R.string.run_account
     }
 

@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.omersusin.geckorium.core.DataMover
 import com.omersusin.geckorium.core.MigrationCacheCleaner
+import com.omersusin.geckorium.core.extensions.ExtensionTwins
 import com.omersusin.geckorium.core.storage.AppDatabase
 import com.omersusin.geckorium.core.storage.HistoryRepository
 import com.omersusin.geckorium.core.storage.LegacyPrefsMigrator
@@ -16,7 +17,7 @@ import com.omersusin.geckorium.transfer.AppVisibility
 import com.omersusin.geckorium.transfer.BackupStore
 import com.omersusin.geckorium.transfer.BrowserStore
 import com.omersusin.geckorium.transfer.HistoryStore
-import com.omersusin.geckorium.transfer.PasswordOutbox
+import com.omersusin.geckorium.transfer.PasswordFiles
 import com.omersusin.geckorium.transfer.PreflightStore
 import com.omersusin.geckorium.transfer.SelectionStore
 import com.omersusin.geckorium.transfer.TransferCoordinator
@@ -46,8 +47,11 @@ class AppGraph(val app: Application) {
     val settings by lazy { SettingsCache(settingsRepository) }
     val history by lazy { HistoryRepository(database) }
 
-    val passwordOutbox by lazy { PasswordOutbox(scope) }
-    val mover by lazy { DataMover(app, passwordOutbox::put) }
+    val passwordFiles by lazy { PasswordFiles(scope) }
+
+    /** Which extension is which add-on. Read once, from the assets. */
+    val twins by lazy { ExtensionTwins.load(app) }
+    val mover by lazy { DataMover(app, { twins }, passwordFiles::put) }
     val access by lazy { AccessStore(scope) }
     val browsers by lazy { BrowserStore(this) }
     val transfers by lazy { TransferCoordinator(this) }

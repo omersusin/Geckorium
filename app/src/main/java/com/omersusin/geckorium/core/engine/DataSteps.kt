@@ -1,28 +1,28 @@
 package com.omersusin.geckorium.core.engine
 
 import android.content.Context
-import com.omersusin.geckorium.core.BrowserPaths
 import com.omersusin.geckorium.core.CoreMessageId
 import com.omersusin.geckorium.core.capability.TransferCategory
 import com.omersusin.geckorium.core.portable.BrowserPlace
+import com.omersusin.geckorium.core.portable.ChromiumAddressStore
 import com.omersusin.geckorium.core.portable.CookieMover
 import com.omersusin.geckorium.core.portable.CookieOutcome
+import com.omersusin.geckorium.core.portable.FormEntries
+import com.omersusin.geckorium.core.portable.GeckoAddressStore
 import com.omersusin.geckorium.core.portable.LoginWriteResult
 import com.omersusin.geckorium.core.portable.PasswordMover
 import com.omersusin.geckorium.core.portable.PasswordOutcome
 import com.omersusin.geckorium.core.portable.PlacesMover
-import com.omersusin.geckorium.core.portable.PrefsXml
 import com.omersusin.geckorium.core.portable.RootFiles
 import com.omersusin.geckorium.core.portable.SavedLogin
 import com.omersusin.geckorium.core.portable.SavedPlaces
 import com.omersusin.geckorium.core.portable.TabMover
 import com.omersusin.geckorium.core.portable.TabOutcome
 import com.omersusin.geckorium.core.portable.sameEngine
-import java.io.File
 
 /**
  * The steps for data that every browser has: history, bookmarks, cookies,
- * passwords and open tabs.
+ * passwords, addresses and open tabs.
  *
  * Each step does the same three things: read, write, and say in numbers and
  * notes what happened. The numbers go to the ledger. A note is only written
@@ -34,6 +34,7 @@ internal class DataSteps(
     private val files: RootFiles,
     private val source: SourceReader,
     private val target: BrowserPlace,
+    private val sealed: SealedValue,
     private val passwordsForFile: (List<SavedLogin>) -> Unit
 ) {
     private val ledger get() = session.ledger
@@ -70,6 +71,23 @@ internal class DataSteps(
         }
         if (outcome.historyFailed) fail(TransferCategory.HISTORY, CoreMessageId.HISTORY_NOT_WRITTEN, to)
         if (outcome.bookmarksFailed) fail(TransferCategory.BOOKMARKS, CoreMessageId.BOOKMARKS_NOT_WRITTEN, to)
+        if (history) formEntries()
+    }
+
+    /** Text that was typed into forms is a part of the history. */
+    private suspend fun formEntries() {
+        val from = source.place?.let(::formFile) ?: return
+        val to = formFile(target) ?: return
+        val old = files.pull(from, "forms_source.db") ?: return
+        val new = files.pull(to, "forms_target.db") ?: return
+        val added = FormEntries.merge(new, FormEntries.read(old))
+        if (added > 0) check(files.push(new, to, target.packageName)) { "Form entries were not written" }
+        session.show("Form entries: $added added")
+    }
+
+    private fun formFile(place: BrowserPlace): String? = when (place) {
+        is BrowserPlace.Gecko -> place.profile.profileDir?.let { "$it/${FormEntries.GECKO_FILE}" }
+        is BrowserPlace.Chromium -> "${place.profile.profileDir}/${ChromiumAddressStore.FILE}"
     }
 
     // ---- Cookies --------------------------------------------------------------
@@ -100,16 +118,30 @@ internal class DataSteps(
                     )
                 }
                 if (outcome.googleSignIn > 0) session.note(CoreMessageId.COOKIES_GOOGLE, outcome.googleSignIn)
+                siteData()
             }
         }
+    }
+
+    private suspend fun siteData() {
+        val place = source.place ?: return
+        if (SiteDataStep(session, files, place, target).run()) return
+        ledger.partial(TransferCategory.COOKIES, CoreMessageId.SITE_DATA_FAILED.name)
+        session.note(CoreMessageId.SITE_DATA_FAILED)
     }
 
     // ---- Passwords --------------------------------------------------------------
 
     suspend fun passwords() {
-        val place = source.place ?: return
-        val mover = PasswordMover(files, ::unseal)
-        when (val outcome = mover.move(place, target, now)) {
+        val mover = PasswordMover(files, sealed::open)
+        val place = source.place
+        val fromFile = source.passwords
+        val outcome = when {
+            fromFile != null -> mover.write(target, fromFile.logins, fromFile.unreadable, now)
+            place != null -> mover.move(place, target, now)
+            else -> return
+        }
+        when (outcome) {
             PasswordOutcome.Empty -> nothing(TransferCategory.PASSWORDS, CoreMessageId.PASSWORDS_NONE)
             PasswordOutcome.SourceHasNoStore ->
                 // Chrome moved its passwords into Google's app. Other browsers just have none.
@@ -143,20 +175,36 @@ internal class DataSteps(
     }
 
     private fun lockedPasswords(count: Int) {
-        if (count > 0) session.note(CoreMessageId.PASSWORDS_SOME_LOCKED, count, from)
+        if (count == 0) return
+        if (source.passwords != null) session.note(CoreMessageId.PASSWORDS_FILE_ROWS, count)
+        else session.note(CoreMessageId.PASSWORDS_SOME_LOCKED, count, from)
     }
 
-    /** Firefox Nightly seals its password key with Android Keystore. */
-    private suspend fun unseal(packageName: String, sealedFile: String, name: String): String? {
-        val sealed = PrefsXml.get(files.pullText(sealedFile), name) ?: return null
-        val uid = BrowserPaths.uid(packageName) ?: return null
-        val local = files.local("sealed")
-        return try {
-            local.writeText(sealed)
-            session.script.unseal(File(local.absolutePath), uid, packageName, files, context.applicationInfo.sourceDir)
-        } finally {
-            local.delete()
+    // ---- Addresses for forms ------------------------------------------------------
+
+    suspend fun addresses() {
+        val place = source.place ?: return
+        // Neither browser creates the file before the first address or form was saved.
+        val found = files.pull(addressFile(place), "addresses_source.db")?.let {
+            if (place is BrowserPlace.Gecko) GeckoAddressStore.read(it) else ChromiumAddressStore.read(it)
+        }.orEmpty().filter { !it.isEmpty }
+        if (found.isEmpty()) return nothing(TransferCategory.ADDRESSES, CoreMessageId.ADDRESSES_NONE)
+        val path = addressFile(target)
+        val file = files.pull(path, "addresses_target.db")
+            ?: return fail(TransferCategory.ADDRESSES, CoreMessageId.ADDRESSES_NO_STORE, to)
+        val added = if (target is BrowserPlace.Gecko) GeckoAddressStore.merge(file, found, now)
+        else ChromiumAddressStore.merge(file, found, now)
+        if (added == null || (added > 0 && !files.push(file, path, target.packageName))) {
+            return fail(TransferCategory.ADDRESSES, CoreMessageId.ADDRESSES_NOT_WRITTEN, to)
         }
+        session.show("Addresses: $added added, ${found.size - added} were there")
+        ledger.moved(TransferCategory.ADDRESSES, added.toLong())
+        if (found.size > added) session.note(CoreMessageId.ADDRESSES_KNOWN, found.size - added, to)
+    }
+
+    private fun addressFile(place: BrowserPlace) = when (place) {
+        is BrowserPlace.Gecko -> "${place.profile.dataDir}/databases/${GeckoAddressStore.FILE}"
+        is BrowserPlace.Chromium -> "${place.profile.profileDir}/${ChromiumAddressStore.FILE}"
     }
 
     // ---- Open tabs --------------------------------------------------------------

@@ -140,8 +140,16 @@ object ChromiumCookieStore {
         else -> "$topSite|$ancestor"
     }
 
-    private fun ownKey(cookie: SavedCookie): String =
-        (if (schemeOf(cookie) == 1) "http://" else "https://") + CookieMerge.siteOf(cookie.host)
+    /** The site of the cookie in the form that Chromium compares, scheme included. A wrong scheme hides the cookie. */
+    internal fun ownKey(cookie: SavedCookie): String {
+        val http = when (schemeOf(cookie)) {
+            1 -> true
+            2 -> false
+            else -> CookieMerge.isLocal(cookie.host)
+        }
+        return (if (http) "http://" else "https://") + CookieMerge.siteOf(cookie.host)
+    }
 
-    private fun schemeOf(cookie: SavedCookie): Int = if (cookie.scheme == 1 && !cookie.secure) 1 else 2
+    /** 0 means unknown, and Chromium then accepts the cookie on both schemes. */
+    internal fun schemeOf(cookie: SavedCookie): Int = if (cookie.secure) 2 else cookie.scheme.takeIf { it in 1..2 } ?: 0
 }

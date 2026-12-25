@@ -2,15 +2,16 @@ package com.omersusin.geckorium.core.engine
 
 import android.content.Context
 import com.omersusin.geckorium.core.BrowserCatalog
-import com.omersusin.geckorium.core.BrowserPaths
 import com.omersusin.geckorium.core.CoreMessageId
 import com.omersusin.geckorium.core.MigrationOptions
 import com.omersusin.geckorium.core.PackageValidator
 import com.omersusin.geckorium.core.StorageSpacePolicy
 import com.omersusin.geckorium.core.TransferLedger
+import com.omersusin.geckorium.core.TransferOrder
 import com.omersusin.geckorium.core.capability.EngineKind
 import com.omersusin.geckorium.core.capability.TransferCategory
 import com.omersusin.geckorium.core.capability.TransferRouter
+import com.omersusin.geckorium.core.extensions.ExtensionTwins
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.RootFiles
 import com.omersusin.geckorium.core.portable.SavedLogin
@@ -36,75 +37,73 @@ import com.omersusin.geckorium.root.RootHelper
  */
 internal class TransferEngine(
     private val context: Context,
+    private val twins: ExtensionTwins,
     private val cancelled: () -> Boolean,
     private val passwordsForFile: (target: BrowserPlace, logins: List<SavedLogin>) -> Unit
 ) {
 
     suspend fun run(
-        sourcePackage: String,
-        targetPackage: String,
-        options: MigrationOptions,
+        order: TransferOrder,
         ledger: TransferLedger,
         onProgress: suspend (MigrationResult.Progress) -> Unit
     ): MigrationResult {
         val session = TransferSession(Workspace(context), ledger, cancelled, onProgress)
         return session.run {
-            RootFiles(context.cacheDir, FOLDER).use { files -> transfer(session, files, sourcePackage, targetPackage, options) }
+            RootFiles(context.cacheDir, FOLDER).use { files -> transfer(session, files, order) }
         }
     }
 
-    private suspend fun transfer(
-        session: TransferSession,
-        files: RootFiles,
-        sourcePackage: String,
-        targetPackage: String,
-        options: MigrationOptions
-    ) {
-        PackageValidator.validateOrThrow(sourcePackage, "Source")
+    private suspend fun transfer(session: TransferSession, files: RootFiles, order: TransferOrder) {
+        val targetPackage = order.targetPackage
         PackageValidator.validateOrThrow(targetPackage, "Target")
-        if (sourcePackage == targetPackage) session.stop(CoreMessageId.SAME_SOURCE_TARGET)
+        if (order.sourcePackage == targetPackage) session.stop(CoreMessageId.SAME_SOURCE_TARGET)
         if (!RootHelper.checkRoot()) session.stop(CoreMessageId.ROOT_REQUIRED)
 
         session.step("Locate", "Looking at both browsers", 2)
         val places = BrowserPlaces(context, session, files)
-        val sourceEngine = places.engineOf(sourcePackage)
-            // The user chose this app as a source, and it is no browser. Then it can only be a WebView app.
-            .let { if (it == EngineKind.UNKNOWN) EngineKind.WEBVIEW else it }
         val targetEngine = places.engineOf(targetPackage)
         if (targetEngine == EngineKind.WEBVIEW) session.stop(CoreMessageId.WEBVIEW_READONLY_TARGET)
-        val adapter = BrowserCatalog.adapterIdFor(sourcePackage) ?: SourceAdapterId.GENERIC.id
-        val route = TransferRouter.route(sourceEngine, targetEngine, sourceAdapterId = adapter)
-        if (!route.canStart) session.stop(CoreMessageId.ENGINE_UNKNOWN)
+        if (targetEngine == EngineKind.UNKNOWN) session.stop(CoreMessageId.ENGINE_UNKNOWN)
         val started = session.workspace.installScripts() &&
-            session.workspace.begin(sourcePackage, targetPackage, targetEngine.name, System.currentTimeMillis())
+            session.workspace.begin(order.sourcePackage, targetPackage, targetEngine.name, System.currentTimeMillis())
         if (!started) session.stop(CoreMessageId.SCRIPT_EXTRACTION_FAILED)
-        session.show("Engines: ${sourceEngine.name} to ${targetEngine.name}")
 
-        val source = reader(places, files, sourcePackage, sourceEngine)
-            ?: session.stop(CoreMessageId.SOURCE_NOT_READY, places.labelOf(sourcePackage))
+        val source = order.passwordFile?.let(::PasswordFileSource)
+            ?: openSource(session, places, files, order.sourcePackage, targetEngine)
         val target = places.prepare(targetPackage, targetEngine)
             ?: session.stop(CoreMessageId.TARGET_NOT_READY, places.labelOf(targetPackage))
 
         session.step("Close", "Closing both browsers", 8)
-        session.script.stop(listOf(sourcePackage, targetPackage))
-        backUp(session, target, options)
+        session.script.stop(listOf(source.packageName, targetPackage).filter { it.isNotEmpty() })
+        backUp(session, target, order.options)
 
         session.targetChanges()
-        move(session, files, source, target, options)
+        move(session, files, source, target, order.options)
         session.step("Finish", "Finishing", 97)
     }
 
-    private suspend fun reader(
+    private suspend fun openSource(
+        session: TransferSession,
         places: BrowserPlaces,
         files: RootFiles,
         packageName: String,
-        engine: EngineKind
-    ): SourceReader? =
-        if (engine == EngineKind.WEBVIEW) {
-            WebViewSourceAdapters.resolve(packageName)?.let { WebViewSource(it, places.labelOf(packageName), files) }
+        target: EngineKind
+    ): SourceReader {
+        PackageValidator.validateOrThrow(packageName, "Source")
+        val engine = places.engineOf(packageName)
+            // The user chose this app as a source, and it is no browser. Then it can only be a WebView app.
+            .let { if (it == EngineKind.UNKNOWN) EngineKind.WEBVIEW else it }
+        val adapter = BrowserCatalog.adapterIdFor(packageName) ?: SourceAdapterId.GENERIC.id
+        if (!TransferRouter.route(engine, target, sourceAdapterId = adapter).canStart) session.stop(CoreMessageId.ENGINE_UNKNOWN)
+        session.show("Engines: ${engine.name} to ${target.name}")
+        val label = places.labelOf(packageName)
+        val source = if (engine == EngineKind.WEBVIEW) {
+            WebViewSourceAdapters.resolve(packageName)?.let { WebViewSource(it, label, files) }
         } else {
             places.find(packageName, engine)?.let { BrowserSource(it, files) }
         }
+        return source ?: session.stop(CoreMessageId.SOURCE_NOT_READY, label)
+    }
 
     private suspend fun backUp(session: TransferSession, target: BrowserPlace, options: MigrationOptions) {
         session.step("Backup", "Backing up the target", 10)
@@ -130,20 +129,36 @@ internal class TransferEngine(
         target: BrowserPlace,
         options: MigrationOptions
     ) {
-        val data = DataSteps(context, session, files, source, target) { passwordsForFile(target, it) }
+        val sealed = SealedValue(context, session, files)
+        val data = DataSteps(context, session, files, source, target, sealed) { passwordsForFile(target, it) }
+        // Apps with a WebView have only the data that every browser has.
+        val place = source.place
         val steps = listOfNotNull(
             Step(
-                listOfNotNull(
-                    TransferCategory.HISTORY.takeIf { options.includeHistory },
-                    TransferCategory.BOOKMARKS.takeIf { options.includeBookmarks }
-                ),
-                CoreMessageId.HISTORY_NOT_WRITTEN
-            ) { data.places(options.includeHistory, options.includeBookmarks) },
-            Step(options.includeCookies, TransferCategory.COOKIES, CoreMessageId.COOKIES_NOT_WRITTEN) { data.cookies() },
-            Step(options.includePasswords, TransferCategory.PASSWORDS, CoreMessageId.PASSWORDS_NOT_WRITTEN) { data.passwords() },
+                // One database in Firefox, so both are read and written together.
+                listOf(TransferCategory.HISTORY, TransferCategory.BOOKMARKS), CoreMessageId.HISTORY_NOT_WRITTEN
+            ) { data.places(TransferCategory.HISTORY in options, TransferCategory.BOOKMARKS in options) },
+            Step(TransferCategory.COOKIES, CoreMessageId.COOKIES_NOT_WRITTEN) { data.cookies() },
+            Step(TransferCategory.PASSWORDS, CoreMessageId.PASSWORDS_NOT_WRITTEN) { data.passwords() },
+            Step(TransferCategory.ADDRESSES, CoreMessageId.ADDRESSES_NOT_WRITTEN) { data.addresses() },
+            place?.let {
+                Step(TransferCategory.EXTENSIONS, CoreMessageId.EXT_NOT_WRITTEN) {
+                    ExtensionStep(session, files, it, target, options, twins).run()
+                }
+            },
+            place?.let {
+                Step(TransferCategory.SETTINGS, CoreMessageId.SETTINGS_NOT_WRITTEN) {
+                    SettingsStep(session, files, it, target).run()
+                }
+            },
+            if (place is BrowserPlace.Gecko && target is BrowserPlace.Gecko) {
+                Step(TransferCategory.FIREFOX_ACCOUNT, CoreMessageId.ACCOUNT_NOT_WRITTEN) {
+                    AccountStep(session, files, sealed, place, target).run()
+                }
+            } else null,
             // Open tabs last: some browsers have to be started for them.
-            Step(options.includeOpenTabs, TransferCategory.OPEN_TABS, CoreMessageId.TABS_NOT_WRITTEN) { data.tabs() }
-        ).filter { it.categories.isNotEmpty() }
+            Step(TransferCategory.OPEN_TABS, CoreMessageId.TABS_NOT_WRITTEN) { data.tabs() }
+        ).mapNotNull { it.only(options) }
 
         steps.forEachIndexed { i, step ->
             val percent = FIRST_PERCENT + (LAST_PERCENT - FIRST_PERCENT) * i / steps.size
@@ -157,8 +172,12 @@ internal class TransferEngine(
         val onError: CoreMessageId,
         val work: suspend () -> Unit
     ) {
-        constructor(on: Boolean, category: TransferCategory, onError: CoreMessageId, work: suspend () -> Unit) :
-            this(listOf(category).filter { on }, onError, work)
+        constructor(category: TransferCategory, onError: CoreMessageId, work: suspend () -> Unit) :
+            this(listOf(category), onError, work)
+
+        /** Null when the user wants none of it. */
+        fun only(options: MigrationOptions): Step? =
+            Step(categories.filter { it in options }, onError, work).takeIf { it.categories.isNotEmpty() }
     }
 
     companion object {

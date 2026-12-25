@@ -29,6 +29,8 @@ import com.omersusin.geckorium.ui.kit.onSheet
 import com.omersusin.geckorium.ui.run.LogFragment
 import com.omersusin.geckorium.ui.run.ResultRows
 import com.omersusin.geckorium.ui.shell.shell
+import com.omersusin.geckorium.ui.transfer.StoreList
+import com.omersusin.geckorium.ui.transfer.StoreListFragment
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -103,6 +105,8 @@ class HistoryDetailFragment :
     private fun drawActions(record: HistoryRecord, backups: BackupState) {
         val b = binding
         val installed = graph.browsers.state.value.installed.map { it.packageName }
+        b.detailExtensions.isVisible = record.targetPackage in installed && StoreList.isUseful(record)
+        b.detailExtensions.setAction { shell.push(StoreListFragment.of(record.id)) }
         b.detailAgain.isVisible = record.sourcePackage in installed && record.targetPackage in installed
         b.detailAgain.setAction {
             if (graph.browsers.selectPair(record.sourcePackage, record.targetPackage)) shell.openTab(R.id.tab_transfer)

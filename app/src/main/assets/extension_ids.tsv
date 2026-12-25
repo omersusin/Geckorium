@@ -1,0 +1,100 @@
+# The same extension in both stores. Columns: kind, id in the Chrome Web Store, id at addons.mozilla.org, name for people.
+#
+# same     both stores have it
+# gone     installed copies still work, but the page in the Chrome Web Store does not exist any more
+# instead  another extension of the same author that does the same job, used for links only
+#
+# Base: https://services.addons.mozilla.org/api/v5/addons/browser-mappings/?browser=chrome
+# Every pair was checked in both stores on 2026-12-25.
+same	bnomihfieiccainjcjblhegjgglakjdd	{3c6bf0cc-3ae2-42fb-9993-0d33104fdcaf}	'Improve YouTube!'   (For YouTube & Video)
+same	aeblfdkhhhdcdjpifhhbdiojplfjncoa	{d634138d-c276-4fc8-924b-40a0ea21d284}	1Password: Password Manager
+same	gighmmpiobklfepjocnamgkkbiglidom	jid1-NIfFY2CA8fy1tg@jetpack	AdBlock for Firefox
+same	cfhdojbkjhnklbpkdaibdccddilifddb	{d10d0bf8-f5b5-c8b4-a8b2-2b9879e08c5d}	Adblock Plus
+same	ohahllgiabjaoigichmmfljhkcfikeof	adblockultimate@adblockultimate.net	AdBlocker Ultimate
+same	bgnkhhnnamicmpeenaelnjfhikgbkllg	adguardadblocker@adguard.com	AdGuard AdBlocker
+same	caljgklbbfbcjjanaijlacgncafpegll	passwordmanager@avira.com	Avira Password Manager
+same	nlipoenfbbikpbjkfpfillcgkoblgpmj	jid0-GXjLLfbCoAx0LcltEdFrEkQdQPI@jetpack	Awesome Screenshot & Screen Recorder
+same	ajopnjidmegmdimjlfnijceegpefgped	firefox@betterttv.net	BetterTTV
+same	cfnpidifppmenkapgihekkeednfoenal	trafficlight@bitdefender.com	Bitdefender TrafficLight for Firefox
+same	nngceckbapebfimnlniiiahkandclblb	{446900e4-71c2-419f-a6a7-df9c091e268b}	Bitwarden Password Manager
+same	omghfjlpggmjjaagoclmmobgdodcjboh	browsec@browsec.com	Browsec VPN
+same	hbkpclpemjeibhioopcebchdmohaieln	btroblox@antiboomz.com	BTRoblox - Making Roblox Better
+same	mpbjkejclgfgadiemmefgebjfooflfhl	{e58d3966-3d76-4cd9-8552-1582fbc800c1}	Buster: Captcha Solver for Humans
+same	mdjildafknihdffpkfmmpnpoiajfjnjd	gdpr@cavi.au.dk	Consent-O-Matic
+same	mfidniedemcgceagapgdekdbmanojomk	appledev@soarinfotech.com	Coupert - Automatic Coupon Finder & Cashback
+same	eimadpbcbfnmbkopoojfekhnkhdbieeh	addon@darkreader.org	Dark Reader
+same	enamippconapkdmgfgjchkhakpfinmaj	deArrow@ajay.app	DeArrow - Better Titles and Thumbnails on YouTube
+same	ldpochfccmkkmhdbclfhpagapcfdljkj	jid1-BoFifL9Vbdl2zQ@jetpack	Decentraleyes
+same	bkdgflcldnnnapblkhphbgpggdiikppg	jid1-ZAdIEUB7XOzOJw@jetpack	DuckDuckGo Search & Tracker Protection
+same	ponfpcnoihfmfllpaingbgckeeldkhle	enhancerforyoutube@maximerf.addons.mozilla.org	Enhancer for YouTube
+same	jhhclmfgfllimlhabjkgkeebkbiadflb	{5384767E-00D9-40E9-B72F-9CC39D655D6F}	EPUBReader
+same	pioclpoplcdbaefihamjohnefbikjilc	{E0B8C461-F8FB-49b4-8373-FE32E9252800}	Evernote Web Clipper
+same	fgddmllnllkalaagkghckoinaemmogpe	firefox-addon@expressvpn.com	ExpressVPN: VPN proxy for a better internet
+same	kjacjjdnoddnpbbcjilcajfhhbdhkpgk	@forest-firefox-addon	Forest: stay focused, be present
+same	gcknhkkoolaabfmlnjonogaaifnjlfnp	foxyproxy@eric.h.jung	FoxyProxy Standard
+same	mlomiejdfkolichcflejclcbmpeaniij	firefox@ghostery.com	Ghostery  Privacy Ad Blocker
+same	oldceeleldhonbafppcapldpdifcinji	languagetool-webextension@languagetool.org	Grammar and Spell Checker - LanguageTool
+same	kbfnbcaeplbcioakkpcpgfkobkghlhen	87677a2c52b84ad3a151a4a72f5bd3c4@jetpack	Grammarly: AI Writing and Grammar Checker App
+same	nbcojefnccbanplpoffopkoepjmhgdgh	@hoxx-vpn	Hoxx VPN Proxy
+same	fihnjjcciajhdojfnbdddfaoknhalnja	jid1-KKzOGWgsW3Ao4Q@jetpack	I don't care about cookies
+same	edibdbjcniadpccecjdfdjjppcpchdlm	idcac-pub@guus.ninja	I still don't care about cookies
+same	fkepacicchenbjecpbpbclokcabebhah	firefoxdav@icloud.com	iCloud Bookmarks
+same	noaijdpnepcgjemiklgfkcfbkokogabh	{9AA46F4F-4DC7-4c06-97AF-5035170634FE}	ImTranslator: Translator, Dictionary, TTS
+same	neebplgakaahbhdphmkckjjcegoiijjo	amptra@keepa.com	Keepa.com - Amazon Price Tracker
+same	oboonakemofpalcgghocfoadofidjkkk	keepassxc-browser@keepassxc.org	KeePassXC-Browser
+same	hbapdpeemoojbophdfndmlgdhppljgmp	jid1-PmuMUcuMey5ABw@jetpack	Keywords Everywhere
+same	hdokiejnpimakedhajhdlcegeplioahd	support@lastpass.com	LastPass Password Manager
+same	lphicbbhfmllgmomkkhjfkpbdlncafbn	cashback_letyshops@LetyShops	LetyShops  cashback service
+same	ihcjicgdanjaechkgeegckofjjedodee	{242af0bb-db11-4734-b7a0-61cb8a9b20fb}	Malwarebytes Browser Guard
+same	nkbihfbeogaeaoehlefnkodbefgpgknn	webextension@metamask.io	MetaMask  Crypto Wallet
+same	laookkfknpbbblfpciffpaejjkokdgca	momentum@momentumdash.com	Momentum
+same	fjoaledfpmneenckfbpdfhkmimnjocfa	nordvpnproxy@nordvpn.com	NordVPN - a VPN proxy extension for Firefox
+same	admmjipmmciaobhojoghlmleefbicajg	idsafe@norton.com	Norton Password Manager
+same	doojmbjmlfjjnbmnoijecmcbfeoakpjm	{73a6fe31-595d-460b-a920-fcc0f8843232}	NoScript Security Suite
+same	glnpjglilkicbckjpbgcfkogebgllemb	plugin@okta.com	Okta Browser Plugin
+same	dneaehbmnbhcippjikoajpoabadpodje	{9063c2e9-e07c-4c2c-9646-cfe7ca8d0498}	Old Reddit Redirect
+same	chphlpgkkbolifaimnlloiipkdnihall	extension@one-tab.com	OneTab
+same	bfnaelmomeimhlpmgjnjophhpkkoljpa	{7c42eea1-b3e4-4be4-a56f-82a5852b12dc}	Phantom
+same	pkehgijcmpdhfbdbbnkijodmdjhbjlgp	jid1-MnnxcxisBPnSXQ@jetpack	Privacy Badger
+same	ghmbeldphafepmbegfdlkpapadhbakde	78272b6fa58f4a1abaac99321d503a20@proton.me	Proton Pass
+same	fmkadmapgofadopljbjfkapdkoienihi	@react-devtools	React Developer Tools
+same	hdhinadidafjejdhmfkjgnolgimiaplp	{ddc62400-f22d-4dd3-8b4a-05837de53c2e}	Read Aloud: A Text to Speech Voice Reader
+same	kbmfpngjjgdllneeigpgjifpgocmfgmb	jid1-xUfzOsOFlzSOXg@jetpack	Reddit Enhancement Suite
+same	lmhkpmbekcpmknklioeibfkpmmfibljd	extension@redux.devtools	Redux DevTools
+same	jjfblogammkiefalfpafidabbnamoknm	retailmenot-genie@rmn.com	RetailMeNot: Codes, Cash Back and Coupons
+same	gebbhagfogifgggkldgodflihgfeippi	{762f9885-5a13-4abd-9c77-433dcd38b8fd}	Return YouTube Dislike
+same	fnjhmkhhmkbjkkabndcnnogagogbneec	ronin-wallet@axieinfinity.com	Ronin Wallet
+same	cnojnbdhbhnkbcieeekonklommdnndci	{2e5ff8c8-32fe-46d0-9fc8-6b8986621f3c}	Search by Image
+same	akdgnmcogleenhbclghghlkkdndkjdjc	{317B5128-0B0B-49b2-B2DB-1E7560E16C74}	SeoQuake SEO extension
+same	oofgbpoabipfcfjapgnbbjjaenockbdp	@setupvpncom	SetupVPN Lifetime Free VPN
+same	dphilobhebphkdjbpfohgikllaljmgbn	addon@simplelogin	SimpleLogin by Proton: Secure Email Aliases
+same	mpiodijhokgodhhofbcjdecpffjipkle	{531906d3-e22f-4a6c-a102-8057b88a1a63}	SingleFile
+same	mnjggcdmjocbbbhaepdhchncahnbgone	sponsorBlocker@ajay.app	SponsorBlock - Skip Sponsorships on YouTube
+same	clngdbkpkpeebahjckkjfobafhncgmne	{7a7a4a92-a2a0-41d1-9fd7-1e92480d612d}	Stylus
+same	ailoabdmgclmfmhdagmlohpjlbpffblp	{732216ec-0dab-43bb-ac85-4b5e1977599d}	Surfshark VPN - Extension  fast & private
+same	dhdgffkkebhmkfjojejmpbldmpobfkfo	firefox@tampermonkey.net	Tampermonkey
+same	jldhpllghnbhlbpcmnajkpdmadaolakh	support@todoist.com	Todoist for Firefox
+same	omdakjcmkglenbhjadbccaookpfjihpa	browser@tunnelbear.com	TunnelBear VPN
+same	bfbmjmiodbnnpllbbbfblcplfjjepjdn	stefanvandamme@stefanvd.net	Turn Off the Lights for Firefox
+same	khncfooichmfjbepaaaebmommgaepoid	myallychou@gmail.com	Unhook: Remove YouTube Recommended Videos Comments
+same	lmjnegcaeklhafolokijcfjliaokphfk	{b9db16a4-6edc-47ec-a1f4-b86292ed211d}	Video Download Helper
+same	pachckjkecffpdphbpmfolblodfkgbhl	firefox@vid.io	vidIQ Vision for YouTube
+same	jinjaccalgkegednnccohejagnlnfdag	{aecec67f-0d10-4fa7-b7c7-609a2db280cf}	Violentmonkey
+same	gjknjjomckknofjidppipffbpoekiipm	{a871656a-91f6-402c-912b-6291197b9c49}	VPN Free - Betternet VPN Proxy
+same	nhdogjmejiglipccpnnnanhbledajbpd	{5caff8cc-3d2e-4110-a88a-003cc85b3858}	Vue.js devtools
+same	gppongmhjkpfnbhagpmjfkannfbllamg	wappalyzer@crunchlabz.com	Wappalyzer
+same	cimpffimgeipdhnhjohpbehjkcdpjolg	{6ea0a676-b3ef-48aa-b23d-24c8876945fb}	Watch2Gether
+same	hkligngkgcpcolhcnkgccglchdafcnao	{d07ccf11-c0cd-4938-a265-2a4d6ad01189}	Web Archives
+same	bhmmomiinigofkjcapegjjndpbikblnp	{a0d7ccb3-214d-498b-b4aa-0e8fda9a7bf7}	Web of Trust, MyWOT/WOT: Website Reputation Rating
+same	kjeghcllfecehndceplomkocgfbklffd	webrootsecure@webroot.com	Web Threat Shield
+same	nlkaejimjacpillmajjnopmpbkbnocid	{0d7cafdd-501c-49ca-8ebb-e3341caaa55e}	YouTube NonStop
+same	kgjfgplpablkjnlkjmjdecgdpfankdle	{bf855ead-d7c3-4c7b-9f88-9a7e75c0efdf}	Zoom Extension
+gone	nenlahapcbofgnanklpelkaejcehkggg	{aff8af88-06a9-4eee-b383-3af08c47b8c8}	Capital One Shopping: Save Now
+gone	lckanjgmijmafbedllaakclkaicjfmnk	{74145f27-f039-47ce-a470-a662b129930a}	ClearURLs
+gone	fhcgjolkccmbidfldomjliifgaodjagh	CookieAutoDelete@kennydo.com	Cookie AutoDelete
+gone	njdfdhgcmkocbgbhcioffdbicglldapd	{b86e4813-687a-43e6-ab65-0bde4ab75758}	LocalCDN
+gone	gjgfobnenmnljakmhboildkafdkicala	ms.pad.firefox@microsoft.com	Microsoft Power Automate
+gone	chlffgpmiacpedhhbkiomidkjlcfhogd	jid1-BYcQOfYfmBMd9A@jetpack	Pushbullet
+gone	cjpalhdlnbpafiamejdnhcphjbkeiagm	uBlock0@raymondhill.net	uBlock Origin
+gone	fdcgdnkidjaadafnichfpabhfomcebme	firefox-webext@zenmate.com	ZenMate Free VPN
+instead	ddkjiahejlhfcafbddmgiahcphecmpfh	uBlock0@raymondhill.net	uBlock Origin Lite for uBlock Origin

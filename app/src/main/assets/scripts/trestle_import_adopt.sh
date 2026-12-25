@@ -21,7 +21,6 @@ if [ ! -f "$COMMON" ]; then
 fi
 
 export WORK_DIR="$NEW_DIR"
-export LOG_FILE=/dev/null
 # shellcheck disable=SC1090
 . "$COMMON" >/dev/null 2>&1
 

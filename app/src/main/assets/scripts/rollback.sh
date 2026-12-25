@@ -1,12 +1,10 @@
 #!/system/bin/sh
 # ============================================================
-#  rollback.sh — Rollback Migration
+#  rollback.sh [backup folder]: puts a browser back as it was
+#  Without a folder it takes the newest complete backup.
 # ============================================================
 SCRIPT_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
-if [ -z "$SCRIPT_DIR" ]; then
-    SCRIPT_DIR="/data/local/tmp/geckorium/scripts"
-fi
-. "${SCRIPT_DIR}/common.sh"
+. "${SCRIPT_DIR:-/data/local/tmp/geckorium/scripts}/common.sh"
 
 BACKUP_PATH="${1:-}"
 
@@ -46,21 +44,17 @@ if [ -z "$BACKUP_PATH" ] || [ ! -d "$BACKUP_PATH" ]; then
     exit 20
 fi
 
-if ! log_init rollback; then
-    echo "[ERR] Could not initialize rollback workspace" >&2
-    exit 20
-fi
-protocol_init_ephemeral "ROLLBACK"
-log_info "ROLLBACK: $BACKUP_PATH"
+prepare_work_dir || exit 20
+protocol_start "rollback"
+log_info "Backup: $BACKUP_PATH"
 check_root
 
 if perform_rollback "$BACKUP_PATH"; then
-    log_ok "Rollback completed"
-    protocol_finish 0 "COMPLETE"
+    protocol_finish 0
 fi
 if [ "$ROLLBACK_TOUCHED" != "1" ]; then
     log_error "Rollback refused or failed before changing the target"
-    protocol_finish 20 "VALIDATION_FAILED"
+    protocol_finish 20
 fi
 log_error "Rollback incomplete; the target may not be fully restored"
-protocol_finish 22 "ROLLBACK_INCOMPLETE"
+protocol_finish 22

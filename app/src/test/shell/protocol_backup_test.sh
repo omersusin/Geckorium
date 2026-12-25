@@ -1,6 +1,6 @@
 #!/bin/sh
-# Regression tests for backup v2 verification, safety backups, protocol events,
-# exit codes, cancellation/fail-fast and standalone rollback selection.
+# Tests of backups, rollback and the jobs of work.sh. They run the real
+# scripts. Commands that only Android or only root has are replaced by stubs.
 
 set -u
 
@@ -12,7 +12,6 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/protocol_backup.XXXXXX") || exit 1
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
 WORK_DIR="${TMP}/work"
-LOG_FILE="${WORK_DIR}/migration.log"
 mkdir -p "$WORK_DIR"
 GECKORIUM_ALLOWED_TARGET_ROOT="$TMP"
 export GECKORIUM_ALLOWED_TARGET_ROOT
@@ -210,72 +209,76 @@ verify_backup_dir "$SAFETY_BACKUP_DIR" >/dev/null 2>&1 \
 ) && pass "allocate_backup_dir refuses to reuse existing backup" \
   || fail "allocate_backup_dir refuses to reuse existing backup"
 
-# --- 4. Protocol lifecycle, journal and exit codes -------------------------
-HELPER="${TMP}/protocol_helper.sh"
-cat > "$HELPER" <<'HELPER_EOF'
-#!/bin/sh
-. "$COMMON_SH"
-stop_pkg() { return 0; }
-get_uid() { [ "${FAIL_PERMS:-0}" = "1" ] && return 0; echo 12345; }
-fix_perms() { return 0; }
-
-log_init >/dev/null 2>&1 || exit 99
-BACKUP_DIR="${FIXTURE_BACKUP:-}"
-protocol_init "GECKO"
-case "${SCENARIO:-}" in
-    validate)
-        log_info "PHASE 0: DISCOVERY"
-        log_error "missing profile"
-        protocol_finish 20 "VALIDATION_FAILED"
-        ;;
-    failfast)
-        log_info "PHASE 0: DISCOVERY"
-        journal_set_backup "$BACKUP_DIR"
-        mark_target_changed
-        printf 'copy error' > "${ERROR_MARKER}"
-        protocol_item_failed "FILE" "places" 0
-        protocol_finish 0 "COMPLETE"
-        ;;
-    partial)
-        log_info "PHASE 0: DISCOVERY"
-        log_error "non fatal item error"
-        protocol_finish 10 "PARTIAL"
-        ;;
-    cancel_before)
-        touch "${WORK_DIR}/cancel_requested"
-        check_protocol_control
-        protocol_finish 0 "COMPLETE"
-        ;;
-    cancel_after)
-        journal_set_backup "$BACKUP_DIR"
-        mark_target_changed
-        touch "${WORK_DIR}/cancel_requested"
-        check_protocol_control
-        protocol_finish 0 "COMPLETE"
-        ;;
-    interrupted)
-        mark_target_changed
-        exit 0
-        ;;
-esac
-HELPER_EOF
-chmod 755 "$HELPER"
-
-setup_protocol_fixture() {
-    base="$1" work="$2"
-    rm -rf "$base" "$work"
-    mkdir -p "$base" "$work"
-    SAFE_DATA="$base/files"
-    mkdir -p "$SAFE_DATA"
-    printf 'old-target' > "$SAFE_DATA/places.sqlite"
-    bk="$base/backup_20200101_040404"
-    mkdir -p "$bk/target_files"
-    printf 'restored' > "$bk/target_files/places.sqlite"
-    ( WORK_DIR="$work" LOG_FILE="$work/migration.log" BACKUP_DIR="$bk" HASH_MODE=full \
-        save_manifest org.example.gecko GECKO "$base/files/mozilla/profile" \
-        "$base" "" files ) >/dev/null 2>&1
-    printf '%s' "$bk"
+# --- 4. The backup holds every part that a transfer changes ----------------
+part_target() {
+    data="$1"
+    rm -rf "$data"
+    mkdir -p "${data}/app_chrome/Default" "${data}/shared_prefs"
+    printf 'history-old' > "${data}/app_chrome/Default/History"
+    printf 'state-old' > "${data}/app_chrome/Local State"
+    printf 'prefs-old' > "${data}/shared_prefs/app_preferences.xml"
 }
+PART_DATA="${TMP}/part_data"
+part_target "$PART_DATA"
+WORK_DIR="${TMP}/part_work"
+if PART_BACKUP=$(make_backup CHROMIUM org.example.chrome "${PART_DATA}/app_chrome/Default" \
+    "$PART_DATA" "${PART_DATA}/app_chrome" profile 2>/dev/null) &&
+    [ -f "${PART_BACKUP}/target_original_profile/History" ] &&
+    [ -f "${PART_BACKUP}/target_local_state/Local State" ] &&
+    [ -f "${PART_BACKUP}/target_shared_prefs/app_preferences.xml" ]; then
+    pass "chromium backup holds profile, Local State and settings"
+else
+    fail "chromium backup holds profile, Local State and settings"
+fi
+if grep -qx 'ABSENT=app_tabs' "${PART_BACKUP}/manifest.txt"; then
+    pass "a folder that does not exist yet is named in the manifest"
+else
+    fail "a folder that does not exist yet is named in the manifest"
+fi
+# A transfer changes all of it and creates the missing folder.
+printf 'history-new' > "${PART_DATA}/app_chrome/Default/History"
+printf 'prefs-new' > "${PART_DATA}/shared_prefs/app_preferences.xml"
+mkdir -p "${PART_DATA}/app_tabs/0"
+printf 'tabs-new' > "${PART_DATA}/app_tabs/0/tab_state0"
+if ( SKIP_SAFETY_BACKUP=1; perform_rollback "$PART_BACKUP" ) >/dev/null 2>&1 &&
+    [ "$(cat "${PART_DATA}/app_chrome/Default/History")" = "history-old" ] &&
+    [ "$(cat "${PART_DATA}/shared_prefs/app_preferences.xml")" = "prefs-old" ] &&
+    [ ! -e "${PART_DATA}/app_tabs" ]; then
+    pass "rollback restores every part and removes what is new"
+else
+    fail "rollback restores every part and removes what is new"
+fi
+if [ -z "$(find "$WORK_DIR" -maxdepth 1 -name '*_safety' 2>/dev/null)" ]; then
+    pass "undoing an own transfer makes no safety backup"
+else
+    fail "undoing an own transfer makes no safety backup"
+fi
+touch "${WORK_DIR}/cancel_requested"
+if ! make_backup CHROMIUM org.example.chrome "${PART_DATA}/app_chrome/Default" \
+    "$PART_DATA" "${PART_DATA}/app_chrome" profile >/dev/null 2>&1 &&
+    [ "$(find "$WORK_DIR" -maxdepth 1 -name 'backup_*' | wc -l | tr -d ' ')" -eq 1 ]; then
+    pass "a cancelled backup leaves nothing behind"
+else
+    fail "a cancelled backup leaves nothing behind"
+fi
+rm -f "${WORK_DIR}/cancel_requested"
+
+# replace_path never leaves half a file
+SWAP="${TMP}/swap"
+mkdir -p "${SWAP}/from/inner" "${SWAP}/to"
+printf 'new' > "${SWAP}/from/inner/a"
+printf 'old' > "${SWAP}/to/b"
+if replace_path "${SWAP}/from" "${SWAP}/to" && [ -f "${SWAP}/to/inner/a" ] && [ ! -e "${SWAP}/to/b" ] &&
+    [ "$(ls "$SWAP" | wc -l | tr -d ' ')" -eq 2 ]; then
+    pass "replace_path swaps a folder and cleans up"
+else
+    fail "replace_path swaps a folder and cleans up"
+fi
+if ! replace_path "${SWAP}/missing" "${SWAP}/to" && [ -f "${SWAP}/to/inner/a" ]; then
+    pass "replace_path keeps the old folder when there is nothing to copy"
+else
+    fail "replace_path keeps the old folder when there is nothing to copy"
+fi
 
 check_protocol_stdout() {
     file="$1" expected_status="$2"
@@ -292,147 +295,7 @@ check_protocol_stdout() {
     ' "$file"
 }
 
-# Simpler per-scenario execution helper.
-run_case() {
-    label="$1" scenario="$2" failfast="$3" failperms="$4"
-    base="${TMP}/proto_${label}"
-    rm -rf "$base"
-    work="${base}/work"
-    data="${base}/data/files"
-    mkdir -p "$work" "$data"
-    printf 'old-target' > "${data}/places.sqlite"
-    bk="${base}/backup_20200101_040404"
-    mkdir -p "${bk}/target_files"
-    printf 'restored' > "${bk}/target_files/places.sqlite"
-    ( WORK_DIR="$work" LOG_FILE="$work/migration.log" BACKUP_DIR="$bk" HASH_MODE=full \
-        save_manifest org.example.gecko GECKO "${base}/data/files/mozilla/profile" \
-        "${base}/data" "" files ) >/dev/null 2>&1
-    out="${base}/stdout.txt"
-    err="${base}/stderr.txt"
-    COMMON_SH="$COMMON" WORK_DIR="$work" LOG_FILE="$work/migration.log" \
-        GECKORIUM_ALLOWED_TARGET_ROOT="$TMP" FIXTURE_BACKUP="$bk" \
-        SCENARIO="$scenario" FAIL_FAST="$failfast" FAIL_PERMS="$failperms" \
-        sh "$HELPER" >"$out" 2>"$err"
-    RC=$?
-    OUT_FILE="$out"
-    ERR_FILE="$err"
-    LAST_BASE="$base"
-    LAST_WORK="$work"
-    LAST_DATA="$base/data"
-    LAST_BACKUP="$bk"
-}
-
-# validation failed before target change: exit 20, END VALIDATION_FAILED
-run_case validate validate 0 0
-if [ "$RC" -eq 20 ] && check_protocol_stdout "$OUT_FILE" "VALIDATION_FAILED" 20; then
-    pass "validation failure exits 20 with protocol END"
-else
-    fail "validation failure exits 20 with protocol END (rc=$RC)"
-fi
-if [ "$(cat "${LAST_DATA}/files/places.sqlite")" = "old-target" ]; then
-    pass "validation failure leaves target untouched"
-else
-    fail "validation failure leaves target untouched"
-fi
-if awk -F '\t' '$1 == "END" && $3 == "20" { found = 1 } END { exit !found }' \
-    "${LAST_WORK}/journal.tsv" 2>/dev/null; then
-    pass "journal records END 20"
-else
-    fail "journal records END 20"
-fi
-if head -n 1 "${LAST_WORK}/journal.tsv" 2>/dev/null | \
-    grep -q '^GECKORIUM_JOURNAL_V1'; then
-    pass "journal uses new Geckorium header"
-else
-    fail "journal uses new Geckorium header"
-fi
-
-# fail-fast after target change: rollback restored target, exit 21
-run_case failfast failfast 1 0
-if [ "$RC" -eq 21 ] && check_protocol_stdout "$OUT_FILE" "ROLLED_BACK" 21; then
-    pass "fail-fast rolls back and exits 21"
-else
-    fail "fail-fast rolls back and exits 21 (rc=$RC)"
-fi
-if [ "$(cat "${LAST_DATA}/files/places.sqlite")" = "restored" ]; then
-    pass "fail-fast target restored from backup"
-else
-    fail "fail-fast target restored from backup"
-fi
-if awk -F '\t' '$1 == "END" && $3 == "21" { found = 1 } END { exit !found }' \
-    "${LAST_WORK}/journal.tsv" 2>/dev/null; then
-    pass "journal records END 21"
-else
-    fail "journal records END 21"
-fi
-
-# normal partial outcome: exit 10
-run_case partial partial 0 0
-if [ "$RC" -eq 10 ] && check_protocol_stdout "$OUT_FILE" "PARTIAL" 10; then
-    pass "partial exits 10 with END PARTIAL"
-else
-    fail "partial exits 10 with END PARTIAL (rc=$RC)"
-fi
-
-# cancel before target change: exit 30 without touching target
-run_case cancel_before cancel_before 0 0
-if [ "$RC" -eq 30 ] && check_protocol_stdout "$OUT_FILE" "CANCELLED" 30; then
-    pass "cancel before target change exits 30"
-else
-    fail "cancel before target change exits 30 (rc=$RC)"
-fi
-if [ "$(cat "${LAST_DATA}/files/places.sqlite")" = "old-target" ]; then
-    pass "cancel before change preserves target"
-else
-    fail "cancel before change preserves target"
-fi
-
-# cancel after target change: rollback restored target, exit 30
-run_case cancel_after cancel_after 0 0
-if [ "$RC" -eq 30 ] && check_protocol_stdout "$OUT_FILE" "CANCELLED" 30; then
-    pass "cancel after target change rolls back and exits 30"
-else
-    fail "cancel after target change rolls back and exits 30 (rc=$RC)"
-fi
-if [ "$(cat "${LAST_DATA}/files/places.sqlite")" = "restored" ]; then
-    pass "cancel after change restored target"
-else
-    fail "cancel after change restored target"
-fi
-
-# cancel after target change with permission failure: rollback incomplete 31
-run_case cancel_fail cancel_after 0 1
-if [ "$RC" -eq 31 ] && check_protocol_stdout "$OUT_FILE" "CANCEL_ROLLBACK_INCOMPLETE" 31; then
-    pass "incomplete cancel rollback exits 31"
-else
-    fail "incomplete cancel rollback exits 31 (rc=$RC)"
-fi
-
-# interrupted run leaves no END; next protocol_init archives it
-run_case interrupted interrupted 0 0
-if [ "$RC" -eq 0 ] && ! grep -q '^END' "${LAST_WORK}/journal.tsv" 2>/dev/null; then
-    pass "interrupted run leaves journal without END"
-else
-    fail "interrupted run leaves journal without END (rc=$RC)"
-fi
-# A later run in the same workspace archives the interrupted journal first.
-COMMON_SH="$COMMON" WORK_DIR="${LAST_WORK}" LOG_FILE="${LAST_WORK}/migration.log" \
-    GECKORIUM_ALLOWED_TARGET_ROOT="$TMP" FIXTURE_BACKUP="${LAST_BACKUP}" \
-    SCENARIO=validate FAIL_FAST=0 FAIL_PERMS=0 \
-    sh "$HELPER" >"${LAST_BASE}/next_out.txt" 2>"${LAST_BASE}/next_err.txt"
-if [ "$(find "${LAST_WORK}" -maxdepth 1 -name 'journal_interrupted_*.tsv' 2>/dev/null | wc -l | tr -d ' ')" -ge 1 ]; then
-    pass "next protocol_init archives interrupted journal"
-else
-    fail "next protocol_init archives interrupted journal"
-fi
-# Verify that archived journal preserved its header and STATE lines.
-if grep -lq "$(printf '^STATE\t')" "${LAST_WORK}"/journal_interrupted_*.tsv 2>/dev/null; then
-    pass "archived journal preserves target-changed state"
-else
-    fail "archived journal preserves target-changed state"
-fi
-
-# --- 5. Standalone rollback.sh CLI (root via PATH stubs) -------------------
+# --- 5. rollback.sh from the command line (root comes from stubs) ----------
 STUB_BIN="${TMP}/bin"
 mkdir -p "$STUB_BIN"
 cat > "${STUB_BIN}/id" <<'STUB'
@@ -464,6 +327,10 @@ cat > "${STUB_BIN}/input" <<'STUB'
 #!/bin/sh
 exit 0
 STUB
+cat > "${STUB_BIN}/restorecon" <<'STUB'
+#!/bin/sh
+exit 0
+STUB
 cat > "${STUB_BIN}/sleep" <<'STUB'
 #!/bin/sh
 exit 0
@@ -482,8 +349,7 @@ make_cli_fixture() {
     bk="${root}/work/backup_${stamp}"
     mkdir -p "$bk/target_files"
     printf 'cli-restored' > "$bk/target_files/places.sqlite"
-    ( WORK_DIR="${root}/work" LOG_FILE="${root}/work/migration.log" \
-        BACKUP_DIR="$bk" HASH_MODE=full; mkdir -p "${root}/work"; \
+    ( WORK_DIR="${root}/work" BACKUP_DIR="$bk" HASH_MODE=full; mkdir -p "${root}/work"; \
         save_manifest org.example.gecko GECKO "${data}/files/mozilla/profile" \
         "$data" "" files ) >/dev/null 2>&1
     printf '%s' "$bk"
@@ -518,13 +384,6 @@ if [ -n "$SAFETY1" ] && [ "$(cat "${SAFETY1}/target_files/places.sqlite" 2>/dev/
 else
     fail "rollback.sh created verified safety backup"
 fi
-if [ -f "${CLI1}/work/migration.log" ] &&
-    [ "$(stat -c '%a' "${CLI1}/work/migration.log" 2>/dev/null)" = "600" ]; then
-    pass "rollback log stays root-private 0600"
-else
-    fail "rollback log stays root-private 0600"
-fi
-
 # Tampered backup rejected before touching target: exit 20
 CLI2="${TMP}/cli_tamper"
 mkdir -p "${CLI2}/work"
@@ -552,8 +411,7 @@ ln -s "${CLI3}/real" "${CLI3}/symdata"
 CLI3_BK="${CLI3}/work/backup_20200101_050200"
 mkdir -p "${CLI3_BK}/target_files"
 printf 'cli-restored' > "${CLI3_BK}/target_files/places.sqlite"
-( WORK_DIR="${CLI3}/work" LOG_FILE="${CLI3}/work/migration.log" \
-    BACKUP_DIR="$CLI3_BK"; HASH_MODE=full; \
+( WORK_DIR="${CLI3}/work" BACKUP_DIR="$CLI3_BK"; HASH_MODE=full; \
     save_manifest org.example.symlink GECKO "${CLI3}/symdata/files/mozilla/profile" \
     "${CLI3}/symdata" "" files ) >/dev/null 2>&1
 run_cli "$CLI3" "${CLI3}/symdata" "$CLI3_BK"
@@ -575,8 +433,7 @@ printf 'cli-old' > "${CLI4}/data/files/places.sqlite"
 CLI4_BK="${CLI4}/work/backup_20200101_050300"
 mkdir -p "${CLI4_BK}/target_files"
 printf 'cli-restored' > "${CLI4_BK}/target_files/places.sqlite"
-( WORK_DIR="${CLI4}/work" LOG_FILE="${CLI4}/work/migration.log" \
-    BACKUP_DIR="$CLI4_BK"; HASH_MODE=full; \
+( WORK_DIR="${CLI4}/work" BACKUP_DIR="$CLI4_BK"; HASH_MODE=full; \
     save_manifest org.example.outside GECKO "/data/user/0/org.example.outside/files/mozilla/profile" \
     "/data/user/0/org.example.outside" "" files ) >/dev/null 2>&1
 run_cli "$CLI4" "${CLI4}/data" "$CLI4_BK"
@@ -627,6 +484,76 @@ if [ "$CLI_RC" -eq 20 ]; then
 else
     fail "rollback.sh with no backup exits 20 (rc=$CLI_RC)"
 fi
+
+# --- 6. work.sh -------------------------------------------------------------
+run_work() {
+    PATH="$STUB_BIN:$PATH" WORK_DIR="${TMP}/w6" GECKORIUM_ALLOWED_TARGET_ROOT="$TMP" \
+        sh "$SCRIPTS/work.sh" "$@" >"${TMP}/w6_out.txt" 2>"${TMP}/w6_err.txt"
+    CLI_RC=$?
+}
+event_id() { awk -F '\t' -v code="$1" '$4 == code && $7 == "OK" { print $6 }' "${TMP}/w6_out.txt"; }
+
+W6="${TMP}/w6_data"
+part_target "$W6"
+run_work backup CHROMIUM org.example.chrome "${W6}/app_chrome/Default" "$W6" "${W6}/app_chrome" profile
+W6_BACKUP=$(event_id BACKUP)
+if [ "$CLI_RC" -eq 0 ] && [ -f "${W6_BACKUP}/COMPLETE" ] &&
+    check_protocol_stdout "${TMP}/w6_out.txt" COMPLETE; then
+    pass "work.sh backup tells the app where the backup is"
+else
+    fail "work.sh backup tells the app where the backup is (rc=$CLI_RC)"
+fi
+run_work backup CHROMIUM 'org.example.chrome;reboot' "${W6}/app_chrome/Default" "$W6" "${W6}/app_chrome" profile
+if [ "$CLI_RC" -eq 20 ] && [ "$(find "${TMP}/w6" -maxdepth 1 -name 'backup_*' | wc -l | tr -d ' ')" -eq 1 ]; then
+    pass "work.sh backup refuses a wrong package name"
+else
+    fail "work.sh backup refuses a wrong package name (rc=$CLI_RC)"
+fi
+
+FROM="${TMP}/w6_from"
+TO="${TMP}/w6_to"
+SITE='https+++www.example.com^partitionKey=%28https%2Cexample.com%29'
+mkdir -p "${FROM}/${SITE}/ls" "${FROM}/with space" "${TO}/files"
+printf 'one' > "${FROM}/${SITE}/ls/data.sqlite"
+printf 'two' > "${FROM}/with space/it's"
+printf 'keep' > "${TO}/files/keep"
+{
+    printf '%s\t%s\t%s\n' "${FROM}/${SITE}" "${TO}/files/storage/default/${SITE}" "site 1"
+    printf '%s\t%s\t%s\n' "${FROM}/missing" "${TO}/files/keep" "site 2"
+    printf '%s\t%s\t%s\n' "${FROM}/with space" "${TO}/files/with space" "site 3"
+} > "${TMP}/w6_list"
+run_work copy "${TMP}/w6_list" 12345
+if [ "$CLI_RC" -eq 10 ] && [ "$(event_id COPY | wc -l | tr -d ' ')" -eq 2 ] &&
+    [ "$(cat "${TO}/files/storage/default/${SITE}/ls/data.sqlite")" = "one" ] &&
+    [ "$(cat "${TO}/files/with space/it's")" = "two" ]; then
+    pass "work.sh copy handles odd names and goes on after an error"
+else
+    fail "work.sh copy handles odd names and goes on after an error (rc=$CLI_RC)"
+fi
+if [ "$(cat "${TO}/files/keep")" = "keep" ]; then
+    pass "work.sh copy keeps the old file when an item fails"
+else
+    fail "work.sh copy keeps the old file when an item fails"
+fi
+if [ "$(stat -c '%a' "${TO}/files/storage")" = "700" ] &&
+    [ "$(stat -c '%a' "${TO}/files/storage/default/${SITE}/ls/data.sqlite")" = "600" ]; then
+    pass "work.sh copy hands over new parent folders too"
+else
+    fail "work.sh copy hands over new parent folders too"
+fi
+if grep -q 'example' "${TMP}/w6_out.txt" "${TMP}/w6_err.txt"; then
+    fail "names of websites stay out of events and log"
+else
+    pass "names of websites stay out of events and log"
+fi
+touch "${TMP}/w6/cancel_requested"
+run_work copy "${TMP}/w6_list" 12345
+if [ "$CLI_RC" -eq 30 ] && [ -z "$(event_id COPY)" ]; then
+    pass "work.sh copy stops when the user presses Stop"
+else
+    fail "work.sh copy stops when the user presses Stop (rc=$CLI_RC)"
+fi
+rm -f "${TMP}/w6/cancel_requested"
 
 if [ "$FAILS" -ne 0 ]; then
     printf '\n%d protocol/backup test(s) failed:%b\n' "$FAILS" "$FAILED_TESTS" >&2

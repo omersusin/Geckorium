@@ -1,17 +1,16 @@
 package com.omersusin.geckorium.core.source
 
-import com.omersusin.geckorium.core.CookieReadResult
-import com.omersusin.geckorium.core.SourcePlace
+import com.omersusin.geckorium.core.portable.PortableTab
+import com.omersusin.geckorium.core.portable.SavedPage
+import com.omersusin.geckorium.core.portable.SavedVisit
+import com.omersusin.geckorium.core.portable.VisitKind
 
 /**
- * Explicit read-only adapter for 1DM+ (idm.internet.download.manager.plus).
- *
- * Verified layout:
- *  - databases/historyManager: history(id, url, title, time), time in Unix ms
- *  - databases/download.db: browser_tab_urls(tab_id, url, title, d_mode, order_id)
- *    Incognito tabs live in a separate table and are deliberately never read.
- *  - app_webview/.../Cookies: Chromium-format WebView cookie database
- *  - no bookmark database is provided by the app
+ * 1DM+ (idm.internet.download.manager.plus). What the app writes:
+ *  - databases/historyManager: table "history", one row per visit, time in ms
+ *  - databases/download.db: table "browser_tab_urls". Incognito tabs are in a
+ *    table of their own, and this code never reads it.
+ * The app has no bookmarks.
  */
 internal class OneDmPlusSourceAdapter : WebViewSourceAdapter {
 
@@ -24,148 +23,63 @@ internal class OneDmPlusSourceAdapter : WebViewSourceAdapter {
         dataDir: String,
         existing: suspend (List<String>) -> Set<String>
     ): WebViewSourceProfile? {
-        val historyCandidates = listOf("$dataDir/databases/historyManager")
-        val tabsCandidates = listOf("$dataDir/databases/download.db")
-        val cookieCandidates = webViewCookieCandidates(dataDir)
-        val found = existing(historyCandidates + tabsCandidates + cookieCandidates)
-        val history = historyCandidates.firstOrNull { it in found }
-        val tabs = tabsCandidates.firstOrNull { it in found }
-        val cookies = cookieCandidates.firstOrNull { it in found }
-        if (history == null && tabs == null && cookies == null) return null
+        val history = "$dataDir/databases/historyManager"
+        val tabs = "$dataDir/databases/download.db"
+        val cookies = webViewCookieCandidates(dataDir)
+        val found = existing(cookies + history + tabs)
+        if (found.isEmpty()) return null
         return WebViewSourceProfile(
             adapter = id,
             packageName = packageName,
             dataDir = dataDir,
-            historyDb = history,
-            tabsDb = tabs,
-            bookmarksDb = null,
-            cookiesDb = cookies
+            historyDb = history.takeIf { it in found },
+            tabsDb = tabs.takeIf { it in found },
+            cookiesDb = cookies.firstOrNull { it in found }
         )
     }
 
-    override fun read(
-        profile: WebViewSourceProfile,
-        rows: SqliteRowReader,
-        readCookies: (String) -> CookieReadResult,
-        nowMillis: Long
-    ): WebViewSourceData {
-        val warnings = mutableListOf<String>()
-        val places = profile.historyDb?.let { readHistory(it, rows, nowMillis, warnings) }.orEmpty()
-        val tabs = profile.tabsDb?.let { readTabs(it, rows, nowMillis, warnings) }.orEmpty()
-        val cookieResult = readCookiesFrom(profile.cookiesDb, readCookies, warnings)
-        return WebViewSourceData(
-            places = places,
-            bookmarks = emptyList(),
-            tabs = tabs,
-            cookies = cookieResult.cookies,
-            encryptedCookiesSkipped = cookieResult.encryptedSkipped,
-            encryptedCookieHosts = cookieResult.encryptedHosts,
-            warnings = warnings
-        )
-    }
-
-    private data class MutableHistory(
-        val url: String,
-        var title: String = "",
-        var lastMillis: Long = 0,
-        val timesMillis: MutableList<Long> = mutableListOf()
+    override fun read(profile: WebViewSourceProfile, rows: SqliteRowReader, nowMillis: Long) = WebViewSourceData(
+        pages = profile.historyDb?.let { readHistory(it, rows, nowMillis) }.orEmpty(),
+        tabs = profile.tabsDb?.let { readTabs(it, rows) }.orEmpty()
     )
 
-    private fun readHistory(
-        path: String,
-        rows: SqliteRowReader,
-        nowMillis: Long,
-        warnings: MutableList<String>
-    ): List<SourcePlace> {
-        val byUrl = LinkedHashMap<String, MutableHistory>()
-        var invalidTimestamps = 0
-        var totalRows = 0
-        var truncated = false
+    private fun readHistory(path: String, rows: SqliteRowReader, nowMillis: Long): List<SavedPage> {
+        val times = LinkedHashMap<String, MutableList<Long>>()
+        val titles = HashMap<String, String>()
         rows.forEachRow(path, "history") { row ->
-            if (totalRows >= MAX_HISTORY_ROWS) {
-                truncated = true
-                return@forEachRow false
-            }
-            totalRows++
             val url = row.rowString("url")?.trim().orEmpty()
-            if (!SourceUrls.isImportable(url)) return@forEachRow true
             val time = SourceTimestamps.toUnixMillis(row.rowLong("time"), nowMillis)
-            if (time <= 0) {
-                invalidTimestamps++
-                return@forEachRow true
+            if (SourceUrls.isImportable(url) && time > 0) {
+                times.getOrPut(url) { ArrayList() }.add(time)
+                row.rowString("title")?.trim()?.takeIf { it.isNotEmpty() }?.let { titles[url] = it }
             }
-            val entry = byUrl.getOrPut(url) { MutableHistory(url) }
-            val title = row.rowString("title").orEmpty().trim()
-            if (title.isNotEmpty()) entry.title = title
-            entry.timesMillis.add(time)
-            if (time > entry.lastMillis) entry.lastMillis = time
             true
         }
-        if (invalidTimestamps > 0) {
-            warnings.add("$invalidTimestamps history row(s) without a valid timestamp were skipped.")
-        }
-        if (truncated) {
-            warnings.add("History exceeded $MAX_HISTORY_ROWS rows; extra rows were skipped.")
-        }
-        return byUrl.values.map { entry ->
-            val times = entry.timesMillis.sorted()
-            SourcePlace(
-                url = entry.url,
-                title = SourceUrls.cleanTitle(
-                    entry.title, SourceUrls.hostOf(entry.url), MAX_TITLE_LENGTH
-                ),
-                visitCount = times.size.coerceAtLeast(1),
-                lastVisitMicros = entry.lastMillis * 1000L,
-                typed = false,
-                visits = times.map { it * 1000L }.toMutableList()
+        return times.map { (url, visits) ->
+            SavedPage(
+                url = url,
+                title = SourceUrls.cleanTitle(titles[url], SourceUrls.hostOf(url)),
+                visits = visits.sorted().map { SavedVisit(it, VisitKind.LINK, 0) }
             )
         }
     }
 
-    private fun readTabs(
-        path: String,
-        rows: SqliteRowReader,
-        nowMillis: Long,
-        warnings: MutableList<String>
-    ): List<SourceTab> {
-        val tabs = ArrayList<SourceTab>()
-        var truncated = false
+    private fun readTabs(path: String, rows: SqliteRowReader): List<PortableTab> {
+        val tabs = ArrayList<Pair<Long, PortableTab>>()
         rows.forEachRow(path, "browser_tab_urls") { row ->
-            if (tabs.size >= MAX_TABS) {
-                truncated = true
-                return@forEachRow false
-            }
             val url = row.rowString("url")?.trim().orEmpty()
-            if (!SourceUrls.isImportable(url)) return@forEachRow true
-            val title = SourceUrls.cleanTitle(
-                row.rowString("title"), SourceUrls.hostOf(url), MAX_TITLE_LENGTH
-            )
-            val order = row.rowLong("order_id")
-                ?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt()
-                ?: row.rowLong("tab_id")
-                    ?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt()
-                ?: tabs.size
-            tabs.add(
-                SourceTab(
-                    url = url,
-                    title = title,
-                    order = order,
-                    // 1DM+ does not store a per-tab access timestamp.
-                    lastAccessMillis = 0L
-                )
-            )
+            if (SourceUrls.isImportable(url)) {
+                val order = row.rowLong("order_id") ?: row.rowLong("tab_id") ?: tabs.size.toLong()
+                val title = SourceUrls.cleanTitle(row.rowString("title"), SourceUrls.hostOf(url))
+                // The app does not store when a tab was last used.
+                tabs.add(order to PortableTab(url, title, lastAccessMillis = 0))
+            }
             true
         }
-        if (truncated) {
-            warnings.add("Open tabs exceeded $MAX_TABS rows; extra rows were skipped.")
-        }
-        return tabs.sortedWith(compareBy({ it.order }, { it.url }))
+        return tabs.sortedBy { it.first }.map { it.second }
     }
 
     companion object {
         const val PACKAGE = "idm.internet.download.manager.plus"
-        private const val MAX_HISTORY_ROWS = 50_000
-        private const val MAX_TABS = 1_000
-        private const val MAX_TITLE_LENGTH = 1_000
     }
 }

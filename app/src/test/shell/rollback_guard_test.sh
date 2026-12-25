@@ -10,7 +10,6 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/rollback_guard.XXXXXX") || exit 1
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
 
 WORK_DIR="${TMP}/work"
-LOG_FILE="${WORK_DIR}/migration.log"
 mkdir -p "$WORK_DIR"
 # The fixtures live under a private temporary root; verification must reject
 # real paths outside the allowed package root, so point the test seam at TMP.

@@ -358,6 +358,49 @@
     <string name="notif_keep_closed">Leave both browsers closed</string>
     <string name="notif_channel_result">Results</string>
 
+    <!-- Sentences of the engine, see CoreMessages.SENTENCES -->
+    <string name="core_source_not_ready">No browser data was found in %1$s. Open %1$s once, then try again.</string>
+    <string name="core_target_not_ready">%1$s has no profile yet. Open %1$s once, finish its first steps, then try again.</string>
+    <string name="core_backup_failed">The backup of %1$s failed, so nothing was changed.</string>
+    <string name="core_no_space">The phone has too little free space. Needed: %1$s MB, free: %2$s MB.</string>
+    <string name="core_cancelled">The transfer was cancelled.</string>
+    <string name="core_history_none">%1$s has no browsing history.</string>
+    <string name="core_history_unreadable">The history of %1$s could not be read.</string>
+    <string name="core_history_not_written">The history could not be written. %1$s keeps its old history.</string>
+    <string name="core_bookmarks_none">%1$s has no bookmarks.</string>
+    <string name="core_bookmarks_unreadable">The bookmarks of %1$s could not be read.</string>
+    <string name="core_bookmarks_not_written">The bookmarks could not be written. %1$s keeps its old bookmarks.</string>
+    <string name="core_bookmarks_known">Bookmarks that were already in %2$s: %1$s.</string>
+    <string name="core_cookies_none">%1$s has no website cookies.</string>
+    <string name="core_cookies_no_store">%1$s has not stored a cookie yet. Open a website in it, then transfer the cookies again.</string>
+    <string name="core_cookies_unreadable">The cookies of %1$s could not be read. Websites may ask you to sign in again.</string>
+    <string name="core_cookies_not_written">The cookies could not be written. %1$s keeps its old cookies.</string>
+    <string name="core_cookies_locked">Locked cookies of %2$s: %1$s. Those websites will ask you to sign in again.</string>
+    <string name="core_cookies_left_out">Cookies that stayed behind: %1$s expired, %2$s not valid, %3$s bound to another website. Newer in the target: %4$s.</string>
+    <string name="core_cookies_google">Google sign-in cookies: %1$s. Google may still ask you to sign in again.</string>
+    <string name="core_site_data_copied">Websites whose storage was copied: %1$s.</string>
+    <string name="core_site_data_failed">The storage of websites could not be copied. Some websites may ask you to sign in again.</string>
+    <string name="core_passwords_none">%1$s has no saved passwords.</string>
+    <string name="core_passwords_at_google">%1$s keeps its passwords in Google Password Manager. Export them there to a file, then import the file in Geckorium.</string>
+    <string name="core_passwords_source_locked">The passwords of %1$s could not be unlocked.</string>
+    <string name="core_passwords_target_locked">The passwords of %1$s could not be unlocked, so nothing was added. Open %1$s once and try again.</string>
+    <string name="core_passwords_not_written">The passwords could not be written. %1$s keeps its old passwords.</string>
+    <string name="core_passwords_in_file">%1$s takes passwords only from a file. Passwords waiting: %2$s.</string>
+    <string name="core_passwords_some_locked">Passwords of %2$s that could not be unlocked: %1$s. They stayed behind.</string>
+    <string name="core_passwords_kept">Passwords that were newer in %2$s: %1$s. They stayed as they are.</string>
+    <string name="core_tabs_none">%1$s has no open tabs.</string>
+    <string name="core_tabs_already_open">Tabs that were already open in %2$s: %1$s.</string>
+    <string name="core_tabs_not_written">The open tabs could not be written. %1$s keeps its old tabs.</string>
+    <string name="core_tabs_not_opened">Tabs that %2$s did not open: %1$s.</string>
+    <string name="core_tabs_new_dates">%1$s shows the moved tabs in its history with today\'s date.</string>
+    <string name="core_ext_not_copied">Extensions that could not be copied: %1$s.</string>
+    <string name="core_ext_from_store">Extensions to install in %2$s: %1$s.</string>
+    <string name="core_ext_settings_added">New settings in %1$s: %2$s. Settings that stayed: %3$s.</string>
+    <string name="core_settings_not_written">The settings could not be written. %1$s keeps its old settings.</string>
+    <string name="core_account_none">%1$s is not signed in to a Mozilla account.</string>
+    <string name="core_account_locked">The account of %1$s could not be unlocked. Sign in again in %2$s.</string>
+    <string name="core_account_not_written">The account could not be written. %1$s keeps its old account.</string>
+
     <!-- Counted things. %s is an already formatted number. -->
     <plurals name="n_history">
         <item quantity="one">%s page</item>

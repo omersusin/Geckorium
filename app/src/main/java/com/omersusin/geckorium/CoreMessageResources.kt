@@ -151,4 +151,45 @@ internal fun coreMessageRes(id: CoreMessageId): Int = when (id) {
     CoreMessageId.WEBVIEW_MIGRATION_ERROR -> R.string.core_webview_migration_error
     CoreMessageId.LEGACY_HISTORY_UNKNOWN -> R.string.core_legacy_history_unknown
     CoreMessageId.GENERIC_ERROR -> R.string.core_generic_error
+    CoreMessageId.SOURCE_NOT_READY -> R.string.core_source_not_ready
+    CoreMessageId.TARGET_NOT_READY -> R.string.core_target_not_ready
+    CoreMessageId.BACKUP_FAILED -> R.string.core_backup_failed
+    CoreMessageId.NO_SPACE -> R.string.core_no_space
+    CoreMessageId.CANCELLED -> R.string.core_cancelled
+    CoreMessageId.HISTORY_NONE -> R.string.core_history_none
+    CoreMessageId.HISTORY_UNREADABLE -> R.string.core_history_unreadable
+    CoreMessageId.HISTORY_NOT_WRITTEN -> R.string.core_history_not_written
+    CoreMessageId.BOOKMARKS_NONE -> R.string.core_bookmarks_none
+    CoreMessageId.BOOKMARKS_UNREADABLE -> R.string.core_bookmarks_unreadable
+    CoreMessageId.BOOKMARKS_NOT_WRITTEN -> R.string.core_bookmarks_not_written
+    CoreMessageId.BOOKMARKS_KNOWN -> R.string.core_bookmarks_known
+    CoreMessageId.COOKIES_NONE -> R.string.core_cookies_none
+    CoreMessageId.COOKIES_NO_STORE -> R.string.core_cookies_no_store
+    CoreMessageId.COOKIES_UNREADABLE -> R.string.core_cookies_unreadable
+    CoreMessageId.COOKIES_NOT_WRITTEN -> R.string.core_cookies_not_written
+    CoreMessageId.COOKIES_LOCKED -> R.string.core_cookies_locked
+    CoreMessageId.COOKIES_LEFT_OUT -> R.string.core_cookies_left_out
+    CoreMessageId.COOKIES_GOOGLE -> R.string.core_cookies_google
+    CoreMessageId.SITE_DATA_COPIED -> R.string.core_site_data_copied
+    CoreMessageId.SITE_DATA_FAILED -> R.string.core_site_data_failed
+    CoreMessageId.PASSWORDS_NONE -> R.string.core_passwords_none
+    CoreMessageId.PASSWORDS_AT_GOOGLE -> R.string.core_passwords_at_google
+    CoreMessageId.PASSWORDS_SOURCE_LOCKED -> R.string.core_passwords_source_locked
+    CoreMessageId.PASSWORDS_TARGET_LOCKED -> R.string.core_passwords_target_locked
+    CoreMessageId.PASSWORDS_NOT_WRITTEN -> R.string.core_passwords_not_written
+    CoreMessageId.PASSWORDS_IN_FILE -> R.string.core_passwords_in_file
+    CoreMessageId.PASSWORDS_SOME_LOCKED -> R.string.core_passwords_some_locked
+    CoreMessageId.PASSWORDS_KEPT -> R.string.core_passwords_kept
+    CoreMessageId.TABS_NONE -> R.string.core_tabs_none
+    CoreMessageId.TABS_ALREADY_OPEN -> R.string.core_tabs_already_open
+    CoreMessageId.TABS_NOT_WRITTEN -> R.string.core_tabs_not_written
+    CoreMessageId.TABS_NOT_OPENED -> R.string.core_tabs_not_opened
+    CoreMessageId.TABS_NEW_DATES -> R.string.core_tabs_new_dates
+    CoreMessageId.EXT_NOT_COPIED -> R.string.core_ext_not_copied
+    CoreMessageId.EXT_FROM_STORE -> R.string.core_ext_from_store
+    CoreMessageId.EXT_SETTINGS_ADDED -> R.string.core_ext_settings_added
+    CoreMessageId.SETTINGS_NOT_WRITTEN -> R.string.core_settings_not_written
+    CoreMessageId.ACCOUNT_NONE -> R.string.core_account_none
+    CoreMessageId.ACCOUNT_LOCKED -> R.string.core_account_locked
+    CoreMessageId.ACCOUNT_NOT_WRITTEN -> R.string.core_account_not_written
 }

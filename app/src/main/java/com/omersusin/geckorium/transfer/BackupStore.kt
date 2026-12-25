@@ -53,12 +53,19 @@ class BackupStore(private val graph: AppGraph) {
     }
 
     /** Keeps the newest [keep] backups. Returns how many were deleted. */
-    suspend fun prune(keep: Int): Int = if (graph.transfers.isBusy) 0 else {
-        graph.mover.pruneBackups(keep).also { load() }
-    }
+    suspend fun prune(keep: Int): Int = remove { all -> all.filter { it.usable }.drop(keep) }
 
-    suspend fun clear(): Int = if (graph.transfers.isBusy) 0 else {
-        graph.mover.clearBackups().also { load() }
+    suspend fun clear(): Int = remove { it }
+
+    private suspend fun remove(choose: (List<BackupInfo>) -> List<BackupInfo>): Int {
+        load()
+        if (graph.transfers.isBusy) return 0
+        val paths = choose(_state.value.items.orEmpty()).map { it.path }.filter(PATH::matches)
+        val deleted = withContext(Dispatchers.IO) {
+            paths.count { RootHelper.exec("rm -rf ${BrowserPaths.q(it)}").success }
+        }
+        load()
+        return deleted
     }
 
     private suspend fun load() {

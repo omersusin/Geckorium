@@ -16,6 +16,7 @@ import com.omersusin.geckorium.transfer.AppVisibility
 import com.omersusin.geckorium.transfer.BackupStore
 import com.omersusin.geckorium.transfer.BrowserStore
 import com.omersusin.geckorium.transfer.HistoryStore
+import com.omersusin.geckorium.transfer.PasswordOutbox
 import com.omersusin.geckorium.transfer.PreflightStore
 import com.omersusin.geckorium.transfer.SelectionStore
 import com.omersusin.geckorium.transfer.TransferCoordinator
@@ -45,7 +46,8 @@ class AppGraph(val app: Application) {
     val settings by lazy { SettingsCache(settingsRepository) }
     val history by lazy { HistoryRepository(database) }
 
-    val mover by lazy { DataMover(app) }
+    val passwordOutbox by lazy { PasswordOutbox(scope) }
+    val mover by lazy { DataMover(app, passwordOutbox::put) }
     val access by lazy { AccessStore(scope) }
     val browsers by lazy { BrowserStore(this) }
     val transfers by lazy { TransferCoordinator(this) }

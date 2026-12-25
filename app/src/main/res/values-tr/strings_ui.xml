@@ -358,6 +358,49 @@
     <string name="notif_keep_closed">İki tarayıcı da kapalı kalsın</string>
     <string name="notif_channel_result">Sonuçlar</string>
 
+    <!-- Sentences of the engine, see CoreMessages.SENTENCES -->
+    <string name="core_source_not_ready">%1$s içinde tarayıcı verisi bulunamadı. %1$s tarayıcısını bir kez aç, sonra yeniden dene.</string>
+    <string name="core_target_not_ready">%1$s henüz bir profil oluşturmadı. %1$s tarayıcısını bir kez aç, ilk adımları tamamla, sonra yeniden dene.</string>
+    <string name="core_backup_failed">%1$s yedeklenemedi, bu yüzden hiçbir şey değiştirilmedi.</string>
+    <string name="core_no_space">Telefonda yeterli boş alan yok. Gereken: %1$s MB, boş: %2$s MB.</string>
+    <string name="core_cancelled">Aktarım iptal edildi.</string>
+    <string name="core_history_none">%1$s geçmişi boş.</string>
+    <string name="core_history_unreadable">%1$s geçmişi okunamadı.</string>
+    <string name="core_history_not_written">Geçmiş yazılamadı. %1$s eski geçmişini korudu.</string>
+    <string name="core_bookmarks_none">%1$s tarayıcısında yer imi yok.</string>
+    <string name="core_bookmarks_unreadable">%1$s yer imleri okunamadı.</string>
+    <string name="core_bookmarks_not_written">Yer imleri yazılamadı. %1$s eski yer imlerini korudu.</string>
+    <string name="core_bookmarks_known">%2$s tarayıcısında zaten bulunan yer imi: %1$s.</string>
+    <string name="core_cookies_none">%1$s tarayıcısında çerez yok.</string>
+    <string name="core_cookies_no_store">%1$s henüz hiç çerez saklamadı. İçinde bir site aç, sonra çerezleri yeniden aktar.</string>
+    <string name="core_cookies_unreadable">%1$s çerezleri okunamadı. Siteler yeniden oturum açmanı isteyebilir.</string>
+    <string name="core_cookies_not_written">Çerezler yazılamadı. %1$s eski çerezlerini korudu.</string>
+    <string name="core_cookies_locked">%2$s içindeki kilitli çerez: %1$s. Bu siteler yeniden oturum açmanı isteyecek.</string>
+    <string name="core_cookies_left_out">Geride kalan çerezler: %1$s süresi dolmuş, %2$s geçersiz, %3$s başka bir siteye bağlı. Hedefte daha yeni olan: %4$s.</string>
+    <string name="core_cookies_google">Google oturum çerezi: %1$s. Google yine de yeniden oturum açmanı isteyebilir.</string>
+    <string name="core_site_data_copied">Depolaması kopyalanan site: %1$s.</string>
+    <string name="core_site_data_failed">Sitelerin depolaması kopyalanamadı. Bazı siteler yeniden oturum açmanı isteyebilir.</string>
+    <string name="core_passwords_none">%1$s tarayıcısında kayıtlı parola yok.</string>
+    <string name="core_passwords_at_google">%1$s parolalarını Google Şifre Yöneticisi\'nde tutuyor. Oradan bir dosyaya aktar, sonra dosyayı Geckorium\'da içe aktar.</string>
+    <string name="core_passwords_source_locked">%1$s parolalarının kilidi açılamadı.</string>
+    <string name="core_passwords_target_locked">%1$s parolalarının kilidi açılamadı, bu yüzden hiçbir şey eklenmedi. %1$s tarayıcısını bir kez aç ve yeniden dene.</string>
+    <string name="core_passwords_not_written">Parolalar yazılamadı. %1$s eski parolalarını korudu.</string>
+    <string name="core_passwords_in_file">%1$s parolaları yalnızca bir dosyadan alır. Bekleyen parola: %2$s.</string>
+    <string name="core_passwords_some_locked">%2$s içinde kilidi açılamayan parola: %1$s. Bunlar geride kaldı.</string>
+    <string name="core_passwords_kept">%2$s tarafında daha yeni olan parola: %1$s. Olduğu gibi kaldı.</string>
+    <string name="core_tabs_none">%1$s tarayıcısında açık sekme yok.</string>
+    <string name="core_tabs_already_open">%2$s tarayıcısında zaten açık olan sekme: %1$s.</string>
+    <string name="core_tabs_not_written">Açık sekmeler yazılamadı. %1$s eski sekmelerini korudu.</string>
+    <string name="core_tabs_not_opened">%2$s tarafından açılmayan sekme: %1$s.</string>
+    <string name="core_tabs_new_dates">%1$s, taşınan sekmeleri geçmişinde bugünün tarihiyle gösterir.</string>
+    <string name="core_ext_not_copied">Kopyalanamayan uzantı: %1$s.</string>
+    <string name="core_ext_from_store">%2$s tarayıcısına yüklenecek uzantı: %1$s.</string>
+    <string name="core_ext_settings_added">%1$s için yeni ayar: %2$s. Korunan ayar: %3$s.</string>
+    <string name="core_settings_not_written">Ayarlar yazılamadı. %1$s eski ayarlarını korudu.</string>
+    <string name="core_account_none">%1$s bir Mozilla hesabında oturum açmamış.</string>
+    <string name="core_account_locked">%1$s hesabının kilidi açılamadı. %2$s tarayıcısında yeniden oturum aç.</string>
+    <string name="core_account_not_written">Hesap yazılamadı. %1$s eski hesabını korudu.</string>
+
     <!-- Counted things. %s is an already formatted number. -->
     <plurals name="n_history">
         <item quantity="one">%s sayfa</item>

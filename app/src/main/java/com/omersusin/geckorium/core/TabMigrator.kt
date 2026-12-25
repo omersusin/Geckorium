@@ -33,16 +33,6 @@ internal object TabMigrator {
         val warning: String? = null
     )
 
-    data class OpenResult(
-        val requested: Int,
-        val opened: Int,
-        val warning: String? = null,
-        val openedTabs: List<OpenTab> = emptyList(),
-        /** Unix millis immediately before the target was launched, 0 if unknown. */
-        val openedAtMillis: Long = 0
-    )
-
-
     // ------------------------------------------------------------------
     //  Discovery
     // ------------------------------------------------------------------
@@ -129,61 +119,6 @@ internal object TabMigrator {
             if (result.warning != null) lastWarning = result.warning
         }
         return ReadResult(emptyList(), lastWarning ?: "No open Gecko tabs found.")
-    }
-
-    // ------------------------------------------------------------------
-    //  Opening in the target
-    // ------------------------------------------------------------------
-
-    suspend fun openInTarget(pkg: String, tabs: List<OpenTab>): OpenResult {
-        if (tabs.isEmpty()) return OpenResult(0, 0, "No open tabs to restore.")
-        // Restore every unique HTTP(S) tab. The target browser caps its own
-        // tab count, and dropping tabs here would silently lose user data.
-        val selected = tabs
-            .filter { it.url.startsWith("http://", true) || it.url.startsWith("https://", true) }
-            .distinctBy { it.url }
-
-        if (selected.isEmpty()) {
-            return OpenResult(0, 0, "No HTTP(S) tabs were available to restore.")
-        }
-
-        val commands = mutableListOf(
-            "am force-stop ${BrowserPaths.q(pkg)}",
-            "sleep 1"
-        )
-        selected.forEachIndexed { index, tab ->
-            // -W on the first launch makes sure the target is actually up
-            // before we send the remaining VIEW intents. Without it some
-            // Android builds queue the intents before the activity exists and
-            // silently drop most tabs.
-            val wait = if (index == 0) "-W " else ""
-            commands.add(
-                "am start ${wait}-a android.intent.action.VIEW " +
-                    "--user current -d ${BrowserPaths.q(tab.url)} -p ${BrowserPaths.q(pkg)} " +
-                    ">/dev/null 2>&1"
-            )
-            commands.add("sleep 0.45")
-        }
-        commands.add("pidof ${BrowserPaths.q(pkg)} >/dev/null 2>&1 && echo RUNNING || echo STOPPED")
-
-        val openedAt = System.currentTimeMillis()
-        val result = RootHelper.execMultiple(commands)
-        val running = result.stdout.lineSequence().any { it.trim() == "RUNNING" }
-        val warning = when {
-            !result.success -> "Could not open tabs in $pkg."
-            !running -> "The target browser did not stay running after the tab intents."
-            tabs.size > selected.size ->
-                "Skipped ${tabs.size - selected.size} non-HTTP(S) or duplicate tab(s)."
-            else -> null
-        }
-        val opened = result.success && running
-        return OpenResult(
-            requested = selected.size,
-            opened = if (opened) selected.size else 0,
-            warning = warning,
-            openedTabs = if (opened) selected else emptyList(),
-            openedAtMillis = if (opened) openedAt else 0
-        )
     }
 
     // ------------------------------------------------------------------

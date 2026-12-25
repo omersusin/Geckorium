@@ -1,5 +1,6 @@
 package com.omersusin.geckorium.core
 
+import com.omersusin.geckorium.core.engine.TransferEngine
 import java.io.File
 
 /**
@@ -9,7 +10,8 @@ import java.io.File
  */
 object MigrationCacheCleaner {
 
-    private val STALE_DIRS = listOf("cross_engine", "trestle_import")
+    /** The first two belong to this version, the others to earlier ones. */
+    private val STALE_DIRS = listOf(TransferEngine.FOLDER, "scripts", "cross_engine", "trestle_import")
 
     private val STALE_PREFIXES = listOf(
         "gecko_merge_",

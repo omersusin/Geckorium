@@ -121,6 +121,21 @@ object CoreText {
         CoreMessageId.EXT_RAW_BACKUP_PATH,
         CoreMessageId.OPEN_TAB_LIST_PATH,
         CoreMessageId.TABS_REDATED,
-        CoreMessageId.TAB_DATES_WAIT
+        CoreMessageId.TAB_DATES_WAIT,
+
+        CoreMessageId.HISTORY_NONE,
+        CoreMessageId.BOOKMARKS_NONE,
+        CoreMessageId.BOOKMARKS_KNOWN,
+        CoreMessageId.COOKIES_NONE,
+        CoreMessageId.COOKIES_LEFT_OUT,
+        CoreMessageId.COOKIES_GOOGLE,
+        CoreMessageId.SITE_DATA_COPIED,
+        CoreMessageId.PASSWORDS_NONE,
+        CoreMessageId.PASSWORDS_KEPT,
+        CoreMessageId.TABS_NONE,
+        CoreMessageId.TABS_ALREADY_OPEN,
+        CoreMessageId.TABS_NEW_DATES,
+        CoreMessageId.EXT_SETTINGS_ADDED,
+        CoreMessageId.ACCOUNT_NONE
     )
 }

@@ -1,11 +1,10 @@
 package com.omersusin.geckorium.core.source
 
-import com.omersusin.geckorium.core.CookieReadResult
-import com.omersusin.geckorium.core.SourceBookmark
-import com.omersusin.geckorium.core.SourceCookie
-import com.omersusin.geckorium.core.SourcePlace
+import com.omersusin.geckorium.core.portable.BookmarkTree
+import com.omersusin.geckorium.core.portable.PortableTab
+import com.omersusin.geckorium.core.portable.SavedPage
 
-/** Read-only browser engines that can act as a source. */
+/** Apps with a WebView that Geckorium can read. None of them can be a target. */
 enum class SourceAdapterId(val id: String) {
     MAGLEV("maglev"),
     ONE_DM_PLUS("1dm_plus"),
@@ -18,8 +17,8 @@ enum class SourceAdapterId(val id: String) {
 }
 
 /**
- * Located files for one WebView source app. Paths may point at app-private
- * files before staging or at private cache copies during reading.
+ * The files of one app that an adapter found. First they point into the app's
+ * private folder, later at the copies that Geckorium reads.
  */
 internal data class WebViewSourceProfile(
     val adapter: SourceAdapterId,
@@ -31,27 +30,12 @@ internal data class WebViewSourceProfile(
     val cookiesDb: String? = null
 )
 
-/** An open tab read from a WebView source. */
-internal data class SourceTab(
-    val url: String,
-    val title: String,
-    val order: Int = 0,
-    /** Unix milliseconds, or 0 when the source did not record access time. */
-    val lastAccessMillis: Long = 0
+/** What an adapter read. Cookies are not in here: every WebView stores them like Chromium does. */
+internal class WebViewSourceData(
+    val pages: List<SavedPage> = emptyList(),
+    val bookmarks: BookmarkTree = BookmarkTree.EMPTY,
+    val tabs: List<PortableTab> = emptyList()
 )
-
-internal data class WebViewSourceData(
-    val places: List<SourcePlace> = emptyList(),
-    val bookmarks: List<SourceBookmark> = emptyList(),
-    val tabs: List<SourceTab> = emptyList(),
-    val cookies: List<SourceCookie> = emptyList(),
-    val encryptedCookiesSkipped: Int = 0,
-    val encryptedCookieHosts: List<String> = emptyList(),
-    val warnings: List<String> = emptyList()
-) {
-    val isEmpty: Boolean
-        get() = places.isEmpty() && bookmarks.isEmpty() && tabs.isEmpty() && cookies.isEmpty()
-}
 
 internal fun Map<String, Any?>.rowString(name: String): String? = when (val value = this[name]) {
     null -> null
@@ -119,7 +103,7 @@ internal object SourceUrls {
         return trimmed.length in 8..MAX_URL_LENGTH && HTTP_URL.matches(trimmed)
     }
 
-    fun cleanTitle(raw: String?, fallback: String, maxLength: Int = 200): String {
+    fun cleanTitle(raw: String?, fallback: String, maxLength: Int = 1_000): String {
         val cleaned = raw.orEmpty().replace(Regex("\\s+"), " ").trim()
         return (cleaned.ifEmpty { fallback }).take(maxLength)
     }
@@ -145,17 +129,3 @@ internal fun webViewCookieCandidates(dataDir: String): List<String> = listOf(
     "$dataDir/app_webview/Default/Cookies",
     "$dataDir/app_webview/Cookies"
 )
-
-internal fun readCookiesFrom(
-    cookiesDb: String?,
-    readCookies: (String) -> CookieReadResult,
-    warnings: MutableList<String>
-): CookieReadResult {
-    if (cookiesDb.isNullOrBlank()) return CookieReadResult(emptyList())
-    return try {
-        readCookies(cookiesDb)
-    } catch (_: Exception) {
-        warnings.add("WebView cookies could not be read.")
-        CookieReadResult(emptyList())
-    }
-}

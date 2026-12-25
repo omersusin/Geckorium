@@ -1,6 +1,11 @@
 package com.omersusin.geckorium.core.portable
 
-/** History and bookmarks of one browser. Null means: the browser has no such file. */
+import com.omersusin.geckorium.core.BrowserPaths
+
+/**
+ * History and bookmarks of one browser. Empty means that there is nothing.
+ * Null means that nobody asked for it or that it could not be read.
+ */
 class SavedPlaces(val pages: List<SavedPage>?, val bookmarks: BookmarkTree?)
 
 data class PlacesOutcome(
@@ -19,13 +24,7 @@ class PlacesMover(private val files: RootFiles) {
             else files.pull(source.profile.history, "source_history.db")?.let(ChromiumHistoryStore::read),
             bookmarks = if (!bookmarks) null else readBookmarks(source)
         )
-        is BrowserPlace.Gecko -> {
-            val file = files.pull(source.profile.placesDb, "source_places.db")?.takeIf(GeckoPlacesStore::canUse)
-            SavedPlaces(
-                pages = if (history) file?.let(GeckoPlacesStore::readHistory) else null,
-                bookmarks = if (bookmarks) file?.let(GeckoPlacesStore::readBookmarks) else null
-            )
-        }
+        is BrowserPlace.Gecko -> readFirefox(source, history, bookmarks)
     }
 
     suspend fun write(target: BrowserPlace, places: SavedPlaces, sameEngine: Boolean, nowMillis: Long): PlacesOutcome =
@@ -46,9 +45,9 @@ class PlacesMover(private val files: RootFiles) {
 
     /** A signed-in Chrome keeps the bookmarks of the account in a second file. */
     private suspend fun readBookmarks(source: BrowserPlace.Chromium): BookmarkTree? {
-        val trees = listOf(source.profile.bookmarks, "${source.profile.profileDir}/AccountBookmarks")
-            .mapNotNull { ChromiumBookmarks.read(files.pullText(it)) }
-        if (trees.isEmpty()) return null
+        val texts = listOf(source.profile.bookmarks, "${source.profile.profileDir}/AccountBookmarks")
+            .mapNotNull { files.pullText(it) }
+        val trees = texts.map { ChromiumBookmarks.read(it) ?: return null }
         return BookmarkTree(BookmarkRoot.values().associateWith { root -> trees.flatMap { it.roots[root].orEmpty() } })
     }
 
@@ -75,6 +74,17 @@ class PlacesMover(private val files: RootFiles) {
     }
 
     // ---- Firefox for Android ------------------------------------------------
+
+    private suspend fun readFirefox(source: BrowserPlace.Gecko, history: Boolean, bookmarks: Boolean): SavedPlaces {
+        val path = source.profile.placesDb
+        // Browsers that are built on GeckoView alone may not have this database.
+        if (!BrowserPaths.exists(path)) return SavedPlaces(emptyList(), BookmarkTree.EMPTY)
+        val file = files.pull(path, "source_places.db")?.takeIf(GeckoPlacesStore::canUse)
+        return SavedPlaces(
+            pages = if (history) file?.let(GeckoPlacesStore::readHistory) else null,
+            bookmarks = if (bookmarks) file?.let(GeckoPlacesStore::readBookmarks) else null
+        )
+    }
 
     private suspend fun writeFirefox(
         target: BrowserPlace.Gecko,

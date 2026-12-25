@@ -4,9 +4,10 @@
 
 # Geckorium
 
-Move bookmarks, history, cookies, open tabs, extensions and supported account
-state between installed Android browsers. Geckorium is local-first: browser
-data moves directly on the device, with no cloud upload, account or tracking.
+Move bookmarks, history, cookies, passwords, addresses, open tabs, supported
+extensions, settings and supported account state between installed Android
+browsers. Geckorium is local-first: browser data moves directly on the device,
+with no cloud upload, account or tracking.
 
 ## In-app updater
 
@@ -52,9 +53,11 @@ is optional and never required to use any feature.
 
 ## Supported browsers and migration matrix
 
-The catalog in `BrowserCatalog.kt` covers these browser families. Fork
-detection also considers package names, display labels and profile evidence, so
-similar packages can appear when visible through the declared package queries.
+The catalog in `BrowserCatalog.kt` covers these browser families. Unlisted
+web-link browsers are also checked from their native APK markers
+(`libxul.so`, `libmozglue.so`, `libchrome.so`, `libmonochrome*.so`, Chromium's
+Android linker and `libwebviewchromium.so`), split/shared-library APKs,
+display labels and profile evidence.
 
 - **Gecko (Firefox family):** Firefox, Firefox Beta, Firefox Nightly, Firefox
   Preview, Firefox Focus, Klar, Fennec F-Droid, WebLibre, Tor Browser, Tor
@@ -62,41 +65,44 @@ similar packages can appear when visible through the declared package queries.
   NicoFox Debug.
 - **Chromium family:** Chrome, Chrome Beta, Chrome Dev, Chrome Canary, Bare
   Browser, Brave, Brave Beta, Brave Nightly, Kiwi Browser, Vivaldi, Vivaldi
-  Snapshot, Microsoft Edge, Opera, Samsung Internet, DuckDuckGo, Yandex
-  Browser, Mi Browser, UC Browser, Quark, Helium, Cromite and Bromite.
-- **Read-only WebView sources:** Maglev and 1DM+ have explicit adapters. Other
-  WebView packages can be selected manually as read-only sources with the
-  generic probe. WebView apps are never migration targets.
+  Snapshot, Microsoft Edge, Opera, Samsung Internet, Yandex Browser, Mi
+  Browser, UC Browser, Quark, Helium, Cromite and Bromite.
+- **Read-only WebView sources:** DuckDuckGo's Android app uses the system
+  WebView and is a read-only cookie source. Maglev and 1DM+ have explicit
+  adapters; other WebView packages can be selected manually as read-only
+  sources with the generic probe. WebView apps are never migration targets.
 
 What moves is defined by the engine capability matrix in
-`core/capability/EngineCapabilities.kt`:
+`core/capability/EngineCapabilities.kt` and implemented by the single engine
+under `core/engine`:
 
 | Category | Gecko to Gecko | Chromium to Chromium | Gecko and Chromium | Read-only WebView source |
 | --- | --- | --- | --- | --- |
-| History | Supported copy | Supported copy | Supported conversion | Maglev and 1DM+ supported |
-| Bookmarks | Supported copy | Supported copy | Supported conversion | Maglev supported; not in 1DM+ |
-| Open tabs | Supported copy | Supported copy | Supported conversion | Maglev and 1DM+ supported |
-| Cookies and site sessions | Supported copy | Supported copy | Limited to plaintext-only merge | Limited to plaintext-only merge with an explicit adapter |
-| Passwords | Supported copy | Unavailable: encrypted in source | Unavailable: same-engine only | Unavailable |
-| Extensions | Limited copy, target extension UI and sideload policy apply | Limited copy; Secure Preferences HMAC stays target-bound | Gecko to Chromium store bridge when a match exists, otherwise store links; Chromium to Gecko store links | Unavailable |
+| History and bookmarks | Supported merge | Supported merge | Supported conversion | History: Maglev and 1DM+; bookmarks: Maglev only |
+| Open tabs | Supported merge | Supported merge | Supported conversion | Maglev and 1DM+ |
+| Cookies and website storage | Supported merge | Supported merge, including Cromite partition keys | Supported conversion outside same engine; partitioned cookies stay in one engine | WebView cookies with an explicit or generic adapter |
+| Passwords | Supported merge | Supported merge when the target keeps local passwords | Supported conversion; Chrome-family targets may require a CSV file | Unavailable |
+| Addresses and form entries | Supported merge | Supported merge | Supported conversion | Unavailable |
+| Extensions | Copy program, settings and registration | Copy when the target can run extensions | Gecko to Chromium bridges known settings and opens store links; Chromium to Gecko opens store links | Unavailable |
+| Browser settings | Supported merge | Supported merge | Same engine only | Unavailable |
 | Firefox Account | Supported copy for compatible Gecko builds; Nightly uses its Keystore path | Unavailable | Unavailable | Unavailable |
 
 Notes:
 
 - Gecko same-engine extension copy preserves files and data; sideloaded
   add-ons may still need approval in the target browser. Firefox Focus and
-  Klar do not expose an extension UI.
-- Chromium target packages without desktop extension loading (Chrome, Chrome
-  Beta, Dev and Canary) are treated as lacking extension UI. Cross-engine
-  binaries are never blindly copied into another engine.
-- Cross-engine history, bookmarks and open tabs are converted with Android's
-  own SQLite and JSON support, not an external `sqlite3` binary.
-- Cross-engine cookies are limited to plaintext rows both engines store in the
-  clear. Passwords are never converted between engines. Never export or import
-  passwords as a CSV workaround.
-- The optional extension bridge can resolve a Chrome Web Store match, download
-  a signed CRX and convert `storage.local` data for a confirmed install. It
-  uses the network only when you choose that feature.
+  Klar have no extension UI.
+- Cross-engine history, bookmarks, tabs, cookies, passwords, addresses and
+  settings use Kotlin data readers and Android SQLite/LevelDB libraries under
+  `core/portable`; no external `sqlite3` binary is required.
+- Chrome-family targets that keep passwords in Google Password Manager accept
+  passwords through the user-selected CSV flow instead of hidden in-place
+  writes.
+- Extension inventory and links use the bundled `extension_ids.tsv` file plus
+  browser profiles only. Extension names are not sent to a web search or store
+  API; links open in the user's browser when tapped.
+- Site-data copy is limited to ordinary `http`/`https` website origins and
+  excludes extension/internal origins. Passwords and cookies are never logged.
 
 ## Requirements and access modes
 
@@ -118,9 +124,11 @@ and manual extension workflows.
 
 ## Screenshots
 
-Screenshots from the installed release build are stored under
-`docs/screenshots/` after final device acceptance. This README does not use
-mockups or fabricated UI captures.
+Preview screenshots from the 2026-12-25 emulator kit are in
+`docs/design/preview/` and shown in
+[docs/design/next-design-guide.md](docs/design/next-design-guide.md). They
+document the new four-tab shell on the emulator and are not final device
+acceptance evidence.
 
 ## Installation and migrating from Trestle
 
@@ -149,14 +157,15 @@ mockups or fabricated UI captures.
 - `allowBackup="false"` keeps app-private data out of Android cloud backup. The
   app declares only specific browser packages and web-link queries; it does not
   request `QUERY_ALL_PACKAGES`.
-- Network is used by the optional extension bridge (DuckDuckGo HTML search,
-  Chrome Web Store pages and Google's CRX update service) and, in standard
-  GitHub builds only, by the optional in-app updater when you check or enable
-  automatic checks (GitHub Releases API and raw GitHub release asset
-  downloads). There are no analytics, ads, crash reporting or telemetry SDKs.
-- Standard GitHub builds request `REQUEST_INSTALL_PACKAGES` and
-  `UPDATE_PACKAGES_WITHOUT_USER_ACTION` only for verified self-updates; the
-  `fdroid` flavor compiles out those permissions and the updater completely.
+- Migration and extension linking do not use the network. Only standard
+  GitHub builds use `INTERNET` for the optional in-app updater when you check
+  or enable automatic checks (GitHub Releases API and allowlisted HTTPS GitHub
+  release asset redirects). There are no analytics, ads, crash reporting or
+  telemetry SDKs.
+- The `fdroid` flavor has no updater code, no `INTERNET` permission and no
+  install-package permissions. Standard GitHub builds request
+  `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION` only for
+  verified self-updates.
 - Root workspace files live under `/data/local/tmp/geckorium`; old Trestle
   workspace files under `/data/local/tmp/browser_relay` are read-only inputs
   for backup adoption.
@@ -205,13 +214,17 @@ and privacy rules.
 
 ## Design and icons
 
-The approved Mineral Transfer Desk design system is documented in
+Geckorium uses the Mineral visual language documented in
 `docs/design/design-system.md`: cool mineral surfaces, system Roboto and Roboto
-Condensed typography, 8dp spacing rhythm and reduced-motion behavior. Four
-adaptive icon concepts are selectable from Settings; the Original Geckorium
-monogram is the default. Launcher alias switching persists the choice in
-SQLite, reconciles on startup and keeps one enabled alias at a time. Launcher
-caches can delay the visible icon update until refresh or reboot.
+Condensed typography and 8dp spacing. The four-tab shell and in-code design kit
+are documented in
+[docs/design/next-design-guide.md](docs/design/next-design-guide.md), with 24
+morphing shapes, six mineral tones, selectable accent colours, pure-black dark
+theme, haptic levels and reduced-motion support. Four adaptive icon concepts
+are selectable from Settings; the Original Geckorium monogram is the default.
+Launcher alias switching persists the choice in SQLite, reconciles on startup
+and keeps one enabled alias at a time. Launcher caches can delay the visible
+icon update until refresh or reboot.
 
 ![Four approved Geckorium icon concepts](docs/design/icon-concepts.png)
 

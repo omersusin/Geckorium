@@ -1,6 +1,6 @@
 # Geckorium privacy statement
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 Geckorium is a local-first Android browser data transfer tool. It moves data
 directly between installed browsers on your device. It has no accounts, no
@@ -11,9 +11,11 @@ data is not uploaded to a Geckorium server or any cloud service.
 
 Geckorium declares only these Android permissions:
 
-- `INTERNET`: used only by the optional extension bridge to look up a matching
-  Chrome Web Store extension, read store pages and download a CRX for the
-  user to install. Migration data never uses this permission.
+- `INTERNET` (standard GitHub builds only): used only when you check for app
+  updates or enable the optional automatic updater. Migration, extension
+  inventory and extension store links do not use this permission; store links
+  are opened by the browser you tap them in. The `fdroid` flavor has no
+  updater code and declares no `INTERNET` permission.
 - `WAKE_LOCK`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`:
   keep a long-running transfer or restore alive while you switch apps.
 - `POST_NOTIFICATIONS`: requested in context when you start a transfer on
@@ -57,12 +59,17 @@ backups remain restorable. The old app is never uninstalled automatically.
 - `geckorium.db`: app-private SQLite database with settings, transfer history
   and small meta markers such as the selected launcher icon and support prompt
   state.
-- App-private updater preferences/cache (`shared_prefs/updater_prefs.xml`,
-  `shared_prefs/updater_cache.xml`): selected channel, opt-in automatic check
-  setting, cached GitHub Release ETag/body/timestamp per channel, pending
-  update versionCode/channel/session metadata and last install result. A
-  downloaded update APK is stored temporarily in the app-private cache under
-  `cache/updater/` and removed after successful install or recovery.
+- `shared_prefs/geckorium_ui.xml`: startup UI cache and, while a transfer waits
+  for the notification permission dialog, a short-lived description of that
+  pending transfer (browser packages, selected categories and extension names;
+  no passwords or cookies).
+- App-private updater preferences/cache (standard GitHub builds only):
+  `shared_prefs/updater_prefs.xml`, `shared_prefs/updater_cache.xml`: selected
+  channel, opt-in automatic check setting, cached GitHub Release ETag/body/
+  timestamp per channel, pending update versionCode/channel/session metadata
+  and last install result. A downloaded update APK is stored temporarily in
+  the app-private cache under `cache/updater/` and removed after successful
+  install or recovery.
 - App-private cache: temporary copies used during conversion and snapshots.
 - `/data/local/tmp/geckorium`: root-private workspace containing scripts,
   redacted transfer logs, a journal, pending merge files, extension reports
@@ -78,21 +85,15 @@ Geckorium does not export logs to shared storage automatically. Copy log,
 share report and clipboard actions run only when you tap them, and whatever
 you copy or share leaves Geckorium's control at that point.
 
-## Optional extension bridge network destinations
+## Extension links and website data
 
-When you choose the optional extension bridge, the app may contact:
-
-- `https://html.duckduckgo.com/html/` to search the Chrome Web Store for an
-  extension name.
-- `https://chromewebstore.google.com/detail/` and
-  `https://chromewebstore.google.com/search/` to read or open store pages.
-- `https://clients2.google.com/service/update2/crx` to download a signed CRX
-  that you then install yourself after confirmation.
-
-These third-party services receive standard web request data such as your IP
-address, user agent and request parameters under their own privacy policies.
-Extension names and store queries are sent only when you use this feature.
-Geckorium does not send cookies, browser history or account credentials.
+Extension inventory and matching use the bundled `extension_ids.tsv` file and
+the selected browsers' local profiles only. The app does not send extension
+names or queries to a search engine, the Chrome Web Store or a CRX download
+service. Store-page links are opened in the browser you choose when you tap
+them; that browser contacts the store under its own privacy policy. Website
+site-data copy is limited to `http` and `https` website origins and excludes
+extension and internal browser origins.
 
 ## Optional in-app updater network destinations (standard GitHub builds)
 

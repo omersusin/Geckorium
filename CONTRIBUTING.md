@@ -7,25 +7,32 @@ privileged-access limits.
 
 ## Repository layout
 
-- `app/src/main/java/com/omersusin/geckorium/`: activities, `MigrationViewModel`,
-  UI helpers and the root/Shizuku layer.
-- `app/src/main/java/com/omersusin/geckorium/core/`: transfer orchestration,
-  engine detection, snapshots, backup manifests, Trestle import, support prompt
-  policy, links and diagnostics.
+- `app/src/main/java/com/omersusin/geckorium/`: activity shell, `AppGraph`,
+  fragment screen wiring and privileged access layer.
+- `app/src/main/java/com/omersusin/geckorium/ui/`: four-tab UI, Home, Transfer,
+  History, Settings, Run and picker screens plus the in-code design kit.
+- `app/src/main/java/com/omersusin/geckorium/core/`: engine detection, profile
+  map, backup manifests, Trestle import, support prompt policy and diagnostics.
+- `app/src/main/java/com/omersusin/geckorium/core/engine/`: single transfer
+  coordinator steps for places, cookies, passwords, addresses, tabs,
+  extensions, settings and account data.
+- `app/src/main/java/com/omersusin/geckorium/core/portable/`: pure-Java /
+  Android readers and writers for SQLite, LevelDB, prefs and portable formats.
 - `app/src/main/java/com/omersusin/geckorium/core/capability/`: the single
   source of truth for engine roles and category support.
 - `app/src/main/java/com/omersusin/geckorium/core/source/`: read-only WebView
   source adapters and the generic adapter contract.
 - `app/src/main/java/com/omersusin/geckorium/core/storage/`: app-private SQLite
   settings, history, meta and legacy preference migration.
-- `app/src/main/assets/scripts/`: root-side migration, rollback and Trestle
-  import adoption scripts.
+- `app/src/main/assets/scripts/`: root-side file copy, backup, rollback and
+  Trestle import adoption scripts.
 - `app/src/test/java/`: JVM unit tests. `app/src/test/shell/`: shell tests
   using temporary fixtures.
-- `app/src/main/res/`: layouts, strings (EN/TR), design-system resources and
-  adaptive launcher icon layers.
-- `docs/`: design system, implementation ledger, handoff details, non-root
-  guide and the standalone Support Hub source in `docs/support-hub/`.
+- `app/src/main/res/`: layouts, adaptive `w600dp`/`w840dp` resources, strings
+  (EN/TR), design-system resources and adaptive launcher icon layers.
+- `docs/`: design system, next design guide, audit report, gap list, feature
+  list, task cards, implementation ledger, non-root guide and Support Hub
+  source in `docs/support-hub/`.
 - `.github/`: build workflow, issue forms and funding metadata.
 
 ## Requirements
@@ -118,10 +125,10 @@ workflow artifact and test output before claiming a build is green.
    contract in `core/source/WebViewSourceAdapter.kt`, register it in
    `WebViewSourceAdapters` and add adapter tests. WebView apps remain source
    only and are never targets.
-5. Update `ExtensionMigrator.kt` and the relevant shell script
-   (`common.sh`, `gecko_migrate.sh` or `chromium_migrate.sh`) when extension or
-   profile layout handling changes. Add shell fixtures under
-   `app/src/test/shell/`.
+5. Update the relevant Kotlin data step under `core/engine/` and its reader or
+   writer under `core/portable/` when profile layout or format handling
+   changes, and add tests under `app/src/test/java/` or shell fixtures under
+   `app/src/test/shell/` where the change touches root scripts.
 6. Add or update JVM/shell tests, then update `README.md` and
    `.github/ISSUE_TEMPLATE/browser_support.yml` if the public matrix changes.
 

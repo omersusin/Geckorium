@@ -51,8 +51,8 @@ sync or file import/export with that desktop:
 1. Choose one category at a time, starting with bookmarks or history.
 2. On desktop Firefox, use the Library or Bookmarks manager to export
    bookmarks to HTML and back up places data where supported. Avoid exporting
-   passwords to CSV unless you understand the risk, and never import a
-   passwords CSV into Geckorium.
+   passwords to CSV unless you need Geckorium's explicit Chrome-family password
+   file bridge, keep that file private and delete it after use.
 3. On desktop Chrome or Chromium, use Bookmark Manager to export and import
    bookmarks HTML. Check current Google Chrome help for profile export and
    import limits; history and cookies do not have a general mobile export

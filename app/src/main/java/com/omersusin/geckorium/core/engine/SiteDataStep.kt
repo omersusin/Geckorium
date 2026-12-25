@@ -7,6 +7,7 @@ import com.omersusin.geckorium.core.StorageSpacePolicy
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.LevelDb
 import com.omersusin.geckorium.core.portable.RootFiles
+import com.omersusin.geckorium.core.portable.WebsiteData
 import com.omersusin.geckorium.core.portable.open
 import com.omersusin.geckorium.core.portable.write
 import com.omersusin.geckorium.root.RootHelper

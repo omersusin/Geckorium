@@ -36,6 +36,7 @@ expect_fail() {
 stop_pkg() { return 0; }
 get_uid() { echo 12345; }
 fix_perms() { return 0; }
+chown() { return 0; }
 
 make_v2_backup() {
     dir="$1" pkg="$2" engine="$3" profile="$4" data="$5" base="$6" kind="$7"

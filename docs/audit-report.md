@@ -68,7 +68,10 @@ acceptance.
 
 ## Release handling
 
-- Branch pushed as draft PR #6. `main` was not merged or changed; existing
-  `stable-26000223` / `stable-26000224` tags were not touched.
-- Before merging: wait for green PR CI, perform open device cards, then get
-  explicit owner approval. A push to `main` publishes Nightly, not Stable.
+- Main branch backup was created before merge on 2026-12-25:
+  `geckorium-main-backup-20261225-a7a5b91.bundle` and
+  `geckorium-main-source-20261225-a7a5b91.zip` in Download.
+- Merge to `main` was explicitly approved by the owner after the backup;
+  existing `stable-26000223` / `stable-26000224` tags were not touched.
+  Pushing `main` publishes Nightly only. Device cards remain valid post-merge
+  validation items.

@@ -31,8 +31,9 @@ for what changed and [`task-cards.md`](task-cards.md) for executable checks.
 
 ## Deferred/unchanged scope
 
-- Do not merge this preview into `main` until device checks above are addressed
-  and release owner approves; `main` pushes publish Nightly.
+- Merge to `main` was explicitly approved by the owner on 2026-12-25 after
+  backing up `main` to Download; CI publishes Nightly only. Device checks above
+  remain open post-merge validation work.
 - Do not cut a Stable release or delete existing `stable-26000223` /
   `stable-26000224` artifacts without explicit owner action.
 - Older R6/SP4/SP5/SP6 toolchain and hardening items remain deferred as recorded

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/design/icons/previews/icon-monogram-96.png" width="96" height="96" alt="Geckorium launcher icon">
+  <img src="docs/design/readme-banner.png" width="100%" alt="Geckorium banner: Move browser data locally">
 </p>
 
 # Geckorium

@@ -49,6 +49,23 @@ class UpdaterFlavorIsolationTest {
     }
 
     @Test
+    fun internetPermissionLivesOnlyInStandardFlavor() {
+        val mainManifest = read("app/src/main/AndroidManifest.xml")
+        val standardManifest = read("app/src/standard/AndroidManifest.xml")
+        val fdroidManifest = read("app/src/fdroid/AndroidManifest.xml")
+        listOf(mainManifest, fdroidManifest).forEach { manifest ->
+            assertFalse(
+                "internet permission must not be in base or fdroid manifests",
+                manifest.contains("android.permission.INTERNET")
+            )
+        }
+        assertTrue(
+            "standard updater needs internet permission",
+            standardManifest.contains("android.permission.INTERNET")
+        )
+    }
+
+    @Test
     fun fdroidFlavorContainsOnlyNoOpUpdaterFacade() {
         val fdroidJava = File(root(), "app/src/fdroid/java")
         val files = fdroidJava.walkTopDown().filter { it.isFile }.map { it.name }.toList()

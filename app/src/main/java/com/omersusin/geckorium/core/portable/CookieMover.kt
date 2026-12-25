@@ -26,7 +26,14 @@ class CookieMover(private val files: RootFiles) {
         val path = pathOf(target) ?: return CookieOutcome.TargetHasNoStore
         val file = files.pull(path, "target_cookies.db") ?: return CookieOutcome.WriteFailed
         val result = when (target) {
-            is BrowserPlace.Chromium -> ChromiumCookieStore.merge(file, read.cookies, sameEngine, nowMillis)
+            is BrowserPlace.Chromium -> ChromiumCookieStore.merge(
+                file,
+                read.cookies,
+                sameEngine,
+                nowMillis,
+                bindEveryCookieToOwnSite =
+                    ChromiumCookieStore.partitionsAllCookiesByDefault(target.packageName)
+            )
             is BrowserPlace.Gecko -> GeckoCookieStore.merge(file, read.cookies, sameEngine, nowMillis)
         }
         if (result.added + result.updated > 0 && !files.push(file, path, target.packageName)) {

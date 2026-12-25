@@ -57,7 +57,13 @@ object ChromiumCookieStore {
         CookieReadResult(cookies, unreadable)
     }
 
-    fun merge(file: File, cookies: List<SavedCookie>, sameEngine: Boolean, nowMillis: Long): CookieWriteResult =
+    fun merge(
+        file: File,
+        cookies: List<SavedCookie>,
+        sameEngine: Boolean,
+        nowMillis: Long,
+        bindEveryCookieToOwnSite: Boolean = false
+    ): CookieWriteResult =
         open(file, SQLiteDatabase.OPEN_READWRITE).use { db ->
             val table = Table(db, TABLE)
             check(table.columns.containsAll(listOf("host_key", "name", "value"))) { "Not a cookie database" }
@@ -86,6 +92,8 @@ object ChromiumCookieStore {
             }
             // Do what this browser does. An empty database gives no hint, but its version does.
             val seal = if (sealed + plain == 0) schema >= ChromiumCrypto.HOST_HASH_SCHEMA else sealed > 0
+            val bindOwnSite = bindEveryCookieToOwnSite ||
+                bindsEveryCookieToOwnSite(ownKeys, noKeys)
             val plan = CookieMerge.plan(cookies, stored, sameEngine, nowMillis)
 
             fun row(cookie: SavedCookie) = ContentValues().apply {
@@ -118,8 +126,10 @@ object ChromiumCookieStore {
                 put("source_port", PORT_UNKNOWN)
                 val (topSite, ancestor) = when {
                     cookie.partition.isNotEmpty() -> cookie.partition.split('|').let { it[0] to it[1].toInt() }
-                    // Cromite binds each cookie to its own site.
-                    ownKeys > noKeys -> ownKey(cookie) to 0
+                    // Cromite deletes rows without a partition key on startup. Bind
+                    // each imported first-party cookie to its own site even when the
+                    // target profile is new or was cleared and has no rows to inspect.
+                    bindOwnSite -> ownKey(cookie) to 0
                     else -> "" to 0
                 }
                 put("top_frame_site_key", topSite)
@@ -132,6 +142,17 @@ object ChromiumCookieStore {
             }
             plan.result()
         }
+
+    /**
+     * Existing rows tell whether this profile already partitions all cookies
+     * by the top-level site. An empty database cannot tell, so a known
+     * partitioning browser is named explicitly.
+     */
+    internal fun bindsEveryCookieToOwnSite(ownSiteKeys: Int, emptyKeys: Int): Boolean =
+        ownSiteKeys > emptyKeys
+
+    internal fun partitionsAllCookiesByDefault(packageName: String?): Boolean =
+        packageName.orEmpty().startsWith(CROMITE_PACKAGE_PREFIX)
 
     /** Empty for a cookie that a site uses for itself. */
     private fun partitionOf(host: String, topSite: String, ancestor: Long): String = when {
@@ -152,4 +173,6 @@ object ChromiumCookieStore {
 
     /** 0 means unknown, and Chromium then accepts the cookie on both schemes. */
     internal fun schemeOf(cookie: SavedCookie): Int = if (cookie.secure) 2 else cookie.scheme.takeIf { it in 1..2 } ?: 0
+
+    private const val CROMITE_PACKAGE_PREFIX = "org.cromite."
 }

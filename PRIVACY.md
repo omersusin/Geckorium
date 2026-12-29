@@ -1,15 +1,15 @@
 # Geckorium privacy statement
 
-Last updated: 2026-12-25
+Last updated: 2026-12-29
 
-Geckorium is a local-first Android browser data transfer tool. It moves data
-directly between installed browsers on your device. It has no accounts, no
+Geckorium is a local-first tool that moves browser data on Android, Windows, macOS
+and Linux. It moves data directly between installed browsers on your device. It has no accounts, no
 analytics, no advertising, no crash reporting and no telemetry SDKs. Browser
 data is not uploaded to a Geckorium server or any cloud service.
 
 ## Permissions and why they exist
 
-Geckorium declares only these Android permissions:
+On Android, Geckorium declares only these permissions:
 
 - `INTERNET` and `CHANGE_WIFI_MULTICAST_STATE`: used while a "Send" or
   "Receive" screen is open, for a direct connection to a device that you choose
@@ -46,6 +46,18 @@ With root access, Geckorium reads and writes the selected source and target
 browser profiles for the categories you choose. It creates a target profile
 backup before writing and can restore that backup. Browser profiles and the
 transfer workspace can contain sensitive data; they stay on the device.
+
+## On a computer
+
+Geckorium runs with your own rights and reads only the profile folders of browsers.
+It makes no connection to the internet. It keeps backups, a history without content and
+the detailed logs in its own folder: `%LOCALAPPDATA%\Geckorium`,
+`~/.local/share/geckorium` or `~/Library/Application Support/Geckorium`. Backups hold the
+old browser files as the browser had them. "Delete" in the history removes one transfer with its backup. Deleting this
+folder removes everything.
+
+An exported `.geckorium` file is always encrypted with a password. A `.csv` file with
+passwords is not: delete it after the import.
 
 ## Trestle import
 

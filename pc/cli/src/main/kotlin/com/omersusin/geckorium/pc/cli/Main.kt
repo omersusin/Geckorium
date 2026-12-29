@@ -249,6 +249,8 @@ class Cli(private val args: List<String>) {
         val to = options["to"]?.let(::profile)
         val save = options["save"]?.let(::File)
         if ((to == null) == (save == null)) throw Usage(texts["cli.receive_where"])
+        // Ask before the other person sends everything for nothing.
+        if (to != null && RunningCheck.isRunning(to, machine.os)) throw PcStopped(PcStopped.Reason.TARGET_RUNNING, to.browser.label)
         val parcel = Receiver(deviceName(), machine.os.label).use { receiver ->
             val addresses = Discovery.ownAddresses().joinToString("  ") { "$it:${receiver.port}" }
             note(texts["cli.waiting", deviceName()])

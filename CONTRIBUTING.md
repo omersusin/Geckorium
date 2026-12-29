@@ -1,11 +1,20 @@
 # Contributing to Geckorium
 
-Geckorium is a local-first, GPL-3.0-or-later Android utility maintained by
+Geckorium is a local-first, GPL-3.0-or-later program for Android, Windows, macOS
+and Linux, maintained by
 Ömer Süsin. Contributions are welcome when they keep data on the device, keep
 the existing package and signing identity, and stay honest about Android's
 privileged-access limits.
 
+Coding agents start with [AGENTS.md](AGENTS.md).
+
 ## Repository layout
+
+- `core/`: shared Kotlin code without Android: browser file formats, encryption, the
+  parcel, the device link, the detailed log and the transfer matrix. Both builds
+  compile it, so it must work with Kotlin 1.9.22.
+- `pc/`: the version for computers, a Gradle build of its own. `engine/` finds, reads and
+  writes browsers, `cli/` is the command, `desktop/` is the window.
 
 - `app/src/main/java/com/omersusin/geckorium/`: activity shell, `AppGraph`,
   fragment screen wiring and privileged access layer.
@@ -16,17 +25,15 @@ privileged-access limits.
 - `app/src/main/java/com/omersusin/geckorium/core/engine/`: single transfer
   coordinator steps for places, cookies, passwords, addresses, tabs,
   extensions, settings and account data.
-- `app/src/main/java/com/omersusin/geckorium/core/portable/`: pure-Java /
-  Android readers and writers for SQLite, LevelDB, prefs and portable formats.
-- `app/src/main/java/com/omersusin/geckorium/core/capability/`: the single
-  source of truth for engine roles and category support.
+- `app/src/main/java/com/omersusin/geckorium/core/portable/`: moves browser files
+  with root. The readers and writers themselves are in `core/`.
 - `app/src/main/java/com/omersusin/geckorium/core/source/`: read-only WebView
   source adapters and the generic adapter contract.
 - `app/src/main/java/com/omersusin/geckorium/core/storage/`: app-private SQLite
   settings, history, meta and legacy preference migration.
 - `app/src/main/assets/scripts/`: root-side file copy, backup, rollback and
   Trestle import adoption scripts.
-- `app/src/test/java/`: JVM unit tests. `app/src/test/shell/`: shell tests
+- `core/src/test/`, `pc/*/src/test/`, `app/src/test/java/`: JVM unit tests. `app/src/test/shell/`: shell tests
   using temporary fixtures.
 - `app/src/main/res/`: layouts, adaptive `w600dp`/`w840dp` resources, strings
   (EN/TR), design-system resources and adaptive launcher icon layers.
@@ -39,6 +46,7 @@ privileged-access limits.
 
 - JDK 17.
 - Android SDK with compileSdk and targetSdk 36.
+- For `pc/`: JDK 21 and its own wrapper, `pc/gradlew`. No Android SDK.
 - Gradle wrapper 8.6 (use `./gradlew`, not a system Gradle).
 - No third-party dependency should be added unless CI proves it and the change
   is justified for an offline, local-first app.
@@ -52,7 +60,7 @@ you cannot run Gradle locally.
 Run these from the repository root before opening a pull request:
 
 ```sh
-./gradlew testStandardDebugUnitTest testFdroidDebugUnitTest --no-daemon
+./gradlew :core:test testStandardDebugUnitTest testFdroidDebugUnitTest --no-daemon
 for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh scripts/release_meta.sh scripts/publish_release.sh; do
   [ -f "$f" ] || continue
   sh -n "$f"
@@ -62,6 +70,16 @@ for f in app/src/test/shell/*_test.sh; do
 done
 ./gradlew assembleStandardDebug assembleStandardRelease assembleFdroidRelease --no-daemon --parallel --build-cache
 ```
+
+For the computer version, from `pc/`:
+
+```sh
+./gradlew :core:test :engine:test :desktop:test
+sh package-linux.sh
+```
+
+The workflow `PC` runs the same on Linux, Windows and macOS and keeps the packages as
+artifacts. It publishes nothing.
 
 If `aapt2` is available locally, resource compilation also catches Android XML
 mistakes quickly:
@@ -118,7 +136,7 @@ workflow artifact and test output before claiming a build is green.
    in `AndroidManifest.xml` `<queries>`. Do not add `QUERY_ALL_PACKAGES`.
 2. Extend `EngineDetector.kt` only when package and label detection need a
    verifiable signal.
-3. Update `core/capability/EngineCapabilities.kt` with the engine role and
+3. Update `core/capability/EngineCapabilities.kt` (in the `core/` module) with the engine role and
    per-category support and reasons. The UI, router and scripts consume this
    matrix, so keep it truthful.
 4. For a read-only WebView source, add a `SourceAdapterId`, implement the
@@ -126,8 +144,8 @@ workflow artifact and test output before claiming a build is green.
    `WebViewSourceAdapters` and add adapter tests. WebView apps remain source
    only and are never targets.
 5. Update the relevant Kotlin data step under `core/engine/` and its reader or
-   writer under `core/portable/` when profile layout or format handling
-   changes, and add tests under `app/src/test/java/` or shell fixtures under
+   writer in the `core/` module when profile layout or format handling
+   changes, and add tests under `core/src/test/` or shell fixtures under
    `app/src/test/shell/` where the change touches root scripts.
 6. Add or update JVM/shell tests, then update `README.md` and
    `.github/ISSUE_TEMPLATE/browser_support.yml` if the public matrix changes.

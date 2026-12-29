@@ -36,6 +36,16 @@ First the seconds since the start, then the code, then `name=value` fields.
 | `LINK` | Connection to another device | core/link |
 | `END` | The transfer is over | A status other than COMPLETE: search upwards for ERROR, PUSH_FAILED and unreadable |
 
+## Fields that need a word
+
+| Field | Meaning |
+|---|---|
+| `category=SITE_DATA` | Website storage (localStorage, IndexedDB). It belongs to the cookies step |
+| `category=SEALED_VALUE` | A key that Android's Keystore holds for one browser. `opened=false`: Android refused |
+| `part` | A piece of a category that is written on its own: `LOCAL_STORAGE`, `REGISTRATION`, `BRIDGE`, or a group of settings |
+| `status=FAILED` in `STEP` or `SHELL` | This piece failed, the others went on |
+| `at` | Places in the code, newest first |
+
 ## How to find a problem
 
 1. Go to the last line. If `status` is `COMPLETE`, the engine saw no problem.

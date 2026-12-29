@@ -1,5 +1,10 @@
 # Geckorium design system and icon concepts (approved)
 
+> **Since 2026-12-29 the look is described in [`next-design-guide.md`](next-design-guide.md).**
+> The owner rejected the Material Expressive look. Sections 3 to 7 of this file (Mineral
+> palette, type, shapes, springs, components) are history. Still valid: section 8
+> (accessibility) and section 9 (the approved launcher icons).
+
 Status: approved by the owner on 2026-12-24 (R2 gate passed). Default icon
 concept selected: Original Geckorium monogram. R3 and R4 code contracts have
 landed with green CI (see `docs/implementation-plan.md`); Phase 6 four-tab UI

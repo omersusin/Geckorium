@@ -4,20 +4,23 @@
 
 # Geckorium
 
-Geckorium moves browser data between installed Android browsers directly on the
-device. It reads a source browser profile and merges or converts selected data
-into another installed browser, creating a verified backup of the target before
-anything is written.
+Geckorium moves your browser to another browser: history, bookmarks, open tabs,
+cookies, passwords, addresses and extensions. It merges them into the target and
+makes a backup first, so you can always go back.
 
-It works between Gecko-based browsers (Firefox and its forks) and
-Chromium-based browsers (Chrome and its forks), and can read cookies from a few
-WebView apps. Direct transfer requires root (`su`) or Shizuku started as root
-(UID 0), because Android keeps browser profiles private. Browser data stays on
-your devices: it only leaves the phone when you send it yourself to another
-device in the same network or save it as an encrypted file.
+- **Android**: between browsers on the phone. Needs root, or Shizuku started as root,
+  because Android keeps browser profiles private.
+- **Windows, macOS, Linux**: between browsers on the computer, as a window or as the
+  command `geckorium`. Needs no special rights.
+- **From one device to another**: phone to computer or back, over your own network with a
+  code of six digits, or as an encrypted file.
+
+It works between Firefox and its forks and Chrome and its forks. There is no account
+and no server. Data leaves a device only when you send it yourself.
 
 - [Screenshots](#screenshots)
 - [Features](#features)
+- [Computer version and command line](#computer-version-and-command-line)
 - [Requirements](#requirements)
 - [Download and install](#download-and-install)
 - [Supported browsers and transfer matrix](#supported-browsers-and-transfer-matrix)
@@ -34,19 +37,12 @@ device in the same network or save it as an encrypted file.
 
 ## Screenshots
 
-![Geckorium Next overview](docs/design/preview/overview.png)
+![Geckorium on Android](docs/design/preview/overview.png)
 
-| Home | Transfer | Run |
-| --- | --- | --- |
-| <img src="docs/design/preview/home.png" width="240" alt="Home screen"> | <img src="docs/design/preview/transfer.png" width="240" alt="Transfer screen"> | <img src="docs/design/preview/transfer2.png" width="240" alt="Transfer run screen"> |
+![Geckorium on a computer](docs/design/preview/desktop.png)
 
-| History | Settings |
-| --- | --- |
-| <img src="docs/design/preview/history.png" width="240" alt="History screen"> | <img src="docs/design/preview/settings.png" width="240" alt="Settings screen"> |
-
-These are emulator previews from the 2026-12-25 kit, not final on-device
-acceptance evidence. More detail is in
-[docs/design/next-design-guide.md](docs/design/next-design-guide.md).
+The pictures show made-up data on an emulator and in a test. The design is
+described in [docs/design/next-design-guide.md](docs/design/next-design-guide.md).
 
 ## Features
 
@@ -84,16 +80,44 @@ acceptance evidence. More detail is in
   package and label hints, and profile evidence during a transfer. Apps can
   also be added by package name. WebView apps are read-only sources and are
   never targets.
-- **Appearance and accessibility.** The in-code kit provides 24 morphing
-  Material shapes, a mineral palette, six mineral accent colours plus Android
-  12+ wallpaper colours, light/dark/system themes, a pure-black dark overlay,
-  haptic levels, reduce motion, slide to start and keep screen on. English and
-  Turkish are built in.
+- **To another device.** "Send" finds a phone or computer that shows "Receive" in the
+  same network. Both show six digits, and nothing moves before both people agree. Or save
+  an encrypted `.geckorium` file. See [docs/link-protocol.md](docs/link-protocol.md) and
+  [docs/parcel-format.md](docs/parcel-format.md).
+- **One row for each kind of data.** The same row is your choice, the real progress and
+  the proof of what arrived. Light, dark and pure black, an accent of your choice, haptic
+  levels, reduced motion. English and Turkish.
+- **A log that explains.** Every transfer writes what was found, read, merged and left out,
+  with counts and database schemas and without private data. Codes: [docs/log-codes.md](docs/log-codes.md).
 - **Diagnostics and cleanup.** Diagnostics copy only an allowlisted technical
   summary. Clearing logs and temporary files keeps backups and never touches
   legacy Trestle data.
 
+## Computer version and command line
+
+| System | Files |
+| --- | --- |
+| Windows 10 and 11 | `.msi`, or the command as a folder |
+| Linux x64 | `.deb`, `.rpm`, `.tar.gz` for all others, or the command as `.tar.gz` |
+| macOS | built by the workflow `PC`; **not tested yet** |
+
+They bring their own Java. The files are not signed yet, so Windows asks once.
+
+```sh
+geckorium list
+geckorium move brave firefox --dry-run
+geckorium move brave firefox
+geckorium receive --to brave      # then "Send" on the phone
+```
+
+All commands: [docs/cli.md](docs/cli.md). On a computer, browser settings and the Firefox
+account do not move, extensions come as store links, and passwords and cookies that newer
+Chrome versions on Windows tie to Chrome itself need its own CSV export or a new sign-in.
+Geckorium says so and does not try to break it.
+
 ## Requirements
+
+For Android:
 
 - Android 8.0 or newer (minSdk 26); the app compiles and targets API 36
   (Android 16).
@@ -167,8 +191,8 @@ Unlisted browsers can also be added by package name from the picker.
   Other WebView apps can be added manually as read-only cookie sources. WebView
   apps are never targets.
 
-Source and target must be different apps. Behavior is implemented in
-`core/capability/`, `core/engine/`, `core/extensions/` and `core/source/`:
+Source and target must be different apps. This table is for
+Android. It comes from `core/capability/EngineCapabilities.kt`:
 
 | Category | Same engine | Cross-engine (Gecko to Chromium or Chromium to Gecko) | Read-only WebView source |
 | --- | --- | --- | --- |
@@ -315,6 +339,21 @@ With root or Shizuku root, open **Settings -> Import from Trestle**:
 
 ## Build from source
 
+### Computer
+
+JDK 21, nothing else. Run from `pc/`:
+
+```sh
+./gradlew :core:test :engine:test :desktop:test
+./gradlew :desktop:run
+./gradlew :cli:installDist
+sh package-linux.sh                          # Linux packages
+./gradlew :desktop:packageMsi :cli:bundle    # on Windows
+./gradlew :desktop:packageDmg :cli:bundle    # on macOS
+```
+
+### Android
+
 Requirements: JDK 17, Android SDK with platform 36 (compileSdk and targetSdk
 36), and the included Gradle wrapper 8.6, whose distribution is SHA-256
 verified in `gradle/wrapper/gradle-wrapper.properties`.
@@ -322,7 +361,7 @@ verified in `gradle/wrapper/gradle-wrapper.properties`.
 Run the same checks as CI from the repository root:
 
 ```sh
-./gradlew testStandardDebugUnitTest testFdroidDebugUnitTest --no-daemon
+./gradlew :core:test testStandardDebugUnitTest testFdroidDebugUnitTest --no-daemon
 for f in app/src/main/assets/scripts/*.sh app/src/main/assets/scripts/lib/*.sh scripts/release_meta.sh scripts/publish_release.sh; do
   [ -f "$f" ] || continue
   sh -n "$f"
@@ -390,14 +429,11 @@ publish Nightly only and do not delete Stable releases. See
 
 ## Design and icons
 
-The interface follows the Mineral palette in
-[docs/design/design-system.md](docs/design/design-system.md): cool mineral
-surfaces, system Roboto and Roboto Condensed typography, and a four-tab shell
-with a bottom bar on phones and a navigation rail at `w600dp` and wider. The
-in-code kit supplies 24 morphing Material shapes, six mineral accent colours
-plus Android 12+ wallpaper colours, light/dark/system themes, a pure-black dark
-overlay, haptic levels, reduce motion, slide to start and keep screen on. See
-[docs/design/next-design-guide.md](docs/design/next-design-guide.md).
+The interface is built around one ledger: a row for each kind of data. Quiet surfaces
+without colour, one accent, Instrument Sans, line icons, and a gecko that walks between the
+two browsers and shows the real progress. Android and the computer read the same colours
+from `app/src/main/res/values/tokens.xml`. Read
+[docs/design/next-design-guide.md](docs/design/next-design-guide.md) before you change a screen.
 
 Four adaptive launcher icon concepts are selectable in Settings; the Original
 Geckorium monogram is the default. The choice is stored in SQLite, reconciled
@@ -407,23 +443,23 @@ on startup, and keeps exactly one launcher alias enabled.
 
 ## Project status
 
-CI runs unit tests, shell tests, the Support Hub check and APK builds. Open
-on-device checks are tracked in [docs/gap-list.md](docs/gap-list.md) and
-[docs/task-cards.md](docs/task-cards.md): permission-dialog process death, real
-Cromite startup cookies, opaque browser detection, live Stop/rollback, the full
-Chromium/WebView/CSV/Firefox Account/Nightly Keystore matrix, Turkish, 200%
-font, tablet and TalkBack layouts, Shizuku performance, legacy backup
-preservation and restore, and the signed updater flow. Emulator previews are
-not device acceptance evidence.
+Tested on an Android emulator, Windows 11 and Ubuntu 24.04 with test profiles. Not tested
+yet: macOS, this version on a real phone, Snap and Flatpak browsers. The full and honest
+list is [docs/gap-list.md](docs/gap-list.md), and each point has a task in
+[docs/task-cards.md](docs/task-cards.md).
 
 ## Documentation
 
+- [AGENTS.md](AGENTS.md): start here if you are a coding agent.
+- [docs/cli.md](docs/cli.md): the command line version.
+- [docs/parcel-format.md](docs/parcel-format.md), [docs/link-protocol.md](docs/link-protocol.md): file and network.
+- [docs/log-codes.md](docs/log-codes.md): how to read a log.
 - [docs/features.md](docs/features.md): implemented feature list.
-- [docs/audit-report.md](docs/audit-report.md): implementation audit and CI evidence.
-- [docs/gap-list.md](docs/gap-list.md): remaining device and runtime gaps.
-- [docs/task-cards.md](docs/task-cards.md): device validation cards.
-- [docs/design/next-design-guide.md](docs/design/next-design-guide.md): shell and design kit guide.
-- [docs/design/design-system.md](docs/design/design-system.md): Mineral visual foundation.
+- [docs/audit-report.md](docs/audit-report.md): what was wrong, and what to learn from it.
+- [docs/gap-list.md](docs/gap-list.md): what is not done or not proven.
+- [docs/task-cards.md](docs/task-cards.md): the next tasks.
+- [docs/design/next-design-guide.md](docs/design/next-design-guide.md): the design guide.
+- [docs/design/design-system.md](docs/design/design-system.md): older design, launcher icons.
 - [docs/updater.md](docs/updater.md): updater channels, signing and releases.
 - [docs/no-root.md](docs/no-root.md): non-root alternatives.
 - [PRIVACY.md](PRIVACY.md): permissions, storage, network and deletion.
@@ -458,12 +494,14 @@ Copyright (C) Ömer Süsin, 2026.
 Libraries and tools:
 
 - AndroidX Core KTX 1.13.1, AppCompat 1.7.0, RecyclerView 1.3.2, CardView 1.0.0,
-  Lifecycle 2.8.2 and Material Components for Android 1.13.0, including
-  Material shapes (Apache-2.0).
+  Lifecycle 2.8.2 and Material Components for Android 1.13.0 (Apache-2.0).
 - Kotlin 1.9.22, kotlinx-coroutines-android 1.8.1, Shizuku API and Provider
   13.1.5 (Apache-2.0).
 - org.iq80 LevelDB 0.9 and Snappy 0.4 (Apache-2.0).
-- Test-only JUnit 4.13.2 (EPL-1.0) and org.json 20240303 (JSON License).
+- Computer version: Kotlin 2.5.0, Compose Multiplatform 1.13.0, SQLite JDBC, JNA (Apache-2.0),
+  org.json (public domain or JSON License, see its version).
+- Instrument Sans (SIL Open Font License 1.1).
+- Test-only JUnit 4.13.2 (EPL-1.0).
 - Android Gradle Plugin 8.4.0, Gradle 8.6, Java 17.
 
 The static Support Hub under `docs/support-hub/` is MIT-licensed, copyright

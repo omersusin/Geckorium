@@ -1,93 +1,148 @@
-# Geckorium Next design guide and preview gallery
+# Design guide: the ledger
 
-Status: 2026-12-25 preview. The approved visual foundation remains
-[`design-system.md`](design-system.md); this guide records the four-tab shell
-and design kit that implement it.
+Status: 2026-12-29. This is the look of Geckorium on Android, Windows, macOS and
+Linux. It replaces the Material Expressive kit of 2026-12-25, which the owner
+rejected. The visual parts of [`design-system.md`](design-system.md) (Mineral
+palette, shapes, springs) are history; its icon and accessibility sections hold.
 
-## Direction
+## 1. The idea
 
-**Mineral transfer desk:** calm cool-mineral surfaces, factual labels, one
-decisive action per screen, short reversible states and a gecko route actor
-that explains progress without decoration overload. Informational hierarchy is
-carried by surface roles and spacing first; colour is a secondary cue paired
-with icon/text.
+Moving a browser is like moving house: people want to see that everything arrived.
+So every screen is built around one **ledger**: one row for each kind of data.
 
-## Navigation and adaptive layout
+```
+[icon]  Bookmarks      ------------------      1 204
+```
 
-- Four top-level destinations: **Home**, **Transfer**, **History**, **Settings**.
-- Phone: bottom navigation bar with labeled destinations.
-- `w600dp` and wider: navigation rail (`layout-w600dp/activity_main.xml`);
-  `layout-w600dp/fragment_run.xml` and `values-w600dp` / `values-w840dp`
-  adjust content width and spacing.
-- Run, picker, extension list and detail screens are overlays above the tab
-  stack. Only the top overlay is exposed to accessibility and focus; back
-  closes it and returns to the previous tab.
-- Insets are applied at the shell and scrolling content; IME hides the phone
-  bar instead of covering actions.
+The same rows are three things, one after the other:
 
-## Visual system in this branch
+| When | The row shows |
+|---|---|
+| Before | A choice. How many there are, on or off |
+| During | Progress. The thin line fills with real numbers |
+| After | Proof. How many arrived, and why some did not |
 
-- **Color roles:** existing Mineral `md_*` light/dark roles stay intact.
-  Additional tonal pairs in `colors.xml`: malachite, azurite, citrine,
-  rhodonite, amethyst, aquamarine, plus neutral and danger.
-- **Accent choices (`Feel.kt`):** six mineral accents or wallpaper colours on
-  Android 12+ (`DynamicColors`), persisted in SQLite and cached for startup.
-- **Theme:** light/dark/system, optional pure-black dark overlay.
-- **Typography:** system Roboto and Roboto Condensed; title/body tokens follow
-  the existing design system. Metadata is at least body-small, with 11sp
-  limited to short badges/chips.
-- **Shape vocabulary (`KitShape.kt`):** 24 Material shapes (circle, square,
-  slanted, pill, cookie variants, clover, sunny, soft burst/boom, pentagon,
-  gem, diamond, arch, puffy, ghostish, clam shell, flower, bun, heart).
-  Shapes morph with spatial springs; they are a shared kit vocabulary, not
-  per-screen decoration.
-- **Motion (`Motion.kt`):** spatial springs (FAST/DEFAULT/SLOW), effect fades,
-  entrance rise with stagger capped to six items, mask/back-gesture feedback;
-  all helpers short-circuit to the end state when system animation scale is off
-  or **Reduce motion** is enabled.
-- **Haptics (`Haptics.kt`):** select/confirm/reject/threshold/arrive events,
-  configurable level in Settings.
-- **Components:** `RowView`, `GroupedList`, `ColumnLayout`, `ScreenHeader`,
-  `ShapeIconView`, `BrowserIconView`, `RollingNumberView`, `SlideToStartView`,
-  `TransferMapView`, `EdgeFade`, shared sheets.
+Rows never change their place or order between these states. That is the main reason
+why the app feels calm. Do not build a separate progress screen.
 
-## Screen intent
+**The one bright thing** is the gecko. It walks on the line between the two browsers,
+and its place is the real progress. Everything else is quiet.
 
-- **Home:** answer "from where to where, and what is the next useful step?"
-  Route hero shows source/target and gecko position; access state and pending
-  recovery are visible without searching menus.
-- **Transfer:** answer "what will move, what is not possible, and why can I not
-  start yet?" Category switches, counts, extension sub-list and preflight
-  checks appear before Start. Password switch requires explicit pair consent.
-- **Run:** show real progress and allow safe cancellation. The map shows
-  category stations; the result view separates completed category counts from
-  notes and provides log/restore actions.
-- **History:** searchable list grouped by time/status, detail sheet with result
-  counts, extension decisions, per-category tallies and restore action.
-- **Settings:** calm grouped rows for appearance, behavior, language, icon,
-  backups, Trestle import, diagnostics, support and (standard builds) updater.
+## 2. Rules
 
-## Preview gallery
+1. Colour comes from the browser icons, the gecko and one accent. Surfaces have no colour.
+2. One filled button on a screen, nearly black (light) or nearly white (dark). Not the accent.
+3. The accent means: chosen, moving, or a link. Nothing else.
+4. Red and amber only with words next to them.
+5. A card lies on the canvas. Never a card in a card. Inside a card, hairlines divide rows.
+6. Line icons, one set, no plate behind them, colour of the text.
+7. Sentence case. No full stop after a label or a button. No emoji, no exclamation mark.
+8. A number is only on the screen when it is real.
+9. Say what to do, not what went wrong: "Close Brave first", not "Profile is locked".
+10. No gradients, glow, blur, glass, big shadows or shapes that morph.
 
-These images are from the 2026-12-25 emulator preview kit, not final real-phone
-acceptance evidence.
+## 3. Tokens
 
-![Overview](preview/overview.png)
+One source for all systems: `app/src/main/res/values/tokens.xml` and
+`values-night/tokens.xml`. The computer build reads the same files (`Look.kt`).
+Never write a colour or a radius into a layout or a composable.
 
-![Home](preview/home.png)
+| Token | Light | Dark | For |
+|---|---|---|---|
+| `gk_canvas` | #F4F5F5 | #0E1011 | Background |
+| `gk_surface` | #FFFFFF | #17191A | Cards, sheets |
+| `gk_sunken` | #ECEEEE | #232627 | Fields, quiet buttons, pressed rows |
+| `gk_hairline` | #E1E4E4 | #2A2E2F | Lines, card borders |
+| `gk_ink` | #15191A | #F0F2F2 | Main text, filled button |
+| `gk_ink_2` | #535B5D | #A9B0B1 | Supporting text, icons |
+| `gk_ink_3` | #656D6F | #8D9597 | Quiet text. Still at least 4.5 : 1 |
+| `gk_accent` | #006A62 | #6AD0C3 | Rule 3 |
+| `gk_accent_soft` | #DCEFEC | #15332F | Behind something chosen |
+| `gk_danger`, `gk_warn` | #AE2A22, #7C5200 | #F28F87, #E2B65B | Rule 4 |
 
-![Transfer](preview/transfer.png)
+Corners: control 10, card 16, sheet 20. Spacing: only 4, 8, 12, 16, 20, 24, 32, 40.
+Page edge 20 on a phone, 32 in the window. Touch target at least 48dp.
 
-![Transfer details](preview/transfer2.png)
+Android has a choice of accents in Settings, and the colours of the wallpaper. They
+change only `gk_accent`, `gk_on_accent` and `gk_accent_soft`.
 
-![History](preview/history.png)
+### Text
 
-![Settings](preview/settings.png)
+Instrument Sans (OFL, in the app), weights 400, 500, 600. Android styles are `Text.*`
+in `kit_styles.xml`. The window has the same names in `Look.kt` (`Type`). Numbers in a
+column use the font feature `tnum`. Do not add a size: choose the nearest style.
 
-## Acceptance notes
+## 4. Motion
 
-- Preserve the mineral palette, shape vocabulary and motion reductions unless
-  explicitly redesigned.
-- Check every screen at 320dp width, 200% font, landscape/tablet rail,
-  TalkBack, reduced motion and both themes. Those device checks remain open in
-  [`../task-cards.md`](../task-cards.md).
+| Token | Time | For |
+|---|---|---|
+| `gk_press` | 110 ms | Something was touched |
+| `gk_move` | 240 ms | Something changes its place |
+| `gk_draw` | 620 ms | A number counts, a line fills |
+
+One curve: `0.2, 0.8, 0.2, 1` (leaves fast, lands softly). Springs never swing past the end.
+
+- Motion explains: where something came from, what arrived. If it explains nothing, remove it.
+- Progress is never invented. When the engine cannot count, the line shows a moving
+  piece and no percent.
+- Animate position, scale and alpha. Never width, height or margins of a list.
+- No loop at rest. `RouteView` stops its frame loop when the gecko stands still.
+- Every animation goes through `Motion` (Android), which jumps to the end when the user
+  or the system wants less motion.
+
+## 5. Haptics (Android)
+
+Screens say **what happened**: `Haptics.play(view, Event.CONFIRM)`. `Haptics.kt` decides
+how it feels. Platform constants only: no `Vibrator`, no permission.
+
+| Event | When |
+|---|---|
+| `SELECT`, `TOGGLE_ON`, `TOGGLE_OFF` | A choice changed |
+| `THRESHOLD` | The slide to start passed the point |
+| `CONFIRM`, `REJECT` | Accepted, refused |
+| `ARRIVE` | One kind of data is complete |
+| `STEP`, `landing()` | Gecko steps, and the end of a good transfer |
+
+At most one event for one action. Nothing while scrolling.
+
+## 6. Parts
+
+| Part | Android | Window |
+|---|---|---|
+| Ledger row | `RowView` + `TrackView`, `Ledger.kt` | `MoveScreen.kt` |
+| Route with gecko | `RouteView` (drawing: `core/art/GeckoRig.kt`) | `Route.kt` |
+| Browser with its icon | `BrowserNodeView`, `BrowserIconView` | `Logos.kt` |
+| Card with rows | `GroupLayout`, `GroupedList` | `Card`, `Line` |
+| Button | `KitButton` (`Widget.Geckorium.*`) | `Action` (`Weight.FILLED` / `QUIET`) |
+| Question | `ConfirmSheet`, `InputSheet` in `Sheets.kt` | `Menu`, `Remark` |
+| Hint or problem | panel `kit_panel` | `Remark` |
+| Six digits | `part_code.xml` | `CodeView` |
+| Icon and name of a kind of data | `CategoryLook.kt` | `iconOf` |
+
+Look here before you build something. A new part needs a reason in the commit message.
+
+## 7. Every screen has these states
+
+Empty, loading, ready, working, done, done with problems, stopped, no access. Write
+down what each one shows before you start. "Nothing here" is never enough: say what the
+person can do now.
+
+## 8. How to change a screen (for an agent)
+
+1. Read this file and the one Fragment or composable.
+2. Write the sentence: "This screen helps to ...". Remove what does not help.
+3. Use parts from section 6 and tokens from section 3.
+4. Add both languages.
+5. Check: light and dark, Turkish, font size 200 %, 320dp wide, landscape, TalkBack order,
+   less motion. For the window: `./gradlew :desktop:test`, then look at
+   `pc/desktop/build/screens/*.png`.
+6. Swap test: put another app's name on the picture. If it still fits, the screen has no
+   idea of its own.
+
+## 9. Pictures
+
+Made on an emulator and with `:desktop:test`, with data that was made up for tests.
+
+![Android](preview/overview.png)
+
+![The window](preview/desktop.png)

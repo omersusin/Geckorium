@@ -1,129 +1,176 @@
-# Geckorium next: agent task cards
+# Task cards
 
-For the next device/session pass. Work on `geckorium-next`; never run
-`git add -A`, never include personal data in logs or commits, and do not touch
-legacy `/data/local/tmp/browser_relay` or existing backups without owner
-approval.
+One card is one session. Take the first one that you can do, from top to bottom.
+Read `AGENTS.md` first. A card is done when its "Done when" is true and you wrote
+down what you ran.
 
-## CARD-01 — Permission dialog and process death
+Letters: **C** computer, **D** device in your hand, **B** code that you can write and
+test anywhere, **U** look and feel.
 
-**Goal:** prove `BUG-01` on a real API 33+ device.
+Report like this, and nothing private in it:
 
-1. Clear app notification-permission preference (or fresh install) and start a
-   small transfer. Choose **Allow**; observe whether Android kills/recreates the
-   process during the permission grant.
-2. Confirm the transfer starts exactly once after grant and reaches a result.
-3. Repeat with **Deny/Continue without**, then with dialog cancel/back.
-4. Repeat with rotation while the dialog is shown and with process kill in
-   `adb shell am kill`.
-5. Inspect `geckorium_ui.xml` only for key presence/number of lines, not
-   personal values.
+```
+Card: C-03   Commit: abc1234
+Ran: ./gradlew :engine:test -> 61 passed
+Saw: Flatpak Firefox found, 3 categories complete, log attached (counts only)
+Not done: Snap
+```
 
-**Pass:** no half-start, no duplicate transfer, pending request resumes once
-after grant (within 15 min), prompt not shown twice. **Report:** device API,
-steps, result, log IDs/counts only.
+---
 
-## CARD-02 — Cromite cookie partition fix
+## C-01 Run the computer build on GitHub
 
-**Goal:** prove new/cleared Cromite keeps imported cookies.
+**Why:** macOS was never built (P-01, P-10). This is the most important card.
 
-1. On a test Cromite install with no cookies, run a transfer from Firefox/
-   Iceraven or Chrome with cookies selected. Open target Cromite once and wait
-   for first-run/finish; inspect only cookie row count, not values.
-2. Confirm cookie count does not drop to zero and a test site stays signed in.
-3. Test a populated Cromite profile and a regular Chrome/Bare target (ensure
-   unpartitioned cookies still work there).
-4. Test same-engine Chromium→Chromium cookies and cross-engine partitioned
-   cookie skip. Check result counts: added/updated/kept newer/expired/invalid/
-   partitioned.
+1. Push the branch and open a draft pull request. The workflow **PC** starts by itself.
+2. Read the three jobs. Fix only what fails. The first suspect on macOS: the bundle
+   name in `pc/cli/build.gradle.kts`, icons in `pc/desktop/build.gradle.kts`.
+3. Download `geckorium-macos-arm64` and give it to somebody with a Mac.
+4. That person runs `geckorium list` and then the window with a **test** profile.
 
-**Pass:** target cookie count and login state survive; no values printed.
-**Files:** `core/portable/ChromiumCookieStore.kt`, `CookieMover.kt`.
+**Done when:** three green jobs, and a person saw the window on a Mac.
+**Stop when:** macOS asks for signing before the program can start at all. That is C-05.
 
-## CARD-03 — Dynamic browser detection
+## C-02 Real browsers on a computer
 
-**Goal:** exercise unknown browser paths.
+**Why:** P-02, P-04, P-05, P-06.
 
-1. Install/use an opaque Chromium fork whose engine is in a shared library
-   (`libmonochrome*` or Chromium linker only) and a Gecko fork with
-   `libxul.so`; confirm both appear in picker and get correct engine.
-2. Verify DuckDuckGo Android is listed as read-only WebView source and can only
-   supply cookies; never a target.
-3. Pick a generic WebView app manually as source; confirm only cookies move and
-   that a WebView-only package with linker marker stays out of target choices.
-4. Check a side-by-side unrelated app does not appear from label false hosts.
+1. Close the browsers. Copy the whole profile folder into a lab folder that has the same
+   path below it as a home folder, for example `/tmp/lab/.config/google-chrome`.
+2. `geckorium list --home /tmp/lab`, then `inspect` for each browser.
+3. Move into an empty test browser in the lab: `move <a> <b> --home /tmp/lab --log log.txt`.
+4. On Windows a copy cannot open passwords of another user account. Use the same account.
+5. Compare counts with what the browser shows. Look at `unreadable` in the log.
 
-**Pass:** picker entries and roles match engine behavior; no crash.
-**Files:** `BrowserCatalog.kt`, `EngineDetector.kt`, `BrowserPlaces.kt`.
+**Done when:** a table with browser, version, system, and for each category
+found / moved / unreadable is in this repo as `docs/tested-browsers.md`.
+**Never:** run it on the only copy of a profile. Never commit a log without reading it.
 
-## CARD-04 — Stop, rollback and cleanup safety
+## C-03 Snap, Flatpak and Store
 
-**Goal:** prove cancellation and backup boundaries.
+**Files:** `pc/engine/.../Browsers.kt` (`places`, `KnownBrowser`), `Launcher.kt`, `BrowsersTest`.
 
-1. Start a larger transfer; press Stop during middle and final write phases.
-   Confirm target opens with old state restored, journal cleared, history row
-   CANCELLED/restored and no temp files left except verified backup.
-2. Run Settings cleanup: confirm logs/temp removed while all `backup_*` in
-   `/data/local/tmp/geckorium` and legacy `/data/local/tmp/browser_relay`
-   remain unchanged (compare names/count, not contents in chat).
-3. Restore a backup from History/Result and verify data and permissions.
+1. Install Firefox as Snap and as Flatpak, one Chromium browser as Flatpak. Open each once.
+2. `geckorium list`. Missing: write the real path into a test first, then fix `places()`.
+3. Check that a running one is noticed (`RunningCheck`).
+4. Check that `--open-tabs` opens the right one.
 
-**Pass:** target restored, backups/legacy untouched, no half-written files.
-**Files:** `core/engine/TransferSession.kt`, `core/portable/SafeDbSwap.kt`,
-`assets/scripts/{common,rollback,work}.sh`.
+**Done when:** `list` shows them with "(Snap)" or "(Flatpak)", and one move into each works.
 
-## CARD-05 — Pair matrix: Chromium, WebView, CSV, account
+## C-04 Packages on more systems
 
-**Goal:** close real-device matrix gaps.
+1. Fedora: `sudo dnf install ./geckorium-1.0.0-x86_64.rpm`, start, remove. openSUSE the same.
+2. If the scripts of the rpm fail without a desktop, do what `package-linux.sh` does for the deb.
+3. Arch and others: unpack the `tar.gz`, start `bin/Geckorium`.
+4. A Wayland session with 150 % scaling: is the text sharp, is the window title right?
 
-- Chromium→Chromium history/bookmarks/tabs/cookies/passwords/addresses.
-- WebView source: Maglev history/tabs/bookmarks/cookies; 1DM+ history/tabs/
-  cookies; generic WebView cookies only.
-- Password CSV: export from a browser to app-selected file, import into Chrome
-  family target; verify 30-min in-memory expiry and delete action.
-- Gecko same-engine Firefox Account with a disposable test account only;
-  Nightly Keystore unseal if available.
+**Done when:** each system has a line in `docs/tested-browsers.md`.
 
-**Pass:** each category reports accurate counts and no source/target loss.
-**Privacy:** use disposable accounts and synthetic test profiles; never paste
-real passwords/cookies.
+## C-05 Sign the Windows and macOS files (owner first)
 
-## CARD-06 — Accessibility, localization, adaptive UI
+Ask the owner whether they want to pay for certificates. Without them: write one short
+section in the README about SmartScreen and Gatekeeper. **Do not** tell people to turn
+protection off for the whole system.
 
-**Goal:** validate the four-tab shell and design kit.
+## C-06 Send from the window
 
-- Switch EN/TR on every tab and open every sheet; confirm no truncation or
-  raw English core messages.
-- Set font 200%, width 320dp, landscape, `w600dp` rail and `w840dp`; verify no
-  clipped buttons/rows and overlays keep action bars reachable.
-- TalkBack: traverse home, transfer switches, run Stop/results, history detail,
-  settings; only top overlay focusable.
-- Toggle app reduce motion and system animation scale 0; motion helpers snap
-  without animation and still update state.
-- Check pure black, each accent, wallpaper colors available on Android 12+.
+1. Computer A: window, choose a browser, "Send to a device". Computer B or the phone: "Receive".
+2. Compare the digits on both, accept, wait.
+3. Again: say "different" on one side. Nothing may arrive.
+4. Again: turn Wi-Fi off in the middle. The receiver's browser must be unchanged.
 
-**Pass:** all screens usable; record screenshots/video only with owner data
-removed. **Files:** `ui/kit/*`, `ui/shell/*`, `ui/*Fragment.kt`.
+**Done when:** all three behave, and the log of both sides has `LINK` lines without a name.
 
-## CARD-07 — Shizuku/root performance
+---
 
-**Goal:** measure remaining performance limits honestly.
+## D-01 The whole way on a real phone
 
-- Time a large transfer with root `su` and with Shizuku root; compare root
-  call count/duration if instrumented without leaking paths/values.
-- Check foreground notification progress during long category steps and
-  process survival with screen off.
-- Note exact limits if Shizuku 600 s timeout or per-file root calls remain.
+**Why:** A-01, A-02, A-08.
 
-**Pass:** no ANR/process loss; report times and any timeout failures.
-**Files:** `root/RootHelper.kt`, `core/portable/RootFiles.kt`.
+1. Fresh install, no notification permission. Start a small transfer and allow it.
+   It must start exactly once. Again with "don't allow".
+2. Move between your two browsers. Open the target. Is everything there?
+3. Stop in the middle. Is the target as it was?
+4. Restore from History.
+5. If you have old Trestle backups: count the folders in `/data/local/tmp/browser_relay`
+   before and after an import. The number must be the same.
 
-## CARD-08 — Signed release and PR merge protocol
+**Done when:** each step has a result, and the log says `status=COMPLETE` for step 2.
 
-1. Keep PR #6 draft until CARDS 01–06 results are recorded.
-2. Run PR CI green before any push.
-3. Merge to `main` only with explicit owner approval; remember push to `main`
-   publishes Nightly only.
-4. Do not cut Stable or delete `stable-26000223` / `stable-26000224`.
-5. Verify uploaded signed APK version, install over prior signed app and
-   checksum/updater flow; keep mapping/artifacts.
+## D-02 Shizuku started as root
+
+**Files:** `root/ShizukuShell.kt`, `root/ShellUserService.kt`, `root/RootHelper.kt`.
+
+1. Move a browser with more than 1 GB. Write down the time, compare with `su`.
+2. If one command needs more than 600 s: stream its output as `su` does, and count
+   the time since the last line, not since the start.
+
+**Done when:** the big profile moves, or the change has a test and the time is written down.
+
+## D-03 Target API 37 (owner first)
+
+`ACCESS_LOCAL_NETWORK` becomes a runtime permission. Ask for it when the person opens
+"Send" or "Receive", not earlier. Explain it in one sentence. "Save as a file" must work
+without it. Source: developer.android.com, local network permission.
+
+## D-04 Accessibility by hand
+
+1. TalkBack through Home, Transfer, a run, the result, Send, Receive, Settings.
+   The six digits must be read as digits, and a ledger row as one sentence.
+2. System setting "Remove animations": no movement, all states still correct.
+3. Font 200 %, screen 320dp: no cut button.
+4. Open the extension screen and the update sheet in both languages.
+
+**Done when:** a list of problems, each fixed or with a card.
+
+## D-05 Accounts, sealed keys, CSV
+
+Use accounts made for this test. Firefox to Firefox with a signed-in account; Nightly to
+Firefox with passwords; Chrome CSV export into another Chromium browser, then "Delete the file".
+
+---
+
+## B-01 One root session instead of many
+
+**Why:** E-01. **Files:** `root/RootHelper.kt`, `RootCommandEncodingTest`.
+
+Keep one `su` process open and send commands with a random end marker and the exit code.
+Rules: UTF-8 bytes, a timeout kills the process and the next command starts a new one,
+output has a limit, Shizuku stays as it is.
+**Measure** the same transfer before and after, three times each. Not faster: do not merge.
+
+## B-02 More kinds in the parcel
+
+**Why:** E-03. Add form entries first. The order of the work is at the end of
+`docs/parcel-format.md`. Test: `ParcelTest` with an old file that has no such entry.
+
+## B-03 The preview counts only what can move
+
+**Files:** `app/.../core/probe/ProfileCounts.kt`, `ProfileCountsTest`.
+Use the same rule as the engine: `isMovableUrl`. Test with one settings page among the tabs.
+
+## B-04 A new browser on a computer
+
+**Files:** `Browsers.kt`. A browser that is not in the list is found anyway. Add a row to
+`KnownBrowser` only for a nicer name or for its password key: the end of its folder, the
+name in the macOS keychain without " Safe Storage", the Linux keyring attribute. Only facts
+that you saw on a computer or in the source code of that browser. Add a test.
+
+## B-05 Data formats that changed
+
+When a log shows `READ items=0` or many `unreadable`: follow "How to find a problem" in
+`docs/log-codes.md`. Make a tiny database with the new schema in a test. Then change the store class.
+
+---
+
+## U-01 Compare the design with others
+
+**Input:** the answer to `docs/research-request.md`, part D. Choose at most three ideas that make
+a screen **easier**, not only prettier. For each: a picture before, the change, a picture after,
+and which rule of the design guide it follows.
+**Stop when:** an idea breaks a rule of the guide. Ask the owner.
+
+## U-02 First minutes
+
+A new person opens the app without root. Do they understand in one screen what they can still
+do (receive on a computer, CSV, what root is)? Try it with one real person. Write down where they stop.

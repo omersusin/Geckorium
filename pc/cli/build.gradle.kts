@@ -41,7 +41,8 @@ val bundle = tasks.register<Exec>("bundle") {
     val number = version.toString()
     val options = application.applicationDefaultJvmArgs.flatMap { listOf("--java-options", it) }
     doFirst {
-        target.get().asFile.resolve("geckorium").deleteRecursively()
+        // macOS calls the folder geckorium.app.
+        for (name in listOf("geckorium", "geckorium.app")) target.get().asFile.resolve(name).deleteRecursively()
         executable = java.get().metadata.installationPath.file("bin/jpackage" + if (windows) ".exe" else "").asFile.path
         args(
             listOf(

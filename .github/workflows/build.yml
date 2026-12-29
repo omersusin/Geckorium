@@ -47,7 +47,7 @@ jobs:
         validate-wrappers: true
 
     - name: Unit tests
-      run: ./gradlew testStandardDebugUnitTest testFdroidDebugUnitTest --no-daemon
+      run: ./gradlew :core:test testStandardDebugUnitTest testFdroidDebugUnitTest --no-daemon
 
     - name: Shell syntax
       run: |

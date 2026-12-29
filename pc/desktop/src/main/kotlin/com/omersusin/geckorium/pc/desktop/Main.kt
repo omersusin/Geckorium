@@ -38,6 +38,10 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.omersusin.geckorium.pc.Machine
+import com.sun.jna.NativeLibrary
+import com.sun.jna.Platform
+import com.sun.jna.Pointer
+import com.sun.jna.ptr.IntByReference
 import java.awt.Dimension
 import java.io.File
 import javax.imageio.ImageIO
@@ -60,14 +64,28 @@ fun main(args: Array<String>) {
                 desk.look()
                 desk.watch()
             }
+            val dark = isDark(desk, isSystemInDarkTheme())
+            LaunchedEffect(dark) { darkTitleBar(window.windowHandle, dark) }
             App(desk)
         }
     }
 }
 
+private fun isDark(desk: Desk, systemDark: Boolean) = desk.theme == "dark" || desk.theme == "system" && systemDark
+
+/** Windows draws the title bar and keeps it white unless it is asked. macOS and Linux follow the system. */
+private fun darkTitleBar(window: Long, dark: Boolean) {
+    if (!Platform.isWindows()) return
+    val useImmersiveDarkMode = 20
+    runCatching {
+        NativeLibrary.getInstance("dwmapi").getFunction("DwmSetWindowAttribute")
+            .invokeInt(arrayOf(Pointer(window), useImmersiveDarkMode, IntByReference(if (dark) 1 else 0), 4))
+    }
+}
+
 @Composable
 fun App(desk: Desk, systemDark: Boolean = isSystemInDarkTheme()) {
-    val look = if (desk.theme == "dark" || desk.theme == "system" && systemDark) Look.DARK else Look.LIGHT
+    val look = if (isDark(desk, systemDark)) Look.DARK else Look.LIGHT
     CompositionLocalProvider(LocalLook provides look, LocalTextSelectionColors provides TextSelectionColors(look.accent, look.accent.copy(alpha = 0.25f))) {
         Row(Modifier.fillMaxSize().background(look.canvas)) {
             Sidebar(desk)

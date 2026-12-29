@@ -126,7 +126,7 @@ class ScreensTest {
             desk.opened = desk.runs.first()
             camera.shoot("run-5-detail")
             desk.undo(desk.runs.first())
-            waitFor("undo") { desk.undone.isNotEmpty() || desk.problem != null }
+            waitFor("undo") { desk.runs.any { it.status == "UNDONE" } || desk.problem != null }
             assertEquals(null, desk.problem)
         }
         scope.cancel()

@@ -22,6 +22,7 @@ import com.omersusin.geckorium.pc.PcProfile
 import com.omersusin.geckorium.pc.PcResult
 import com.omersusin.geckorium.pc.PcStopped
 import com.omersusin.geckorium.pc.PcTransfer
+import com.omersusin.geckorium.pc.Run
 import com.omersusin.geckorium.pc.RunningCheck
 import com.omersusin.geckorium.pc.Texts
 import com.omersusin.geckorium.pc.Version
@@ -282,6 +283,7 @@ class Cli(private val args: List<String>) {
         val backup = PcBackup.list(machine).firstOrNull { it.id == id } ?: throw Usage(texts["cli.no_backup", id])
         if (!yes(texts["cli.confirm_restore", backup.browserLabel])) return Exit.REFUSED
         val present = PcBackup.undo(machine, backup, diary)
+        Run.save(machine, backup.browserLabel, backup.browserLabel, "UNDONE", emptyList(), present.id, diary, undoes = backup.id)
         say(texts["cli.restored", backup.browserLabel, present.id])
         return Exit.OK
     }
@@ -299,7 +301,16 @@ class Cli(private val args: List<String>) {
             return Exit.OK
         }
         if (!yes(texts["cli.confirm_move", to.label])) return Exit.REFUSED
-        val result = PcTransfer(machine, diary).write(parcel, to, secret("GECKORIUM_TARGET_PRIMARY_PASSWORD").orEmpty())
+        val result = try {
+            PcTransfer(machine, diary).write(parcel, to, secret("GECKORIUM_TARGET_PRIMARY_PASSWORD").orEmpty())
+        } catch (e: PcStopped) {
+            Run.save(machine, parcel.source.label, to.browser.label, e.reason.name, emptyList(), "", diary)
+            throw e
+        }
+        // The window shows it in its history, with the log and "Undo".
+        Run.save(machine, parcel.source.label, to.browser.label, if (result.complete) "COMPLETE" else "PARTIAL", result.categories.map {
+            Run.Row(it.category, it.state, parcel.counts[it.category] ?: 0, it.moved + it.there)
+        }, result.backup?.id.orEmpty(), diary)
         report(result, sourceNotices)
         if ("open-tabs" in options && result.tabsToOpen.isNotEmpty() && !Launcher(machine).open(to, result.tabsToOpen)) say(texts["cli.tabs_failed"])
         return if (result.complete) Exit.OK else Exit.PARTIAL

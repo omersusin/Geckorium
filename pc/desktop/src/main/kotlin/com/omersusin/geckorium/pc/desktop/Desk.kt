@@ -1,7 +1,6 @@
 package com.omersusin.geckorium.pc.desktop
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -602,9 +601,11 @@ class Desk(val machine: Machine, private val scope: CoroutineScope, language: St
     var runs by mutableStateOf(emptyList<Run>())
         private set
     var opened by mutableStateOf<Run?>(null)
-    val undone = mutableStateListOf<String>()
 
-    fun canUndo(run: Run) = run.backup.isNotEmpty() && run.id !in undone && File(machine.ownFolder, "backups/${run.backup}/manifest.json").isFile
+    /** Its backup was put back already. */
+    fun isUndone(run: Run) = run.backup.isNotEmpty() && runs.any { it.undoes == run.backup }
+
+    fun canUndo(run: Run) = run.backup.isNotEmpty() && !isUndone(run) && File(machine.ownFolder, "backups/${run.backup}/manifest.json").isFile
 
     fun undo(run: Run) {
         problem = null
@@ -614,9 +615,8 @@ class Desk(val machine: Machine, private val scope: CoroutineScope, language: St
                 withContext(Dispatchers.IO) {
                     val backup = PcBackup.list(machine).firstOrNull { it.id == run.backup } ?: throw PcStopped(PcStopped.Reason.BACKUP_BROWSER_GONE, run.target)
                     val present = PcBackup.undo(machine, backup, log)
-                    Run.save(machine, run.source, run.target, "UNDONE", emptyList(), present.id, log)
+                    Run.save(machine, run.source, run.target, "UNDONE", emptyList(), present.id, log, undoes = run.backup)
                 }
-                undone.add(run.id)
                 runs = withContext(Dispatchers.IO) { Run.list(machine) }
             } catch (e: Exception) {
                 failed(e)

@@ -80,8 +80,9 @@ fun ReceiveScreen(desk: Desk) {
     Page(t["ui.receive"]) {
         desk.problem?.let { Remark(it, danger = true) }
         Card(Modifier.fillMaxWidth()) {
-            AnimatedContent(talk.offer, transitionSpec = { fadeIn(look.move()) togetherWith fadeOut(look.press()) }) { offer ->
-                if (offer == null) Column(Modifier.fillMaxWidth().padding(32.dp), Arrangement.spacedBy(20.dp)) {
+            // The code has to be here before the phone sends its offer: both persons compare it now.
+            AnimatedContent(talk.code.isNotEmpty() to talk.offer, transitionSpec = { fadeIn(look.move()) togetherWith fadeOut(look.press()) }) { (code, offer) ->
+                if (!code) Column(Modifier.fillMaxWidth().padding(32.dp), Arrangement.spacedBy(20.dp)) {
                     Words(t["ui.receive_title"], Type.name)
                     for (step in 1..3) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Words("$step", Type.number, look.ink3, Modifier.width(16.dp))
@@ -89,6 +90,11 @@ fun ReceiveScreen(desk: Desk) {
                     }
                 } else Column(Modifier.fillMaxWidth().padding(32.dp), Arrangement.spacedBy(16.dp)) {
                     CodeView(desk, talk, t["ui.code_receive", talk.peer])
+                    if (offer == null) {
+                        Words(t["ui.confirm_there", talk.peer], Type.row, modifier = Modifier.padding(top = 8.dp))
+                        Row { Action(t["ui.code_different"], { desk.restartReceiving() }) }
+                        return@Column
+                    }
                     Words(t["ui.offer", talk.peer, offer.browser], Type.row, modifier = Modifier.padding(top = 8.dp))
                     Column(Modifier.background(look.canvas, RoundedCornerShape(look.radiusControl)).padding(horizontal = 16.dp, vertical = 8.dp)) {
                         offer.counts.forEach { (category, count) ->
@@ -107,7 +113,7 @@ fun ReceiveScreen(desk: Desk) {
                 }
             }
         }
-        if (talk.offer == null) Card(Modifier.fillMaxWidth()) {
+        if (talk.code.isEmpty()) Card(Modifier.fillMaxWidth()) {
             Setting(t["ui.device_name"], t["ui.device_name_help"]) {
                 Field(name, { name = it }, t["ui.device_name"], Modifier.width(220.dp), onDone = { desk.nameDevice(name); desk.restartReceiving() })
                 if (name != desk.deviceName) Action(t["ui.apply"], { desk.nameDevice(name); desk.restartReceiving() }, enabled = name.isNotBlank())
@@ -163,13 +169,14 @@ private fun Pair(desk: Desk, run: Run) = Row(horizontalArrangement = Arrangement
 @Composable
 private fun Status(desk: Desk, run: Run) {
     val look = LocalLook.current
-    val color = when (run.status) {
+    val status = if (desk.isUndone(run)) "UNDONE" else run.status
+    val color = when (status) {
         "COMPLETE" -> look.accent
         "PARTIAL" -> look.warn
         "UNDONE", "CANCELLED" -> look.ink2
         else -> look.danger
     }
-    Words(desk.texts["run.${run.status}"].takeUnless { it.startsWith("run.") } ?: desk.texts["run.FAILED"], Type.small, color, lines = 1)
+    Words(desk.texts["run.$status"].takeUnless { it.startsWith("run.") } ?: desk.texts["run.FAILED"], Type.small, color, lines = 1)
 }
 
 /** One old transfer with its numbers and the whole log. */
@@ -178,6 +185,7 @@ private fun RunScreen(desk: Desk, run: Run) {
     val t = desk.texts
     val look = LocalLook.current
     var sure by remember { mutableStateOf(false) }
+    var undo by remember { mutableStateOf(false) }
     Page(t["ui.route", run.source, run.target], trailing = { Action(t["ui.back"], { desk.opened = null }, icon = "arrow_back", weight = Weight.PLAIN) }) {
         desk.problem?.let { Remark(it, danger = true) }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -196,11 +204,15 @@ private fun RunScreen(desk: Desk, run: Run) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (desk.canUndo(run)) Action(t["ui.undo"], { desk.undo(run) }, icon = "undo")
+            if (desk.canUndo(run)) Action(
+                if (undo) t["ui.undo_sure"] else t["ui.undo"], { if (undo) desk.undo(run) else undo = true },
+                icon = "undo", weight = if (undo) Weight.FILLED else Weight.QUIET
+            )
             Action(t["ui.save_log"], { chooseToSave(t["ui.save_log"], "geckorium-log.txt")?.let { desk.saveLog(run, it) } }, icon = "file_save")
             Action(t["ui.save_report"], { chooseToSave(t["ui.save_report"], "geckorium-report.json")?.let { desk.saveLog(run, it) } }, icon = "code")
             Action(if (sure) t["ui.delete_sure"] else t["ui.delete"], { if (sure) desk.delete(run) else sure = true }, weight = if (sure) Weight.DANGER else Weight.PLAIN)
         }
+        if (undo && desk.canUndo(run)) Words(t["ui.undo_help", run.target], Type.small, look.ink2)
         Words(t["ui.log"], Type.row, modifier = Modifier.padding(top = 8.dp))
         Words(t["ui.log_help"], Type.small, look.ink2)
         Card(Modifier.fillMaxWidth()) {

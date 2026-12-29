@@ -17,6 +17,7 @@ dependencies {
     implementation(project(":engine"))
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.8.1")
+    implementation("net.java.dev.jna:jna-platform:5.19.1")
     testImplementation("junit:junit:4.13.2")
 }
 

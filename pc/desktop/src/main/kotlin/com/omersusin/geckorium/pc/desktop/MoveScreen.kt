@@ -120,7 +120,7 @@ private fun End(desk: Desk, spot: Spot?, label: String, modifier: Modifier, alig
             SpotIcon(desk, spot)
             Column(Modifier.weight(1f)) {
                 Words(label, Type.small, look.ink3, lines = 1)
-                Words(title(desk, spot), Type.name, lines = 1)
+                Words(title(desk, spot), Type.name, lines = 2)
                 val running = desk.isRunning(spot)
                 Words(
                     if (running) t["ui.is_open"] else detail(desk, spot), Type.small,
@@ -431,7 +431,7 @@ private fun MoveFooter(desk: Desk) {
             desk.stage == Stage.READING -> t["ui.foot_reading", from]
             desk.stage == Stage.REVIEW && desk.to is Spot.Browser -> t["ui.foot_review", to]
             desk.stage == Stage.WRITING && desk.to is Spot.Browser -> t["ui.foot_writing", to]
-            desk.stage == Stage.DONE -> (desk.outcome as? Outcome.Moved)?.let { if (it.result.complete) t["ui.foot_done", to] else t["ui.foot_partial"] }.orEmpty()
+            desk.stage == Stage.DONE -> (desk.outcome as? Outcome.Moved)?.let { if (desk.isUndone(it.run)) t["ui.foot_undone", to] else if (it.result.complete) t["ui.foot_done", to] else t["ui.foot_partial"] }.orEmpty()
             else -> ""
         }
         if (blocked != null) Box(Modifier.size(8.dp).background(look.warn, CircleShape))

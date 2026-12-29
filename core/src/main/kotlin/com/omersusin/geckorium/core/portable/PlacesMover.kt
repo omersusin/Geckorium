@@ -43,11 +43,30 @@ class PlacesMover(private val files: BrowserFiles) {
 
     /** A signed-in Chrome keeps the bookmarks of the account in a second file. */
     private suspend fun readBookmarks(source: BrowserPlace.Chromium): BookmarkTree? {
-        val texts = listOf(source.profile.bookmarks, "${source.profile.profileDir}/AccountBookmarks")
-            .mapNotNull { files.pullText(it) }
-        val trees = texts.map { ChromiumBookmarks.read(it) ?: return null }
+        val texts = listOf("Bookmarks", "AccountBookmarks").map { bookmarkFile(source, it) }
+        if (texts.any { it.locked }) return null
+        val trees = texts.mapNotNull { it.json }.map { ChromiumBookmarks.read(it) ?: return null }
         return BookmarkTree(BookmarkRoot.values().associateWith { root -> trees.flatMap { it.roots[root].orEmpty() } })
     }
+
+    private class BookmarkFile(val json: String?, val locked: Boolean = false)
+
+    /**
+     * Chrome 159 keeps bookmarks twice, as text and encrypted, and reads the
+     * encrypted file first. A later version drops the text. Source:
+     * components/bookmarks/browser/model_loader.cc
+     */
+    private suspend fun bookmarkFile(place: BrowserPlace.Chromium, name: String): BookmarkFile {
+        val folder = place.profile.profileDir
+        val sealed = files.pull("$folder/${encrypted(name)}", "sealed_bookmarks")?.readBytes()
+        val opened = sealed?.let(place.cipher::decrypt)?.toString(Charsets.UTF_8)?.takeIf { it.trimStart().startsWith("{") }
+        if (opened != null) return BookmarkFile(opened)
+        val plain = files.pullText("$folder/$name")
+        // A file that exists but cannot be read is not the same as no bookmarks.
+        return BookmarkFile(plain, locked = plain == null && (sealed != null || name in files.names(folder)))
+    }
+
+    private fun encrypted(name: String) = "Encrypted${name}2"
 
     private suspend fun writeHistory(target: BrowserPlace.Chromium, pages: List<SavedPage>, sameEngine: Boolean): HistoryWriteResult? {
         if (pages.isEmpty()) return HistoryWriteResult(0, 0)
@@ -60,14 +79,16 @@ class PlacesMover(private val files: BrowserFiles) {
     private suspend fun writeBookmarks(target: BrowserPlace.Chromium, tree: BookmarkTree, nowMillis: Long): BookmarkWriteResult? {
         if (tree.isEmpty) return BookmarkWriteResult(0, 0)
         val path = target.profile.bookmarks
-        val old = files.pullText(path)
+        val old = bookmarkFile(target, "Bookmarks")
         // The file may be missing in a new browser. It may not be unreadable.
-        if (old == null && files.names(target.profile.profileDir).contains(path.substringAfterLast('/'))) return null
-        val merged = ChromiumBookmarks.merge(old, tree, nowMillis) ?: return null
+        if (old.locked) return null
+        val merged = ChromiumBookmarks.merge(old.json, tree, nowMillis) ?: return null
         if (merged.result.added == 0) return merged.result
         if (!files.pushText(merged.json, path, target.packageName)) return null
-        // Chromium would prefer this older copy after a crash.
-        files.delete("$path.bak")
+        // Without the encrypted file the browser reads the text and makes a new encrypted one.
+        // The .bak files are older copies that it would prefer after a crash.
+        val folder = target.profile.profileDir
+        for (stale in listOf(encrypted("Bookmarks"), encrypted("Bookmarks") + ".bak", "Bookmarks.bak")) files.delete("$folder/$stale")
         return merged.result
     }
 

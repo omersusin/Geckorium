@@ -22,7 +22,13 @@ import javax.crypto.spec.SecretKeySpec
  *
  * Format: security/nss/lib/softoken/{sdb,sftkpwd,lowpbe}.c
  */
-class FirefoxKeys private constructor(private val keys: Map<String, ByteArray>) {
+class FirefoxKeys private constructor(
+    private val keys: Map<String, ByteArray>,
+    /** For logins.db, the store of newer versions. Null while the profile has not moved to it. */
+    val loginsDbKey: ByteArray?
+) {
+    /** False when only logins.db can be used. */
+    val canUseJson: Boolean get() = keys.isNotEmpty()
 
     sealed interface Opened {
         class Ready(val keys: FirefoxKeys) : Opened
@@ -74,6 +80,9 @@ class FirefoxKeys private constructor(private val keys: Map<String, ByteArray>) 
         private const val PBE_SHA1_3DES = "2a864886f70d010c050103"
         private const val CKK_DES3 = 0x15
         private const val CKK_AES = 0x1F
+
+        /** Name of the key that Firefox makes for logins.db (application-services, NSSKeyManager). */
+        private const val LOGINS_DB_KEY = "as-logins-key"
         private val random = SecureRandom()
 
         fun open(file: File, primaryPassword: String = ""): Opened = try {
@@ -90,8 +99,9 @@ class FirefoxKeys private constructor(private val keys: Map<String, ByteArray>) 
                 }
                 if (!known) return Opened.WrongPassword
                 val keys = LinkedHashMap<String, ByteArray>()
-                // a11 is CKA_VALUE, a102 is CKA_ID, a100 is CKA_KEY_TYPE
-                db.rawQuery("SELECT a11, a102, a100 FROM nssPrivate WHERE a11 IS NOT NULL AND a102 IS NOT NULL", null).use { c ->
+                var loginsDbKey: ByteArray? = null
+                // a11 is CKA_VALUE, a102 is CKA_ID, a100 is CKA_KEY_TYPE, a3 is CKA_LABEL
+                db.rawQuery("SELECT a11, a102, a100, a3 FROM nssPrivate WHERE a11 IS NOT NULL", null).use { c ->
                     while (c.moveToNext()) {
                         val type = c.getBlob(2)?.fold(0) { value, b -> (value shl 8) or (b.toInt() and 0xFF) }
                         val size = when (type) {
@@ -100,10 +110,13 @@ class FirefoxKeys private constructor(private val keys: Map<String, ByteArray>) 
                             else -> continue
                         }
                         val value = unwrap(c.getBlob(0)!!, salt, password)
-                        if (value.size >= size) keys[hex(c.getBlob(1)!!)] = value.copyOf(size)
+                        if (value.size < size) continue
+                        val label = c.getBlob(3)?.let { String(it, Charsets.UTF_8) }
+                        if (label == LOGINS_DB_KEY) loginsDbKey = value.copyOf(size)
+                        else c.getBlob(1)?.let { keys[hex(it)] = value.copyOf(size) }
                     }
                 }
-                if (keys.isEmpty()) Opened.NoKey else Opened.Ready(FirefoxKeys(keys))
+                if (keys.isEmpty() && loginsDbKey == null) Opened.NoKey else Opened.Ready(FirefoxKeys(keys, loginsDbKey))
             }
         } catch (_: Exception) {
             Opened.Unreadable
@@ -173,10 +186,16 @@ class FirefoxKeys private constructor(private val keys: Map<String, ByteArray>) 
     }
 }
 
-/** logins.json of desktop Firefox and its forks. */
+/**
+ * logins.json of desktop Firefox and its forks. Firefox 162 moves it into
+ * logins.db at its second start and sets the preference [MOVED]. That file has
+ * the format of Firefox for Android, see [FenixLoginStore].
+ */
 object FirefoxLoginStore {
 
     const val FILE = "logins.json"
+    const val DB_FILE = "logins.db"
+    const val MOVED = "signon.storage.rust.active"
 
     fun read(json: String?, keys: FirefoxKeys): LoginReadResult {
         val logins = ArrayList<SavedLogin>()

@@ -189,7 +189,7 @@ object FenixLoginStore {
         db.execSQL(
             "UPDATE $LOCAL SET secFields = ?, timePasswordChanged = ?, local_modified = ?, " +
                 "sync_status = max(sync_status, $STATUS_CHANGED) WHERE guid = ?",
-            arrayOf(seal(key, login), login.changedMillis, nowMillis, row.guid)
+            arrayOf<Any?>(seal(key, login), login.changedMillis, nowMillis, row.guid)
         )
     }
 }

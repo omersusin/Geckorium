@@ -78,6 +78,9 @@ class PasswordMover(
 
     // ---- Chromium ---------------------------------------------------------
 
+    /** Null when the browser never saved a password. */
+    suspend fun read(source: BrowserPlace.Chromium): LoginReadResult? = readChromium(source)
+
     private suspend fun readChromium(source: BrowserPlace.Chromium): LoginReadResult? {
         val stores = listOf(LOGIN_DATA, ACCOUNT_LOGIN_DATA).mapIndexedNotNull { i, name ->
             files.pull("${source.profile.profileDir}/$name", "source_logins_$i.db")

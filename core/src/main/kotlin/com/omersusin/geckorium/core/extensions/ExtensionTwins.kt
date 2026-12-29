@@ -26,10 +26,11 @@ class ExtensionTwins(text: String) {
         ?.let { if (it.gecko == id) it.chromium else it.gecko }
 
     /** The page in the store of [target], or a search when no pair is known. */
-    fun storeUrl(id: String, name: String, target: EngineKind): String {
+    fun storeUrl(id: String, name: String, target: EngineKind, phone: Boolean = true): String {
+        val firefoxStore = if (phone) "$FIREFOX_STORE/android" else "$FIREFOX_STORE/firefox"
         if (target == EngineKind.GECKO) {
             val gecko = pairs.firstOrNull { it.chromium == id }?.gecko ?: id.takeIf { !CHROMIUM_ID.matches(it) }
-            return if (gecko != null) "$FIREFOX_STORE/addon/${encode(gecko)}/" else "$FIREFOX_STORE/search/?q=${encode(name)}"
+            return if (gecko != null) "$firefoxStore/addon/${encode(gecko)}/" else "$firefoxStore/search/?q=${encode(name)}"
         }
         val chromium = pairs.firstOrNull { it.gecko == id && it.kind != GONE }?.chromium ?: id.takeIf { CHROMIUM_ID.matches(it) }
         return if (chromium != null) "$CHROME_STORE/detail/$chromium" else "$CHROME_STORE/search/${encode(name)}"
@@ -44,7 +45,7 @@ class ExtensionTwins(text: String) {
         /** Another extension of the same author that does the same job. Only good for a link. */
         private const val INSTEAD = "instead"
 
-        private const val FIREFOX_STORE = "https://addons.mozilla.org/android"
+        private const val FIREFOX_STORE = "https://addons.mozilla.org"
         private const val CHROME_STORE = "https://chromewebstore.google.com"
         private val CHROMIUM_ID = Regex("[a-p]{32}")
 

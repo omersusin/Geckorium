@@ -35,6 +35,9 @@ object GeckoAddons {
     /** Parts of the browser in old profiles that did not write a location yet. */
     private val PARTS_OF_BROWSER = Regex(".+@mozac\\.org|.+@mozilla\\.org|.+@mozilla\\.com")
 
+    /** Parts of the browser that update themselves between versions and then look like an add-on of the user. */
+    private val UPDATED_PARTS = setOf("newtab@mozilla.org")
+
     class Addon(val id: String, val name: String, val version: String, val active: Boolean, val path: String?)
 
     /** Add-ons that the user installed. */
@@ -57,7 +60,7 @@ object GeckoAddons {
         val id = entry.optString("id")
         val location = entry.text("location")
         return entry.optString("type") == "extension" && id.isNotBlank() &&
-            if (location == null) !PARTS_OF_BROWSER.matches(id) else location == USER_LOCATION
+            if (location == null) !PARTS_OF_BROWSER.matches(id) else location == USER_LOCATION && id !in UPDATED_PARTS
     }
 
     /**

@@ -205,7 +205,7 @@ internal class TransferSession(
     private suspend fun end(code: Int) {
         for (row in ledger.snapshot()) diary.add(
             DiaryCode.END, "category" to row.category, "state" to row.state, "moved" to row.moved, "left" to row.skipped,
-            "there" to row.there, "reason" to row.note
+            "there" to row.there, "reason" to row.note.ifEmpty { null }
         )
         val status = when (code) {
             ScriptProtocol.EXIT_COMPLETE -> "COMPLETE"

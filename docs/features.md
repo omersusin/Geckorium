@@ -85,10 +85,10 @@ this branch implements; device acceptance items are tracked in
 - Migration and extension inventory perform no network requests.
 - Standard GitHub builds only: HTTPS-only in-app updater with bounded redirects,
   strict GitHub host allowlist, checksum/digest/size verification and
-  certificate checks; `INTERNET` and install permissions exist only in that
-  flavor.
-- F-Droid flavor contains no updater classes, UI, install permissions or
-  `INTERNET` permission.
+  certificate checks; install permissions exist only in that flavor.
+- F-Droid flavor contains no updater classes, UI or install permissions.
+- `INTERNET` is in both flavors for "Send" and "Receive". A test checks that no
+  other code opens a connection.
 - Settings cleanup removes only Geckorium logs/temp files and preserves all
   backups and legacy Trestle data. Diagnostics include only allowlisted
   technical fields, never raw logs, browser data, URLs or cookies.

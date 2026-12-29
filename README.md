@@ -13,8 +13,8 @@ It works between Gecko-based browsers (Firefox and its forks) and
 Chromium-based browsers (Chrome and its forks), and can read cookies from a few
 WebView apps. Direct transfer requires root (`su`) or Shizuku started as root
 (UID 0), because Android keeps browser profiles private. Browser data stays on
-the device; only the optional in-app updater in the standard GitHub build uses
-the network.
+your devices: it only leaves the phone when you send it yourself to another
+device in the same network or save it as an encrypted file.
 
 - [Screenshots](#screenshots)
 - [Features](#features)
@@ -122,8 +122,7 @@ also records an asset SHA-256 digest. Nightly is a rolling pre-release, Stable
 is a non-prerelease release, and both report `versionName` 3.0.0. The standard
 flavor includes the
 [optional in-app updater](#in-app-updater-standard-github-builds). The `fdroid`
-flavor is built from source without updater functionality, network access or
-install permissions.
+flavor is built from source without updater functionality or install permissions.
 
 Use a build signed with the same key to update an existing install. Android
 keeps app data during an in-place update and rejects a signature mismatch; do
@@ -231,14 +230,17 @@ Notes:
 Browser data is processed on the device and is not uploaded to a Geckorium
 service. There are no accounts, analytics, ads, crash-reporting or telemetry
 SDKs. Migration and extension inventory make no network requests; store and
-support links open in the browser or app you choose.
+support links open in the browser or app you choose. "Send" and "Receive" open a
+direct encrypted connection to a device that you choose in the same network, see
+[docs/link-protocol.md](docs/link-protocol.md).
 
-- **All builds:** `WAKE_LOCK`, `FOREGROUND_SERVICE`,
+- **All builds:** `INTERNET` and `CHANGE_WIFI_MULTICAST_STATE`, used only while
+  a "Send" or "Receive" screen is open; `WAKE_LOCK`, `FOREGROUND_SERVICE`,
   `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` and
   `POST_PROMOTED_NOTIFICATIONS`; Shizuku's provider is declared for privileged
   shell access. Transfers run in a foreground service with a wake lock.
-- **Standard GitHub build only:** `INTERNET`, `REQUEST_INSTALL_PACKAGES` and
-  `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, used only by the updater. Network
+- **Standard GitHub build only:** `REQUEST_INSTALL_PACKAGES` and
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, used only by the updater. Its network
   destinations are GitHub's API and release download hosts over HTTPS; no
   GitHub token, analytics or download proxy is used. The `fdroid` flavor has
   none of these permissions and only a no-op updater facade.
@@ -353,8 +355,7 @@ For a reproducible F-Droid build:
   `26000000 + GITHUB_RUN_NUMBER`. Local, pull request and fork builds use
   `26000000`. Debug builds use application ID `com.omersusin.geckorium.debug`
   and a `-debug` versionName suffix.
-- `fdroid`: same package, without updater functionality, network access or
-  install permissions. `versionCode` is `26000000` unless
+- `fdroid`: same package, without updater functionality or install permissions. `versionCode` is `26000000` unless
   `-PfdroidVersionCode=<n>` or `FDROID_VERSION_CODE` is given; it never reads
   `UPDATER_BUILD_NUMBER` or the CI run number.
 - Local release signing uses `app/keystore.jks` with

@@ -1,7 +1,5 @@
 package com.omersusin.geckorium.ui.transfer
 
-import android.app.Activity
-import android.app.KeyguardManager
 import android.net.Uri
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +33,7 @@ import com.omersusin.geckorium.ui.kit.ConfirmSheet
 import com.omersusin.geckorium.ui.kit.GroupLayout
 import com.omersusin.geckorium.ui.kit.Haptics
 import com.omersusin.geckorium.ui.kit.Motion
+import com.omersusin.geckorium.ui.kit.OwnerCheck
 import com.omersusin.geckorium.ui.kit.RowView
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.children
@@ -65,9 +64,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
     private var model: Model? = null
 
     /** The phone's own lock screen confirms who is asking for the passwords. */
-    private val ownerCheck = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) allowPasswords() else redraw()
-    }
+    private val ownerCheck = OwnerCheck(this) { if (it) allowPasswords() else redraw() }
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         // The view may be gone when Android closed the app behind the picker.
@@ -82,7 +79,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         binding.transferStart.setOnClickListener { start() }
         binding.transferSlide.onStart = { start() }
         binding.transferFileRow.setAction { openPasswordFile() }
-        onSheet(KEY_PASSWORDS) { if (it.getBoolean("yes")) confirmOwner() else redraw() }
+        onSheet(KEY_PASSWORDS) { if (it.getBoolean("yes")) ownerCheck.ask() else redraw() }
         onSheet(KEY_FILE) { if (it.getBoolean("yes")) addFromFile() else graph.passwordFiles.forget() }
 
         val state = combine(
@@ -347,17 +344,6 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
                 tone = Tone.NEUTRAL
             )
         )
-    }
-
-    private fun confirmOwner() {
-        val keyguard = requireContext().getSystemService(KeyguardManager::class.java)
-        @Suppress("DEPRECATION")
-        val ask = keyguard?.takeIf { it.isDeviceSecure }?.createConfirmDeviceCredentialIntent(
-            getString(R.string.pw_lock_title), getString(R.string.pw_lock_text)
-        )
-        // A phone without a lock has nothing to ask for.
-        if (ask == null) return allowPasswords()
-        runCatching { ownerCheck.launch(ask) }.onFailure { allowPasswords() }
     }
 
     private fun allowPasswords() {

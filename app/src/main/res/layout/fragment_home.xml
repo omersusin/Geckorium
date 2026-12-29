@@ -161,6 +161,31 @@
                     android:visibility="gone"
                     app:rowTrailing="chevron" />
             </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/homeDevices"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap">
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/homeSend"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowIcon="@drawable/sym_devices"
+                    app:rowTitle="@string/send_title"
+                    app:rowText="@string/home_send_text"
+                    app:rowTrailing="chevron" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/homeReceive"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowIcon="@drawable/sym_download"
+                    app:rowTitle="@string/receive_title"
+                    app:rowText="@string/home_receive_text"
+                    app:rowTrailing="chevron" />
+            </com.omersusin.geckorium.ui.kit.GroupLayout>
         </com.omersusin.geckorium.ui.kit.ColumnLayout>
     </com.omersusin.geckorium.ui.kit.FadeScrollView>
 </LinearLayout>

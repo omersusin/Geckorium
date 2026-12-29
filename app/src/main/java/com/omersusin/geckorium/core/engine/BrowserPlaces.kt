@@ -3,11 +3,16 @@ package com.omersusin.geckorium.core.engine
 import android.content.Context
 import com.omersusin.geckorium.core.BrowserCatalog
 import com.omersusin.geckorium.core.BrowserPaths
+import com.omersusin.geckorium.core.CoreMessageId
+import com.omersusin.geckorium.core.PackageValidator
 import com.omersusin.geckorium.core.capability.EngineKind
+import com.omersusin.geckorium.core.capability.TransferRouter
 import com.omersusin.geckorium.core.detect.ProfileMap
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.PrefsXml
 import com.omersusin.geckorium.core.portable.RootFiles
+import com.omersusin.geckorium.core.source.SourceAdapterId
+import com.omersusin.geckorium.core.source.WebViewSourceAdapters
 import kotlinx.coroutines.delay
 
 /**
@@ -47,6 +52,24 @@ internal class BrowserPlaces(
                 ?.let { BrowserPlace.Gecko(packageName, labelOf(packageName), it) }
             else -> null
         }
+    }
+
+    /** Opens a browser or an app with a WebView for reading. [target] is null when the data leaves the phone. */
+    suspend fun openSource(packageName: String, target: EngineKind?): SourceReader {
+        PackageValidator.validateOrThrow(packageName, "Source")
+        // The user chose this app as a source, and it is no browser. Then it can only be a WebView app.
+        val engine = engineOf(packageName).let { if (it == EngineKind.UNKNOWN) EngineKind.WEBVIEW else it }
+        val adapter = BrowserCatalog.adapterIdFor(packageName) ?: SourceAdapterId.GENERIC.id
+        if (!TransferRouter.route(engine, target ?: EngineKind.CHROMIUM, sourceAdapterId = adapter).canStart) {
+            session.stop(CoreMessageId.ENGINE_UNKNOWN)
+        }
+        val label = labelOf(packageName)
+        val source = if (engine == EngineKind.WEBVIEW) {
+            WebViewSourceAdapters.resolve(packageName)?.let { WebViewSource(it, label, files) }
+        } else {
+            find(packageName, engine)?.let { BrowserSource(it, files) }
+        }
+        return source ?: session.stop(CoreMessageId.SOURCE_NOT_READY, label)
     }
 
     /**

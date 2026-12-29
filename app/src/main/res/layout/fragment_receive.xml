@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:keepScreenOn="true"
+    android:orientation="vertical">
+
+    <com.omersusin.geckorium.ui.kit.ScreenHeader
+        android:id="@+id/receiveHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:headerBack="true"
+        app:headerTitle="@string/receive_title" />
+
+    <com.omersusin.geckorium.ui.kit.FadeScrollView
+        android:id="@+id/receiveScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+
+        <com.omersusin.geckorium.ui.kit.ColumnLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="24dp">
+
+            <TextView
+                android:id="@+id/receiveHeadline"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="8dp"
+                android:accessibilityHeading="true"
+                android:visibility="gone"
+                android:textAppearance="@style/Text.Headline" />
+
+            <TextView
+                android:id="@+id/receiveHelp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="8dp"
+                android:textAppearance="@style/Text.Body.Quiet" />
+
+            <TextView
+                android:id="@+id/receiveProblem"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="8dp"
+                android:accessibilityLiveRegion="assertive"
+                android:textColor="?attr/colorError"
+                android:visibility="gone"
+                android:textAppearance="@style/Text.Body" />
+
+            <include
+                android:id="@+id/receiveCode"
+                layout="@layout/part_code"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap" />
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/receiveSelf"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap">
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/receiveName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowIcon="@drawable/sym_smartphone" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/receiveAddress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowIcon="@drawable/sym_language"
+                    app:rowTitle="@string/receive_address"
+                    app:rowText="@string/receive_address_text" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/receiveFile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowIcon="@drawable/sym_file_open"
+                    app:rowTitle="@string/receive_file"
+                    app:rowText="@string/receive_file_text"
+                    app:rowTrailing="chevron" />
+            </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/receiveTo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap">
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/receiveTarget"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowTrailing="chevron" />
+            </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/receiveItems"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap" />
+
+            <com.omersusin.geckorium.ui.kit.KitButton
+                android:id="@+id/receiveAction"
+                style="@style/Widget.Kit.Button.Hero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap"
+                android:text="@string/receive_start" />
+
+        </com.omersusin.geckorium.ui.kit.ColumnLayout>
+    </com.omersusin.geckorium.ui.kit.FadeScrollView>
+</LinearLayout>

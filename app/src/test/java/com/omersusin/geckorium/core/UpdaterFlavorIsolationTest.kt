@@ -49,20 +49,25 @@ class UpdaterFlavorIsolationTest {
     }
 
     @Test
-    fun internetPermissionLivesOnlyInStandardFlavor() {
-        val mainManifest = read("app/src/main/AndroidManifest.xml")
-        val standardManifest = read("app/src/standard/AndroidManifest.xml")
-        val fdroidManifest = read("app/src/fdroid/AndroidManifest.xml")
-        listOf(mainManifest, fdroidManifest).forEach { manifest ->
-            assertFalse(
-                "internet permission must not be in base or fdroid manifests",
-                manifest.contains("android.permission.INTERNET")
-            )
-        }
-        assertTrue(
-            "standard updater needs internet permission",
-            standardManifest.contains("android.permission.INTERNET")
-        )
+    fun onlyTheUpdaterTalksToTheInternet() {
+        // Both flavors have the permission, because Android asks for it even for a
+        // device in the same network. So the code is checked instead.
+        assertTrue(read("app/src/main/AndroidManifest.xml").contains("android.permission.INTERNET"))
+        val web = listOf("HttpURLConnection", "HttpsURLConnection", "openConnection", "okhttp", "WebView(")
+        val sources = listOf("app/src/main/java", "app/src/fdroid/java", "core/src/main/kotlin").map { File(root(), it) }
+        val found = sources.flatMap { it.walkTopDown().filter { f -> f.extension == "kt" } }
+            .filter { file -> file.readText().let { text -> web.any(text::contains) } }.map { it.name }.toList()
+        assertTrue("only the standard updater may use the internet: $found", found.isEmpty())
+    }
+
+    @Test
+    fun socketsLiveOnlyInTheDeviceLink() {
+        val allowed = setOf("DeviceLink.kt", "Discovery.kt", "SendStore.kt", "ReceiveStore.kt")
+        val sources = listOf("app/src/main/java", "app/src/fdroid/java", "core/src/main/kotlin").map { File(root(), it) }
+        val found = sources.flatMap { it.walkTopDown().filter { f -> f.extension == "kt" } }
+            .filter { "import java.net." in it.readText().replace("import java.net.URI", "").replace("import java.net.URL", "") }
+            .map { it.name }.filter { it !in allowed }
+        assertTrue("sockets belong to core/link: $found", found.isEmpty())
     }
 
     @Test

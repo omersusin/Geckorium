@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.R as M
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.transfer.PasswordFiles
+import com.omersusin.geckorium.transfer.ReceiveStore
 
 /** Turns an app icon into a square bitmap that can be cut into any shape. */
 object BrowserIcons {
@@ -17,6 +18,7 @@ object BrowserIcons {
     /** Null for an app that is gone. A file with passwords has a picture of its own. */
     fun load(context: Context, packageName: String): Drawable? {
         if (packageName == PasswordFiles.SOURCE) return ContextCompat.getDrawable(context, R.drawable.kit_password_tile)
+        if (packageName == ReceiveStore.SOURCE) return ContextCompat.getDrawable(context, R.drawable.kit_device_tile)
         return runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
     }
 

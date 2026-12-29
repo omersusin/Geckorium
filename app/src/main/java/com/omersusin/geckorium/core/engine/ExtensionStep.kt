@@ -6,6 +6,7 @@ import com.omersusin.geckorium.core.CoreMessageId
 import com.omersusin.geckorium.core.GeckoProfile
 import com.omersusin.geckorium.core.MigrationOptions
 import com.omersusin.geckorium.core.capability.TransferCategory.EXTENSIONS
+import com.omersusin.geckorium.core.diary.DiaryCode
 import com.omersusin.geckorium.core.extensions.BrowserExtension
 import com.omersusin.geckorium.core.extensions.ExtensionPlan
 import com.omersusin.geckorium.core.extensions.ExtensionReader
@@ -254,10 +255,26 @@ internal class ExtensionStep(
         }
     }
 
-    private suspend fun fromStore(chosen: List<BrowserExtension>, installed: List<BrowserExtension>) {
+    private fun fromStore(chosen: List<BrowserExtension>, installed: List<BrowserExtension>) =
+        StoreExtensions(session, twins, target).run(chosen, installed)
+
+    private companion object {
+        private const val STORAGE = "storage/default"
+        private const val OLD_DATA = "browser-extension-data"
+        private const val SWITCHES = "profile_ext_"
+    }
+}
+
+/** Extensions that only the store can deliver. The user gets a list with links. */
+internal class StoreExtensions(
+    private val session: TransferSession,
+    private val twins: ExtensionTwins,
+    private val target: BrowserPlace
+) {
+    fun run(chosen: List<BrowserExtension>, installed: List<BrowserExtension>) {
         val missing = chosen.count { ExtensionPlan.find(it, installed, twins) == null }
-        session.show("Extensions: $missing of ${chosen.size} have to come from the store")
-        if (missing == 0) return session.ledger.moved(EXTENSIONS, chosen.size.toLong())
+        session.diary.add(DiaryCode.MERGE, "category" to EXTENSIONS, "chosen" to chosen.size, "installed" to installed.size, "from_store" to missing)
+        if (missing == 0) return session.ledger.moved(EXTENSIONS, 0, there = chosen.size.toLong())
         session.ledger.skipped(EXTENSIONS, FROM_STORE)
         session.note(CoreMessageId.EXT_FROM_STORE, missing, target.label)
     }
@@ -265,9 +282,5 @@ internal class ExtensionStep(
     companion object {
         /** Note in the ledger: the work is done, and now it is the user's turn. */
         const val FROM_STORE = "STORE"
-
-        private const val STORAGE = "storage/default"
-        private const val OLD_DATA = "browser-extension-data"
-        private const val SWITCHES = "profile_ext_"
     }
 }

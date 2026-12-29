@@ -78,8 +78,17 @@ class PasswordMover(
 
     // ---- Chromium ---------------------------------------------------------
 
-    /** Null when the browser never saved a password. */
-    suspend fun read(source: BrowserPlace.Chromium): LoginReadResult? = readChromium(source)
+    /**
+     * Reads without writing anywhere, for a parcel. Null when the browser never
+     * saved a password. A locked store has no logins and counts them as unreadable.
+     */
+    suspend fun read(source: BrowserPlace): LoginReadResult? = when (source) {
+        is BrowserPlace.Chromium -> readChromium(source)
+        is BrowserPlace.Gecko -> files.pull(loginsDb(source.profile), "source_logins.db")?.let { file ->
+            fenixKey(source)?.let { FenixLoginStore.read(file, it) }
+                ?: LoginReadResult(emptyList(), unreadable = FenixLoginStore.countReadable(file, null).first)
+        }
+    }
 
     private suspend fun readChromium(source: BrowserPlace.Chromium): LoginReadResult? {
         val stores = listOf(LOGIN_DATA, ACCOUNT_LOGIN_DATA).mapIndexedNotNull { i, name ->

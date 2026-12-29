@@ -24,6 +24,10 @@ internal class Workspace(private val context: Context) {
     @Volatile
     private var open = false
 
+    /** Only a transfer writes the journal. */
+    @Volatile
+    private var journalOpen = false
+
     /** Copies the scripts of this app version, so an old one can never run. */
     suspend fun installScripts(): Boolean {
         val stage = File(context.cacheDir, "scripts")
@@ -67,14 +71,16 @@ internal class Workspace(private val context: Context) {
                 "printf '%s\\n' ${shellQuote(header)} > \$j && " +
                 "printf '%s\\n' ${shellQuote("=== Geckorium transfer ===")} > migration.log && echo __BEGUN__"
         ).stdout.contains("__BEGUN__")
+        journalOpen = open
         return open
     }
 
-    /** Starts a new log for a restore. The journal stays, recovery may still need it. */
-    suspend fun beginRestore(): Boolean {
+    /** Starts a new log for a restore or for reading. The journal stays, recovery may still need it. */
+    suspend fun beginLog(title: String): Boolean {
         synchronized(this) { logLines.clear() }
+        journalOpen = false
         open = RootHelper.exec(
-            "umask 077; printf '%s\\n' ${shellQuote("=== Geckorium restore ===")} > ${shellQuote(LOG_FILE)} && " +
+            "umask 077; rm -f ${shellQuote(CANCEL_FILE)}; printf '%s\\n' ${shellQuote("=== Geckorium $title ===")} > ${shellQuote(LOG_FILE)} && " +
                 "echo __BEGUN__"
         ).stdout.contains("__BEGUN__")
         return open
@@ -100,7 +106,7 @@ internal class Workspace(private val context: Context) {
         }
         if (!open) return
         // The journal first: recovery depends on it, the log is only for reading.
-        append(JOURNAL_FILE, journal)
+        if (journalOpen) append(JOURNAL_FILE, journal)
         append(LOG_FILE, log)
     }
 

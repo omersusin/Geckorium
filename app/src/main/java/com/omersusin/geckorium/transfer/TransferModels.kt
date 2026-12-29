@@ -31,6 +31,9 @@ data class TransferRequest(
     /** The source is a file with passwords, see [PasswordFiles]. */
     val fromFile: Boolean get() = source.packageName == PasswordFiles.SOURCE
 
+    /** The source is another device, see [ReceiveStore]. */
+    val fromDevice: Boolean get() = source.packageName == ReceiveStore.SOURCE
+
     /** What the user switched on, in the order in which it moves. */
     val categories: List<TransferCategory> = TransferPlan.sort(options.categories)
 }

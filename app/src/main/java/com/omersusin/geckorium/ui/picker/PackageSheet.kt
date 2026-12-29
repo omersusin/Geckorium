@@ -2,11 +2,10 @@ package com.omersusin.geckorium.ui.picker
 
 import android.os.Bundle
 import android.view.View
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.StringRes
 import androidx.core.os.bundleOf
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
@@ -37,12 +36,8 @@ class PackageSheet : KitSheet<SheetPackageBinding>(SheetPackageBinding::inflate)
             (action == EditorInfo.IME_ACTION_DONE).also { if (it) add() }
         }
         binding.packageAdd.setOnClickListener { add() }
-        // The sheet sits above the keyboard.
-        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, ime + v.resources.getDimensionPixelSize(R.dimen.screen_margin))
-            insets
-        }
+        // The window of the sheet already gets smaller for the keyboard. Padding for it would count twice.
+        dialog?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         binding.packageInput.requestFocus()
     }
 

@@ -19,7 +19,6 @@ import com.omersusin.geckorium.core.portable.SavedLogin
 import com.omersusin.geckorium.core.portable.SavedPlaces
 import com.omersusin.geckorium.core.portable.TabMover
 import com.omersusin.geckorium.core.portable.TabOutcome
-import com.omersusin.geckorium.core.portable.sameEngine
 
 /**
  * The steps for data that every browser has: history, bookmarks, cookies,
@@ -43,8 +42,7 @@ internal class DataSteps(
     private val to get() = target.label
     private val now = System.currentTimeMillis()
 
-    /** Details that only one browser family understands survive a transfer inside this family. */
-    private val same = source.place?.let { sameEngine(it, target) } ?: false
+    private val same = source.isLike(target)
 
     // ---- History and bookmarks ----------------------------------------------
 
@@ -191,11 +189,7 @@ internal class DataSteps(
     // ---- Addresses for forms ------------------------------------------------------
 
     suspend fun addresses() {
-        val place = source.place ?: return
-        // Neither browser creates the file before the first address or form was saved.
-        val found = files.pull(addressFile(place), "addresses_source.db")?.let {
-            if (place is BrowserPlace.Gecko) GeckoAddressStore.read(it) else ChromiumAddressStore.read(it)
-        }.orEmpty().filter { !it.isEmpty }
+        val found = source.addresses() ?: return
         noteRead(TransferCategory.ADDRESSES, found.size)
         if (found.isEmpty()) return nothing(TransferCategory.ADDRESSES, CoreMessageId.ADDRESSES_NONE)
         val path = addressFile(target)
@@ -209,11 +203,6 @@ internal class DataSteps(
         noteWrite(TransferCategory.ADDRESSES, "added" to added, "same" to found.size - added)
         ledger.moved(TransferCategory.ADDRESSES, added.toLong(), there = (found.size - added).toLong())
         if (found.size > added) session.note(CoreMessageId.ADDRESSES_KNOWN, found.size - added, to)
-    }
-
-    private fun addressFile(place: BrowserPlace) = when (place) {
-        is BrowserPlace.Gecko -> "${place.profile.dataDir}/databases/${GeckoAddressStore.FILE}"
-        is BrowserPlace.Chromium -> "${place.profile.profileDir}/${ChromiumAddressStore.FILE}"
     }
 
     // ---- Open tabs --------------------------------------------------------------

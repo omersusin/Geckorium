@@ -1,16 +1,23 @@
 package com.omersusin.geckorium.core.engine
 
 import com.omersusin.geckorium.core.TabMigrator
+import com.omersusin.geckorium.core.capability.EngineKind
+import com.omersusin.geckorium.core.extensions.BrowserExtension
+import com.omersusin.geckorium.core.parcel.Parcel
 import com.omersusin.geckorium.core.portable.BrowserPlace
+import com.omersusin.geckorium.core.portable.ChromiumAddressStore
 import com.omersusin.geckorium.core.portable.ChromiumCookieStore
 import com.omersusin.geckorium.core.portable.CookieMover
 import com.omersusin.geckorium.core.portable.CookieReadResult
+import com.omersusin.geckorium.core.portable.GeckoAddressStore
 import com.omersusin.geckorium.core.portable.LoginReadResult
 import com.omersusin.geckorium.core.portable.PlacesMover
 import com.omersusin.geckorium.core.portable.PortableTab
 import com.omersusin.geckorium.core.portable.RootFiles
+import com.omersusin.geckorium.core.portable.SavedAddress
 import com.omersusin.geckorium.core.portable.SavedPlaces
 import com.omersusin.geckorium.core.portable.TabMover
+import com.omersusin.geckorium.core.portable.sameEngine
 import com.omersusin.geckorium.core.source.AndroidSqliteRowReader
 import com.omersusin.geckorium.core.source.WebViewSourceAdapters
 import com.omersusin.geckorium.core.source.WebViewSourceData
@@ -36,8 +43,34 @@ internal interface SourceReader {
 
     suspend fun tabs(): List<PortableTab>
 
-    /** Passwords that need no unlocking, because they come from a file. */
+    /** Null for apps that know no addresses. */
+    suspend fun addresses(): List<SavedAddress>? = null
+
+    /** Passwords that need no unlocking, because they come from a file or another device. */
     val passwords: LoginReadResult? get() = null
+
+    /** Extensions of a browser on another device. Only their names came along. */
+    val extensions: List<BrowserExtension>? get() = null
+
+    /** Details that only one browser family understands survive a transfer inside this family. */
+    fun isLike(target: BrowserPlace): Boolean = place?.let { sameEngine(it, target) } ?: false
+}
+
+/** Data that another device sent, or that was in a .geckorium file. */
+internal class ParcelReader(override val packageName: String, private val parcel: Parcel) : SourceReader {
+    override val label get() = parcel.source.label
+    override val place: BrowserPlace? get() = null
+    override suspend fun places(history: Boolean, bookmarks: Boolean) =
+        SavedPlaces(parcel.pages.takeIf { history }, parcel.bookmarks.takeIf { bookmarks })
+    override suspend fun cookies() = parcel.cookies?.let { CookieReadResult(it) }
+    override suspend fun tabs() = parcel.tabs.orEmpty()
+    override suspend fun addresses() = parcel.addresses
+    override val passwords get() = parcel.logins?.let { LoginReadResult(it) }
+    override val extensions get() = parcel.extensions
+    override fun isLike(target: BrowserPlace) = when (target) {
+        is BrowserPlace.Gecko -> parcel.source.engine == EngineKind.GECKO
+        is BrowserPlace.Chromium -> parcel.source.engine == EngineKind.CHROMIUM
+    }
 }
 
 /** A CSV file that another browser or a password manager exported. It holds passwords and nothing else. */
@@ -59,6 +92,11 @@ internal class BrowserSource(override val place: BrowserPlace, private val files
         PlacesMover(files).read(place, history, bookmarks)
 
     override suspend fun cookies() = CookieMover(files).read(place)
+
+    /** Neither browser creates the file before the first address or form was saved. */
+    override suspend fun addresses(): List<SavedAddress> = files.pull(addressFile(place), "addresses_source.db")?.let {
+        if (place is BrowserPlace.Gecko) GeckoAddressStore.read(it) else ChromiumAddressStore.read(it)
+    }.orEmpty().filter { !it.isEmpty }
 
     override suspend fun tabs(): List<PortableTab> = TabMover(files).read(place) ?: oldTabs()
 
@@ -112,4 +150,9 @@ internal class WebViewSource(
             .read(local, AndroidSqliteRowReader(), System.currentTimeMillis())
             .also { data = it }
     }
+}
+
+internal fun addressFile(place: BrowserPlace) = when (place) {
+    is BrowserPlace.Gecko -> "${place.profile.dataDir}/databases/${GeckoAddressStore.FILE}"
+    is BrowserPlace.Chromium -> "${place.profile.profileDir}/${ChromiumAddressStore.FILE}"
 }

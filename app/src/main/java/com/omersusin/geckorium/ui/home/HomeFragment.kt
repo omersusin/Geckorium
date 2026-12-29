@@ -12,6 +12,8 @@ import com.omersusin.geckorium.transfer.Role
 import com.omersusin.geckorium.transfer.WorkState
 import com.omersusin.geckorium.ui.ScreenFragment
 import com.omersusin.geckorium.ui.formatWhen
+import com.omersusin.geckorium.ui.device.ReceiveFragment
+import com.omersusin.geckorium.ui.device.SendFragment
 import com.omersusin.geckorium.ui.history.HistoryDetailFragment
 import com.omersusin.geckorium.ui.history.HistoryLook
 import com.omersusin.geckorium.ui.kit.Haptics
@@ -47,6 +49,8 @@ class HomeFragment : ScreenFragment<FragmentHomeBinding>(FragmentHomeBinding::in
         binding.homeRoute.setOnClickListener { binding.homeRoute.flick() }
         binding.homeSwap.setOnClickListener { swap() }
         binding.homeAction.setOnClickListener { act() }
+        binding.homeSend.setAction { shell.push(SendFragment()) }
+        binding.homeReceive.setAction { shell.push(ReceiveFragment()) }
         binding.homeRecovery.setAction { RecoverySheet().open(childFragmentManager) }
 
         collect(

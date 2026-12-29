@@ -2,6 +2,7 @@ package com.omersusin.geckorium.transfer
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.omersusin.geckorium.AppGraph
 import com.omersusin.geckorium.core.CategoryTally
 import com.omersusin.geckorium.core.TransferLedger
@@ -50,6 +51,8 @@ data class SendState(
     val peer: String = "",
     val code: String = "",
     val bytes: Long = 0,
+    /** The file is being encrypted. Making the key takes seconds on a slow phone. */
+    val saving: Boolean = false,
     /** Password of the saved file. Shown once and never stored. */
     val filePassword: String = "",
     val problem: LinkProblem? = null,
@@ -192,6 +195,8 @@ class SendStore(private val graph: AppGraph) {
 
     fun saveTo(resolver: ContentResolver, uri: Uri) {
         val data = parcel ?: return reset()
+        if (_state.value.saving) return
+        _state.update { it.copy(saving = true, problem = null) }
         graph.scope.launch(Dispatchers.IO) {
             val password = SealedFile.newPassword()
             val done = try {
@@ -201,9 +206,14 @@ class SendStore(private val graph: AppGraph) {
             } catch (_: SecurityException) {
                 false
             }
+            if (!_state.value.saving) {
+                // The screen was closed, so nobody saw the password. Nobody could open this file.
+                runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                return@launch
+            }
             _state.update {
-                if (done) it.copy(step = SendStep.SAVED, filePassword = password, problem = null)
-                else it.copy(problem = LinkProblem.FILE)
+                if (done) it.copy(step = SendStep.SAVED, saving = false, filePassword = password)
+                else it.copy(saving = false, problem = LinkProblem.FILE)
             }
         }
     }

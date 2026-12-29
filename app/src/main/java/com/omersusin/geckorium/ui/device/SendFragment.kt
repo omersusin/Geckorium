@@ -108,10 +108,10 @@ class SendFragment : ScreenFragment<FragmentSendBinding>(FragmentSendBinding::in
             step = now
             graph.send.search(now == SendStep.READY)
         }
-        val talking = now == SendStep.CODE || now == SendStep.SENDING
+        val talking = now == SendStep.CODE || now == SendStep.SENDING || send.saving
         val headline = when (now) {
             SendStep.READING -> getString(R.string.send_reading, send.label)
-            SendStep.READY -> getString(R.string.send_choose_device)
+            SendStep.READY -> if (send.saving) null else getString(R.string.send_choose_device)
             SendStep.SENT -> getString(R.string.send_done, send.peer)
             SendStep.SAVED -> getString(R.string.send_saved)
             else -> null
@@ -132,7 +132,7 @@ class SendFragment : ScreenFragment<FragmentSendBinding>(FragmentSendBinding::in
         binding.sendProblem.isVisible = problem != null
 
         drawCode(send, talking)
-        binding.sendDevices.isVisible = now == SendStep.READY
+        binding.sendDevices.isVisible = now == SendStep.READY && !send.saving
         if (now == SendStep.READY) drawDevices(send.peers)
         binding.sendFrom.isVisible = now == SendStep.CHOOSE
         binding.sendItems.isVisible = !talking && now != SendStep.SAVED
@@ -151,6 +151,7 @@ class SendFragment : ScreenFragment<FragmentSendBinding>(FragmentSendBinding::in
             panel.codeTrack.isVisible = false
             panel.codeDigits.isVisible = true
             panel.codeDigits.setTextAppearance(R.style.Text_Mono)
+            panel.codeDigits.textSize = 18f
             panel.codeDigits.setTextIsSelectable(true)
             panel.codeDigits.maxLines = 3
             panel.codeDigits.text = send.filePassword
@@ -160,6 +161,12 @@ class SendFragment : ScreenFragment<FragmentSendBinding>(FragmentSendBinding::in
             return
         }
         if (!talking) return
+        panel.codeNo.isVisible = !send.saving
+        if (send.saving) {
+            panel.show(getString(R.string.send_saving), "", getString(R.string.send_saving_text), moving = true)
+            panel.codeYes.isVisible = false
+            return
+        }
         val sending = send.step == SendStep.SENDING
         panel.show(
             title = when {

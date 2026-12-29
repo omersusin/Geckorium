@@ -242,6 +242,8 @@
     <string name="send_sending">%1$s cihazına gönderiliyor</string>
     <string name="send_done">%1$s cihazına gönderildi</string>
     <string name="send_done_help">%1$s üzerinde devam et ve tarayıcıyı orada seç</string>
+    <string name="send_saving">Dosya şifreleniyor</string>
+    <string name="send_saving_text">Kaydedilince parola görünür</string>
     <string name="send_saved">Dosya kaydedildi</string>
     <string name="send_saved_help">Parolayı şimdi not al. Geckorium onu saklamaz ve onsuz dosyayı kimse açamaz.</string>
     <string name="send_file_password">Dosyanın parolası</string>

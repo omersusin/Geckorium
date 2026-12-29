@@ -242,6 +242,8 @@
     <string name="send_sending">Sending to %1$s</string>
     <string name="send_done">Sent to %1$s</string>
     <string name="send_done_help">Continue on %1$s and choose the browser there</string>
+    <string name="send_saving">Encrypting the file</string>
+    <string name="send_saving_text">The password appears when it is saved</string>
     <string name="send_saved">File saved</string>
     <string name="send_saved_help">Write the password down now. Geckorium does not keep it, and nobody can open the file without it.</string>
     <string name="send_file_password">Password of the file</string>

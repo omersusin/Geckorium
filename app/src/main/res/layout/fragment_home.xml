@@ -18,6 +18,10 @@
 
         <TextView
             android:id="@+id/homeTitle"
+            android:maxLines="1"
+            app:autoSizeMaxTextSize="28sp"
+            app:autoSizeMinTextSize="14dp"
+            app:autoSizeTextType="uniform"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="12dp"

@@ -13,16 +13,6 @@ import java.io.File
  */
 object GeckoPlacesStore {
 
-    private const val LINK = 1
-    private const val TYPED = 2
-    private const val BOOKMARK = 3
-
-    /** Frames, redirects and downloads: Firefox never lists them. */
-    private val HIDDEN = setOf(0, 4, 5, 6, 7, 8)
-
-    /** EXCLUDED_VISIT_TYPES: these do not count as a visit. */
-    private val NOT_COUNTED = setOf(0, 4, 7, 8, 9)
-
     private const val TYPE_BOOKMARK = 1
     private const val TYPE_FOLDER = 2
     private const val SYNC_NEW = 1
@@ -58,7 +48,7 @@ object GeckoPlacesStore {
                 val time = c.getLong(1)
                 if (time <= 0) continue
                 val type = c.getInt(2)
-                visits.getOrPut(c.getLong(0)) { ArrayList() }.add(SavedVisit(time, kindOf(type), type))
+                visits.getOrPut(c.getLong(0)) { ArrayList() }.add(SavedVisit(time, GeckoVisits.kindOf(type), type))
             }
         }
         val pages = ArrayList<SavedPage>()
@@ -153,7 +143,7 @@ object GeckoPlacesStore {
                     visits.insert(ContentValues().apply {
                         put("place_id", id)
                         put("visit_date", visit.timeMillis)
-                        put("visit_type", typeOf(visit, sameEngine))
+                        put("visit_type", GeckoVisits.typeOf(visit, sameEngine))
                         put("is_local", 1)
                     })
                 }
@@ -264,7 +254,7 @@ object GeckoPlacesStore {
         private fun find(url: String): Long = placeIds.find(PlacesFormat.urlHash(url), url)
 
         private fun insertPage(url: String, title: String, fresh: List<SavedVisit>, sameEngine: Boolean): Long {
-            val counted = fresh.count { typeOf(it, sameEngine) !in NOT_COUNTED }
+            val counted = fresh.count { GeckoVisits.typeOf(it, sameEngine) !in GeckoVisits.NOT_COUNTED }
             val origin = originOf(url)
             return places.insert(ContentValues().apply {
                 put("url", url)
@@ -288,7 +278,7 @@ object GeckoPlacesStore {
                     "last_visit_date_local = MAX(last_visit_date_local, ?), sync_change_counter = sync_change_counter + 1, " +
                     "title = CASE WHEN COALESCE(title, '') = '' THEN ? ELSE title END WHERE id = ?",
                 arrayOf<Any>(
-                    fresh.count { typeOf(it, sameEngine) !in NOT_COUNTED },
+                    fresh.count { GeckoVisits.typeOf(it, sameEngine) !in GeckoVisits.NOT_COUNTED },
                     fresh.count { it.kind == VisitKind.TYPED },
                     fresh.maxOf { it.timeMillis },
                     title,
@@ -342,19 +332,5 @@ object GeckoPlacesStore {
             placeIds.close()
             originIds?.close()
         }
-    }
-
-    private fun kindOf(type: Int): VisitKind = when (type) {
-        in HIDDEN -> VisitKind.HIDDEN
-        TYPED -> VisitKind.TYPED
-        BOOKMARK -> VisitKind.BOOKMARK
-        else -> VisitKind.LINK
-    }
-
-    private fun typeOf(visit: SavedVisit, sameEngine: Boolean): Int = when {
-        sameEngine -> visit.raw
-        visit.kind == VisitKind.TYPED -> TYPED
-        visit.kind == VisitKind.BOOKMARK -> BOOKMARK
-        else -> LINK
     }
 }

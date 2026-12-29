@@ -1,13 +1,12 @@
 package com.omersusin.geckorium.core.extensions
 
-import android.content.Context
 import com.omersusin.geckorium.core.capability.EngineKind
 import java.net.URLEncoder
 
 /**
  * Which add-on for Firefox is which extension for Chromium. Every store uses
  * ids of its own, and names differ too, so this comes from a list:
- * `assets/extension_ids.tsv`. Its base is the official list of Mozilla.
+ * `resources/geckorium/extension_ids.tsv`. Its base is the official list of Mozilla.
  *
  * Nothing is looked up online. Which extensions a person uses is private.
  */
@@ -49,7 +48,10 @@ class ExtensionTwins(text: String) {
         private const val CHROME_STORE = "https://chromewebstore.google.com"
         private val CHROMIUM_ID = Regex("[a-p]{32}")
 
-        fun load(context: Context) =
-            ExtensionTwins(context.assets.open("extension_ids.tsv").bufferedReader().use { it.readText() })
+        /** The list that is built into this module. */
+        fun load(): ExtensionTwins = ExtensionTwins(
+            checkNotNull(ExtensionTwins::class.java.getResourceAsStream("/geckorium/extension_ids.tsv")) { "List is missing" }
+                .bufferedReader().use { it.readText() }
+        )
     }
 }

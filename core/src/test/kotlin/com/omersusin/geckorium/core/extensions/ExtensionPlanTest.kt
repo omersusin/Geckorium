@@ -10,7 +10,7 @@ import java.io.File
 
 class ExtensionPlanTest {
 
-    private val listFile = listOf(File("src/main/assets/extension_ids.tsv"), File("app/src/main/assets/extension_ids.tsv"))
+    private val listFile = listOf(File("src/main/resources/geckorium/extension_ids.tsv"), File("core/src/main/resources/geckorium/extension_ids.tsv"))
         .first { it.isFile }
     private val twins = ExtensionTwins(listFile.readText())
 

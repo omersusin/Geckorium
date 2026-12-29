@@ -50,7 +50,7 @@ class AppGraph(val app: Application) {
     val passwordFiles by lazy { PasswordFiles(scope) }
 
     /** Which extension is which add-on. Read once, from the assets. */
-    val twins by lazy { ExtensionTwins.load(app) }
+    val twins by lazy { ExtensionTwins.load() }
     val mover by lazy { DataMover(app, { twins }, passwordFiles::put) }
     val access by lazy { AccessStore(scope) }
     val browsers by lazy { BrowserStore(this) }

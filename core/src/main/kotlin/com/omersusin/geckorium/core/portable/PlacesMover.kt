@@ -71,17 +71,25 @@ class PlacesMover(private val files: BrowserFiles) {
         return merged.result
     }
 
-    // ---- Firefox for Android ------------------------------------------------
+    // ---- Firefox, phone and desktop ------------------------------------------------
 
     private suspend fun readFirefox(source: BrowserPlace.Gecko, history: Boolean, bookmarks: Boolean): SavedPlaces {
         val path = source.profile.placesDb
         // Browsers that are built on GeckoView alone may not have this database.
         if (!files.exists(path)) return SavedPlaces(emptyList(), BookmarkTree.EMPTY)
-        val file = files.pull(path, "source_places.db")?.takeIf(GeckoPlacesStore::canUse)
-        return SavedPlaces(
-            pages = if (history) file?.let(GeckoPlacesStore::readHistory) else null,
-            bookmarks = if (bookmarks) file?.let(GeckoPlacesStore::readBookmarks) else null
-        )
+        val file = files.pull(path, "source_places.db")
+        return when {
+            file == null -> SavedPlaces(null, null)
+            GeckoPlacesStore.canUse(file) -> SavedPlaces(
+                pages = if (history) GeckoPlacesStore.readHistory(file) else null,
+                bookmarks = if (bookmarks) GeckoPlacesStore.readBookmarks(file) else null
+            )
+            FirefoxPlacesStore.canUse(file) -> SavedPlaces(
+                pages = if (history) FirefoxPlacesStore.readHistory(file) else null,
+                bookmarks = if (bookmarks) FirefoxPlacesStore.readBookmarks(file) else null
+            )
+            else -> SavedPlaces(null, null)
+        }
     }
 
     private suspend fun writeFirefox(
@@ -96,8 +104,12 @@ class PlacesMover(private val files: BrowserFiles) {
         if (pages.isEmpty() && tree.isEmpty) {
             return PlacesOutcome(places.pages?.let { HistoryWriteResult(0, 0) }, places.bookmarks?.let { BookmarkWriteResult(0, 0) })
         }
-        val file = files.pull(target.profile.placesDb, "target_places.db")?.takeIf(GeckoPlacesStore::canUse) ?: return failed
-        val (history, marks) = GeckoPlacesStore.merge(file, pages, tree, sameEngine, nowMillis)
+        val file = files.pull(target.profile.placesDb, "target_places.db") ?: return failed
+        val (history, marks) = when {
+            GeckoPlacesStore.canUse(file) -> GeckoPlacesStore.merge(file, pages, tree, sameEngine, nowMillis)
+            FirefoxPlacesStore.canUse(file) -> FirefoxPlacesStore.merge(file, pages, tree, sameEngine, nowMillis)
+            else -> return failed
+        }
         if (history.visits + (marks?.added ?: 0) > 0 && !files.push(file, target.profile.placesDb, target.packageName)) {
             return failed
         }

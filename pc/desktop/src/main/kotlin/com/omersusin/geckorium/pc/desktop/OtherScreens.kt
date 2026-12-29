@@ -195,11 +195,12 @@ private fun RunScreen(desk: Desk, run: Run) {
         if (run.rows.isNotEmpty()) Card(Modifier.fillMaxWidth()) {
             run.rows.forEachIndexed { index, row ->
                 if (index > 0) Line(56.dp)
+                val empty = row.offered == 0 && row.state == StepState.DONE
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Symbol(iconOf(row.category))
                     Words(t.category(row.category), Type.row, modifier = Modifier.weight(1f), lines = 1)
-                    Words(t.state(row.state), Type.small, if (row.state == StepState.FAILED) look.danger else look.ink2)
-                    Words(t["ui.of", desk.number(row.moved), desk.number(row.offered)], Type.number, look.ink, Modifier.width(140.dp), TextAlign.End, 1)
+                    Words(if (empty) t["ui.none_found"] else t.state(row.state), Type.small, if (row.state == StepState.FAILED) look.danger else look.ink2)
+                    Words(if (empty) desk.number(0) else t["ui.of", desk.number(row.moved), desk.number(row.offered)], Type.number, look.ink, Modifier.width(140.dp), TextAlign.End, 1)
                 }
             }
         }

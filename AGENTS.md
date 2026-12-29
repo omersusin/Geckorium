@@ -81,6 +81,9 @@ sh package-linux.sh               # deb, rpm, tar.gz in build/dist
 `:desktop:test` writes pictures of all screens to `pc/desktop/build/screens/`.
 Look at them after every change of the desktop design.
 
+On a phone with a debug build you can start a transfer without tapping: see the comment in
+`app/src/debug/java/com/omersusin/geckorium/debug/LabReceiver.kt`.
+
 Never test on your real browser profile. Give the program another home folder:
 `geckorium list --home /tmp/lab`. Same option for the window.
 

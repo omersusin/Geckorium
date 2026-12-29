@@ -4,6 +4,7 @@ import com.omersusin.geckorium.core.ChromiumProfile
 import com.omersusin.geckorium.core.CoreMessageId
 import com.omersusin.geckorium.core.GeckoProfile
 import com.omersusin.geckorium.core.capability.TransferCategory.SETTINGS
+import com.omersusin.geckorium.core.diary.DiaryCode
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.ChromiumSettings
 import com.omersusin.geckorium.core.portable.FenixSettings
@@ -37,6 +38,7 @@ internal class SettingsStep(
             from is BrowserPlace.Chromium && to is BrowserPlace.Chromium -> chromium(from.profile, to.profile)
         }
         session.show("Settings: $changed taken over, $failed files not written")
+        session.diary.add(DiaryCode.MERGE, "category" to SETTINGS, "added" to changed, "failed_parts" to failed)
         session.ledger.moved(SETTINGS, changed.toLong())
         if (failed > 0) {
             session.ledger.partial(SETTINGS, CoreMessageId.SETTINGS_NOT_WRITTEN.name)
@@ -48,7 +50,7 @@ internal class SettingsStep(
         val engine = from.profileDir
         val profile = to.profileDir
         if (engine != null && profile != null) {
-            part {
+            part("PREFS_JS") {
                 val path = "$profile/prefs.js"
                 val old = files.pullText(path)
                 val known = PrefsJs.read(old)
@@ -56,23 +58,23 @@ internal class SettingsStep(
                 if (new.isNotEmpty()) write(PrefsJs.merge(old, new), path)
                 new.size
             }
-            part { table("$engine/permissions.sqlite", "$profile/permissions.sqlite", GeckoSmallTables::addPermissions) }
+            part("PERMISSIONS") { table("$engine/permissions.sqlite", "$profile/permissions.sqlite", GeckoSmallTables::addPermissions) }
         }
-        part { table("${from.dataDir}/databases/top_sites", "${to.dataDir}/databases/top_sites", GeckoSmallTables::addShortcuts) }
+        part("SHORTCUTS") { table("${from.dataDir}/databases/top_sites", "${to.dataDir}/databases/top_sites", GeckoSmallTables::addShortcuts) }
         // Only browsers built from Firefox for Android have this file. Others have settings of their own.
-        part { prefs("fenix_preferences.xml", from, to) { FenixSettings.choices(it, source.packageName) } }
-        part { searchEngines("${from.filesDir}/search-engines", "${to.filesDir}/search-engines") }
-        part { prefs("mozac_feature_search_metadata.xml", from, to, FenixSettings::searchChoices) }
+        part("APP_CHOICES") { prefs("fenix_preferences.xml", from, to) { FenixSettings.choices(it, source.packageName) } }
+        part("SEARCH_ENGINES") { searchEngines("${from.filesDir}/search-engines", "${to.filesDir}/search-engines") }
+        part("SEARCH_CHOICE") { prefs("mozac_feature_search_metadata.xml", from, to, FenixSettings::searchChoices) }
     }
 
     private suspend fun chromium(from: ChromiumProfile, to: ChromiumProfile) {
-        part {
+        part("PREFERENCES") {
             val old = files.pullText(to.preferences) ?: return@part 0
             val merge = ChromiumSettings.merge(old, files.pullText(from.preferences))
             if (merge.changed > 0) write(merge.text, to.preferences)
             merge.changed
         }
-        part {
+        part("APP_CHOICES") {
             xml(
                 "${from.dataDir}/shared_prefs/${source.packageName}_preferences.xml",
                 "${to.dataDir}/shared_prefs/${target.packageName}_preferences.xml",
@@ -117,14 +119,17 @@ internal class SettingsStep(
     private suspend fun write(text: String, path: String) = check(files.pushText(text, path, owner)) { "Not written" }
 
     /** The parts have nothing to do with each other. If one fails, its file stays as it was and the next goes on. */
-    private suspend fun part(work: suspend () -> Int) {
+    private suspend fun part(name: String, work: suspend () -> Int) {
         session.checkCancelled()
         try {
-            changed += work()
+            val count = work()
+            session.diary.add(DiaryCode.MERGE, "category" to SETTINGS, "part" to name, "added" to count)
+            changed += count
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             session.show("Settings: one file was left out (${e.javaClass.simpleName})")
+            session.diary.error("SETTINGS_$name", e)
             failed++
         }
     }

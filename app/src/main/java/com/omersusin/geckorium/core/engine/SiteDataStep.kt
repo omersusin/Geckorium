@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteDatabase
 import com.omersusin.geckorium.core.BrowserPaths
 import com.omersusin.geckorium.core.ChromiumProfile
 import com.omersusin.geckorium.core.StorageSpacePolicy
+import com.omersusin.geckorium.core.diary.DiaryCode
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.LevelDb
 import com.omersusin.geckorium.core.portable.RootFiles
@@ -72,9 +73,11 @@ internal class SiteDataStep(
                 LevelDb.mergeLocalStorage(old, new)
             } catch (e: Exception) {
                 session.show("Website storage could not be read: ${e.javaClass.simpleName}")
+                session.diary.error("LOCAL_STORAGE", e)
                 return false
             }
             session.show("Website storage: $added websites added")
+            session.diary.add(DiaryCode.MERGE, "category" to "SITE_DATA", "part" to "LOCAL_STORAGE", "added" to added)
             val uid = BrowserPaths.uid(target.packageName) ?: return false
             added == 0 || session.script.copy(listOf(CopyItem(new.absolutePath, to, "website-storage")), uid, files).ok
         } finally {
@@ -91,6 +94,7 @@ internal class SiteDataStep(
         session.show("Website storage: copying ${names.size} folders")
         val items = names.mapIndexed { i, name -> CopyItem("$from/$name", "$to/$name", "website-${i + 1}") }
         val result = session.script.copy(items, uid, files)
+        session.diary.add(DiaryCode.PUSH, "category" to "SITE_DATA", "folders" to names.size, "ok" to result.ok)
         session.checkCancelled()
         return result.ok
     }
@@ -104,6 +108,7 @@ internal class SiteDataStep(
         }
         val free = RootHelper.exec("df -k /data 2>/dev/null | tail -1 | tr -s ' ' | cut -d' ' -f4").stdout.trim().toLongOrNull()
         val fits = free == null || StorageSpacePolicy.requiredKb(used) < free
+        session.diary.add(DiaryCode.READ, "category" to "SITE_DATA", "folders" to paths.size, "used_kb" to used, "free_kb" to free, "fits" to fits)
         if (!fits) session.show("Website storage is too big: $used KB")
         return fits
     }

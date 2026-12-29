@@ -92,6 +92,8 @@ internal class WorkScript(private val diary: Diary? = null, private val onLog: s
         val events = ArrayList<ScriptProtocol.Event>()
         val code = execute("work.sh", listOf(verb) + arguments, environment) {
             events.add(it)
+            // Item labels are numbers, but the item of a backup is a path. So only the two codes.
+            if (it.status == "FAILED") diary?.add(DiaryCode.SHELL, "job" to verb, "event" to it.code, "status" to it.status)
             onEvent(it)
         }
         return Result(code, events)

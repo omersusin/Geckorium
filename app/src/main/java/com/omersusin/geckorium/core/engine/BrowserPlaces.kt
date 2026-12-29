@@ -8,6 +8,7 @@ import com.omersusin.geckorium.core.PackageValidator
 import com.omersusin.geckorium.core.capability.EngineKind
 import com.omersusin.geckorium.core.capability.TransferRouter
 import com.omersusin.geckorium.core.detect.ProfileMap
+import com.omersusin.geckorium.core.diary.DiaryCode
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.PrefsXml
 import com.omersusin.geckorium.core.portable.RootFiles
@@ -80,6 +81,7 @@ internal class BrowserPlaces(
     suspend fun prepare(packageName: String, engine: EngineKind): BrowserPlace? {
         find(packageName, engine)?.takeIf { isComplete(it) }?.let { return it }
         session.show("The target has no profile yet, so it is opened once")
+        session.diary.add(DiaryCode.BROWSER, "role" to "TARGET", "first_start" to true)
         FirstRun.skipQuestions(packageName, files)
         screen.open(packageName)
         var place: BrowserPlace? = null
@@ -95,7 +97,9 @@ internal class BrowserPlaces(
         }
         session.script.stop(listOf(packageName))
         screen.comeBack()
-        return find(packageName, engine) ?: place
+        return (find(packageName, engine) ?: place).also {
+            session.diary.add(DiaryCode.BROWSER, "role" to "TARGET", "profile_found" to (it != null), "complete" to (it != null && isComplete(it)))
+        }
     }
 
     /** History is the last file that Firefox creates. Some GeckoView browsers never do. */

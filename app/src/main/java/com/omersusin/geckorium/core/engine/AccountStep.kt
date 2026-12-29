@@ -4,6 +4,7 @@ import com.omersusin.geckorium.core.BrowserPaths
 import com.omersusin.geckorium.core.CoreMessageId
 import com.omersusin.geckorium.core.FirefoxAccountFiles
 import com.omersusin.geckorium.core.capability.TransferCategory.FIREFOX_ACCOUNT
+import com.omersusin.geckorium.core.diary.DiaryCode
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.FenixSettings
 import com.omersusin.geckorium.core.portable.PrefsXml
@@ -24,6 +25,10 @@ internal class AccountStep(
     suspend fun run() {
         val texts = FirefoxAccountFiles.PLAIN + FirefoxAccountFiles.SEALED
         val stored = texts.filter { !PrefsXml.get(files.pullText("$from/$it"), KEY).isNullOrBlank() }
+        session.diary.add(
+            DiaryCode.READ, "category" to FIREFOX_ACCOUNT, "plain" to stored.count { it in FirefoxAccountFiles.PLAIN },
+            "sealed" to stored.count { it in FirefoxAccountFiles.SEALED }
+        )
         if (stored.isEmpty()) {
             session.ledger.moved(FIREFOX_ACCOUNT, 0)
             return session.note(CoreMessageId.ACCOUNT_NONE, source.label)
@@ -45,12 +50,14 @@ internal class AccountStep(
         companions()
         signedIn()
         session.show("Account: moved")
+        session.diary.add(DiaryCode.MERGE, "category" to FIREFOX_ACCOUNT, "added" to 1)
         session.ledger.moved(FIREFOX_ACCOUNT, 1)
     }
 
     private suspend fun companions() {
         val uid = BrowserPaths.uid(owner) ?: return
         val present = BrowserPaths.existsAll(FirefoxAccountFiles.COMPANIONS.map { "$from/$it" })
+        session.diary.add(DiaryCode.READ, "category" to FIREFOX_ACCOUNT, "companions" to present.size, "of" to FirefoxAccountFiles.COMPANIONS.size)
         session.script.copy(present.map { CopyItem(it, "$to/${it.substringAfterLast('/')}", "account") }, uid, files)
     }
 

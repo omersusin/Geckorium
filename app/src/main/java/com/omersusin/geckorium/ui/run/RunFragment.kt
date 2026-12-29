@@ -132,6 +132,7 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
             }
         }
         if (work !is WorkState.Idle) sawWork = true
+        if (work !is WorkState.Active) ConfirmSheet.close(this, KEY_STOP)
         binding.root.keepScreenOn =
             work is WorkState.Active && graph.settings.get(SettingsSchema.KEEP_SCREEN_ON)
     }

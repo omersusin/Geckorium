@@ -51,6 +51,9 @@ internal class ExtensionStep(
             is BrowserPlace.Gecko -> reader.gecko(from.profile)
             is BrowserPlace.Chromium -> reader.chromium(from.profile)
         }.filter { options.isExtensionSelected(it.id) }
+        session.diary.add(
+            DiaryCode.READ, "category" to EXTENSIONS, "chosen" to chosen.size, "from" to from.javaClass.simpleName, "to" to to.javaClass.simpleName
+        )
         if (chosen.isEmpty()) {
             session.show("Extensions: nothing to move")
             return session.ledger.moved(EXTENSIONS, 0)
@@ -102,6 +105,10 @@ internal class ExtensionStep(
             files.pushText(
                 GeckoAddons.merge(old, registered, ids, asBrowserWrites(profile)), "$profile/${GeckoAddons.FILE}", owner
             )
+        session.diary.add(
+            DiaryCode.MERGE, "category" to EXTENSIONS, "part" to "REGISTRATION", "programs" to ids.size, "prefs_changed" to changes.size,
+            "permissions" to (permissions != null), "written" to done
+        )
         if (!done) {
             // Without a registration the programs would be strangers in the profile.
             val before = GeckoAddons.list(old).mapTo(HashSet()) { it.id }
@@ -166,7 +173,9 @@ internal class ExtensionStep(
         }
         if (ids.isEmpty()) return ids
         val merged = ChromiumExtensions.merge(current, files.pullText(from.preferences), ids)
-        return if (files.pushText(merged, to.preferences, owner)) ids else emptySet()
+        val done = files.pushText(merged, to.preferences, owner)
+        session.diary.add(DiaryCode.MERGE, "category" to EXTENSIONS, "part" to "REGISTRATION", "programs" to ids.size, "written" to done)
+        return if (done) ids else emptySet()
     }
 
     /**
@@ -186,6 +195,10 @@ internal class ExtensionStep(
         val result = session.script.copy(parts.flatMap { it.second }, uid, files)
         session.checkCancelled()
         val failed = result.events.filter { it.code == "COPY" && it.status != "OK" }.mapTo(HashSet()) { it.itemId }
+        session.diary.add(
+            DiaryCode.PUSH, "category" to EXTENSIONS, "with_program" to parts.size, "of" to chosen.size,
+            "items" to parts.sumOf { it.second.size }, "failed_items" to failed.size
+        )
         return parts.filter { (_, items) -> items.none { it.label in failed } }.mapTo(LinkedHashSet()) { it.first }
     }
 
@@ -211,6 +224,7 @@ internal class ExtensionStep(
             val values = settingsOf(root, extension.id, uuids[extension.id]?.let { GeckoAddonStorage.folders(stored, it) }.orEmpty())
             if (values.isNotEmpty() && addSettings(values, "${to.profileDir}/Local Extension Settings/$id")) ready++
         }
+        session.diary.add(DiaryCode.MERGE, "category" to EXTENSIONS, "part" to "BRIDGE", "chosen" to chosen.size, "installed" to installed.size, "settings_written" to ready)
         if (ready > 0) session.note(CoreMessageId.EXT_SETTINGS_READY, ready, target.label)
         fromStore(chosen, installed)
     }

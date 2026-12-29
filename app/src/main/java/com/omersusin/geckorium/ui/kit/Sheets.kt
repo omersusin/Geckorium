@@ -167,6 +167,12 @@ class ConfirmSheet : KitSheet<SheetConfirmBinding>(SheetConfirmBinding::inflate)
     companion object {
         fun open(owner: Fragment, key: String, spec: Spec) = open(owner.childFragmentManager, key, spec)
 
+        /** The question does not make sense any more, for example because the work has ended. */
+        fun close(owner: Fragment, key: String) {
+            val open = owner.childFragmentManager.findFragmentByTag(ConfirmSheet::class.java.name) as? ConfirmSheet ?: return
+            if (open.arguments?.getString("key") == key) open.dismissAllowingStateLoss()
+        }
+
         fun open(manager: FragmentManager, key: String, spec: Spec) {
             ConfirmSheet().apply {
                 arguments = bundleOf(

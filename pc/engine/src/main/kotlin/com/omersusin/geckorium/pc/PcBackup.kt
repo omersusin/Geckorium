@@ -56,19 +56,16 @@ class PcBackup private constructor(
         for (entry in entries.values) {
             if (entry.file != null && sha256(File(folder, "files/${entry.file}")) != entry.sha256) return false
         }
+        for (entry in entries.values) before(File(entry.path))
         var ok = true
-        // The last change first.
-        for (entry in entries.values.reversed()) {
-            val target = File(entry.path)
-            before(target)
-            try {
-                removeSideFiles(target)
-                if (entry.file == null) Files.deleteIfExists(target.toPath())
-                else replace(File(folder, "files/${entry.file}"), target)
-            } catch (_: IOException) {
-                ok = false
-            }
+        fun attempt(work: () -> Unit) = try { work() } catch (_: IOException) { ok = false }
+        // First everything new goes away. A new -wal next to an old database would damage it.
+        // The side files that the old database had are entries of their own and come back below.
+        for (entry in entries.values) attempt {
+            removeSideFiles(File(entry.path))
+            if (entry.file == null) Files.deleteIfExists(Path.of(entry.path))
         }
+        for (entry in entries.values) if (entry.file != null) attempt { replace(File(folder, "files/${entry.file}"), File(entry.path)) }
         return ok
     }
 

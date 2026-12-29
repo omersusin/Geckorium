@@ -62,9 +62,7 @@
     <!-- Progress of one category -->
     <string name="step_active">Moving now</string>
     <string name="step_done">Moved</string>
-    <string name="step_count_skipped">%1$s, %2$s skipped</string>
     <string name="step_left">%1$s left out</string>
-    <string name="step_partial">Partly moved</string>
     <string name="step_failed">Failed</string>
     <string name="step_skipped">Skipped</string>
     <string name="step_waiting">Waiting</string>

@@ -62,9 +62,7 @@
     <!-- Progress of one category -->
     <string name="step_active">Taşınıyor</string>
     <string name="step_done">Taşındı</string>
-    <string name="step_count_skipped">%1$s, %2$s atlandı</string>
     <string name="step_left">%1$s dışarıda kaldı</string>
-    <string name="step_partial">Kısmen taşındı</string>
     <string name="step_failed">Başarısız</string>
     <string name="step_skipped">Atlandı</string>
     <string name="step_waiting">Bekliyor</string>

@@ -4,18 +4,6 @@ import com.omersusin.geckorium.core.portable.BookmarkTree
 import com.omersusin.geckorium.core.portable.PortableTab
 import com.omersusin.geckorium.core.portable.SavedPage
 
-/** Apps with a WebView that Geckorium can read. None of them can be a target. */
-enum class SourceAdapterId(val id: String) {
-    MAGLEV("maglev"),
-    ONE_DM_PLUS("1dm_plus"),
-    GENERIC("generic_webview");
-
-    companion object {
-        fun fromId(id: String?): SourceAdapterId? =
-            entries.firstOrNull { it.id == id }
-    }
-}
-
 /**
  * The files of one app that an adapter found. First they point into the app's
  * private folder, later at the copies that Geckorium reads.

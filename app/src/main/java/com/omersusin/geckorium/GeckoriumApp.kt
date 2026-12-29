@@ -3,6 +3,8 @@ package com.omersusin.geckorium
 import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import com.omersusin.geckorium.core.sql.AndroidSql
+import com.omersusin.geckorium.core.sql.Sql
 import com.omersusin.geckorium.core.storage.LegacyPrefsMigrator
 import com.omersusin.geckorium.root.ShizukuShell
 
@@ -18,6 +20,7 @@ class GeckoriumApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Sql.driver = AndroidSql
         graph = AppGraph(this)
         // The theme has to be known before the first Activity inflates, or the
         // app flashes the wrong colours and recreates itself.

@@ -4,7 +4,6 @@ import com.omersusin.geckorium.core.BrowserPaths
 import com.omersusin.geckorium.core.SafeDbSwap
 import com.omersusin.geckorium.core.SqliteSnapshot
 import com.omersusin.geckorium.root.RootHelper
-import java.io.Closeable
 import java.io.File
 
 /**
@@ -14,13 +13,13 @@ import java.io.File
  * reads or changes it there and root puts it back. [close] deletes the folder,
  * so decrypted data never outlives a transfer.
  */
-class RootFiles(cacheDir: File, name: String) : Closeable {
+class RootFiles(cacheDir: File, name: String) : BrowserFiles {
 
     val dir = File(cacheDir, name)
     private val uids = HashMap<String, String?>()
 
     /** A path inside the private folder. */
-    fun local(name: String): File {
+    override fun local(name: String): File {
         dir.mkdirs()
         return File(dir, name)
     }
@@ -29,7 +28,7 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
      * Copies one file. SQLite side files come along and are folded into the
      * copy. Returns null when the source is missing, empty or damaged.
      */
-    suspend fun pull(source: String, name: String): File? {
+    override suspend fun pull(source: String, name: String): File? {
         val dest = local(name)
         // Never copy -shm: it is shared memory that SQLite rebuilds.
         val from = BrowserPaths.q(source)
@@ -51,7 +50,7 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
     }
 
     /** Text of a small file, or null. Not limited by the size of a command's output. */
-    suspend fun pullText(source: String): String? {
+    override suspend fun pullText(source: String): String? {
         val file = pull(source, "text_${source.hashCode().toUInt()}") ?: return null
         return try {
             file.readText()
@@ -64,7 +63,7 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
      * Copies many small files from one folder in as few root calls as possible.
      * Returns the files that arrived, by name.
      */
-    suspend fun pullAll(sourceDir: String, names: List<String>, into: String): Map<String, File> {
+    override suspend fun pullAll(sourceDir: String, names: List<String>, into: String): Map<String, File> {
         val folder = local(into).apply { mkdirs() }
         val uid = android.os.Process.myUid()
         val to = BrowserPaths.q(folder.absolutePath)
@@ -80,10 +79,10 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
     }
 
     /** Swaps a changed file into the browser and verifies it. The old file stays on any error. */
-    suspend fun push(local: File, target: String, packageName: String): Boolean =
+    override suspend fun push(local: File, target: String, packageName: String): Boolean =
         SafeDbSwap.install(local.absolutePath, target, uid(packageName))
 
-    suspend fun pushText(text: String, target: String, packageName: String): Boolean {
+    override suspend fun pushText(text: String, target: String, packageName: String): Boolean {
         val file = local("push_${System.nanoTime()}")
         return try {
             file.writeText(text)
@@ -97,7 +96,7 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
      * Adds files that do not exist in the browser yet. All of them arrive or
      * none: they are prepared beside the folder and moved at the end.
      */
-    suspend fun pushNew(files: List<File>, targetDir: String, packageName: String): Boolean {
+    override suspend fun pushNew(files: List<File>, targetDir: String, packageName: String): Boolean {
         if (files.isEmpty()) return true
         val uid = uid(packageName) ?: return false
         val stage = BrowserPaths.q("$targetDir/.geckorium-new")
@@ -123,7 +122,7 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
     }
 
     /** Creates a folder that belongs to the browser. */
-    suspend fun ensureDir(path: String, packageName: String): Boolean {
+    override suspend fun ensureDir(path: String, packageName: String): Boolean {
         val uid = uid(packageName) ?: return false
         val p = BrowserPaths.q(path)
         return RootHelper.exec(
@@ -132,12 +131,12 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
         ).success
     }
 
-    suspend fun delete(path: String) {
+    override suspend fun delete(path: String) {
         RootHelper.exec("rm -f ${BrowserPaths.q(path)}")
     }
 
     /** File names in a folder of a browser. Empty when the folder is missing. */
-    suspend fun names(dir: String): List<String> =
+    override suspend fun names(dir: String): List<String> =
         RootHelper.exec("ls -1 ${BrowserPaths.q(dir)} 2>/dev/null").outputLines.map { it.trim() }
 
     /**
@@ -159,14 +158,5 @@ class RootFiles(cacheDir: File, name: String) : Closeable {
         dir.deleteRecursively()
     }
 
-    companion object {
-        private const val SQLITE_HEADER = "SQLite format 3"
-
-        fun isSqlite(file: File): Boolean {
-            val header = ByteArray(SQLITE_HEADER.length)
-            return file.length() > header.size &&
-                file.inputStream().use { it.read(header) } == header.size &&
-                String(header, Charsets.US_ASCII) == SQLITE_HEADER
-        }
-    }
+    override suspend fun existing(paths: List<String>): Set<String> = BrowserPaths.existsAll(paths)
 }

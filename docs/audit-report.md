@@ -54,6 +54,8 @@ back, and each one passed code review once.
 | F89 | The Linux package named libraries of the build computer and its script needed a desktop | Install the package on a clean system |
 | F90 | The command `receive` noticed only after the transfer that the target browser was open | Check everything that can fail before the person waits |
 | F91 | The question "Stop the transfer?" stayed open after the end and then stopped nothing | An open question must close when its reason is gone |
+| F92 | `pc/gradlew` was stored without the right to run. On Windows and in our own scripts nobody noticed, on GitHub the first command would have failed | Check with a fresh clone on Linux and with exactly the commands of the workflow |
+| F93 | A package made with the Java of the distribution missed the image libraries that Temurin brings | Pack with Temurin. `package-linux.sh` says so |
 
 ## 5. The log
 
@@ -67,7 +69,8 @@ gives 600 to 1 400 lines without one private word. How to read it: [`log-codes.m
 |---|---|---|
 | Unit tests of core, standard and F-Droid | Linux (WSL) | 238 + 208 passed |
 | Shell tests | Linux | 103 checks passed |
-| Tests of the computer version | Windows | passed |
+| Tests of the computer version | Windows, Linux | core 106, engine 9, desktop 1 passed. 1 skipped: it needs lab profiles and was run by hand on Windows |
+| Fresh clone, the Linux commands of `pc.yml` one by one | Ubuntu 24.04 without a screen | tests, packages and the command line start |
 | All kinds, Firefox to Firefox Beta | Android 14 emulator, release build with R8 | complete, 11 to 12 s |
 | Chrome and Firefox to Cromite | emulator | complete, the test server saw the cookies |
 | Stop while writing, Restore | emulator | 20 of 20 checked files as before |

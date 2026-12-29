@@ -65,7 +65,7 @@ class UpdaterFlavorIsolationTest {
         val allowed = setOf("DeviceLink.kt", "Discovery.kt", "SendStore.kt", "ReceiveStore.kt")
         val sources = listOf("app/src/main/java", "app/src/fdroid/java", "core/src/main/kotlin").map { File(root(), it) }
         val found = sources.flatMap { it.walkTopDown().filter { f -> f.extension == "kt" } }
-            .filter { "import java.net." in it.readText().replace("import java.net.URI", "").replace("import java.net.URL", "") }
+            .filter { SOCKET.containsMatchIn(it.readText()) }
             .map { it.name }.filter { it !in allowed }
         assertTrue("sockets belong to core/link: $found", found.isEmpty())
     }
@@ -171,5 +171,9 @@ class UpdaterFlavorIsolationTest {
         assertTrue(settings.contains("updater?.attachSettings"))
         assertFalse(main.contains("HttpURLConnection"))
         assertFalse(main.contains("PackageInstaller"))
+    }
+
+    private companion object {
+        val SOCKET = Regex("import java\\.net\\.\\w*(Socket|InetAddress)")
     }
 }

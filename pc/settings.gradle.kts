@@ -20,5 +20,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "geckorium-pc"
-include(":core", ":engine", ":cli")
+include(":core", ":engine", ":cli", ":desktop")
 project(":core").projectDir = file("../core")

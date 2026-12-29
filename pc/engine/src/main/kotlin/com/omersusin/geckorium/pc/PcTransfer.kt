@@ -52,8 +52,10 @@ enum class NoticeId {
     TARGET_HAS_NO_KEY,
     /** Count, browser */
     PASSWORDS_KEPT,
-    /** Expired, invalid, partitioned, newer */
-    COOKIES_LEFT_OUT,
+    /** Count */
+    COOKIES_EXPIRED,
+    /** Count, browser */
+    COOKIES_REFUSED,
     COOKIES_GOOGLE,
     /** Browser. It was never used. */
     TARGET_NOT_USED_YET,
@@ -76,7 +78,11 @@ class Notice(val id: NoticeId, val category: TransferCategory, vararg val args: 
 
 class StoreLink(val name: String, val url: String)
 
-class CategoryResult(val category: TransferCategory, val state: StepState, val moved: Int, val notices: List<Notice>)
+class CategoryResult(
+    val category: TransferCategory, val state: StepState, val moved: Int, val notices: List<Notice>,
+    /** The target had the same item, or a newer one, before. Together with [moved] this is what the user finds there. */
+    val there: Int = 0
+)
 
 class PcResult(
     val categories: List<CategoryResult>,
@@ -93,7 +99,7 @@ class PcRead(val parcel: Parcel, val notices: List<Notice>)
 
 /** The transfer cannot start or was undone. The target is as it was before. */
 class PcStopped(val reason: Reason, val browser: String) : Exception(reason.name) {
-    enum class Reason { SOURCE_RUNNING, TARGET_RUNNING, SAME_PROFILE, NO_SPACE, CANCELLED, FAILED, RESTORE_INCOMPLETE }
+    enum class Reason { SOURCE_RUNNING, TARGET_RUNNING, SAME_PROFILE, NO_SPACE, CANCELLED, FAILED, RESTORE_INCOMPLETE, BACKUP_BROWSER_GONE }
 }
 
 /** Categories that exist on a PC. Settings and accounts stay with the phone version for now. */
@@ -297,8 +303,8 @@ class PcTransfer(
             return PcResult(results, backup.takeIf { it.fileCount > 0 }, tabsToOpen, links)
         }
 
-        private fun done(category: TransferCategory, moved: Int, vararg notices: Notice?) =
-            CategoryResult(category, StepState.DONE, moved, notices.filterNotNull())
+        private fun done(category: TransferCategory, moved: Int, vararg notices: Notice?, there: Int = 0) =
+            CategoryResult(category, StepState.DONE, moved, notices.filterNotNull(), there)
 
         private fun partly(category: TransferCategory, moved: Int, vararg notices: Notice?) =
             CategoryResult(category, StepState.PARTIAL, moved, notices.filterNotNull())
@@ -337,13 +343,13 @@ class PcTransfer(
             }
             if (pages != null) results.add(
                 if (outcome == null || outcome.historyFailed) failed(TransferCategory.HISTORY)
-                else done(TransferCategory.HISTORY, outcome.history?.pages ?: 0).also {
+                else done(TransferCategory.HISTORY, outcome.history?.pages ?: 0, there = (pages.size - (outcome.history?.pages ?: 0)).coerceAtLeast(0)).also {
                     diary.add(DiaryCode.MERGE, "category" to TransferCategory.HISTORY, "pages" to outcome.history?.pages, "visits" to outcome.history?.visits, "same_engine" to same)
                 }
             )
             if (tree != null) results.add(
                 if (outcome == null || outcome.bookmarksFailed) failed(TransferCategory.BOOKMARKS)
-                else done(TransferCategory.BOOKMARKS, outcome.bookmarks?.added ?: 0).also {
+                else done(TransferCategory.BOOKMARKS, outcome.bookmarks?.added ?: 0, there = outcome.bookmarks?.alreadyThere ?: 0).also {
                     diary.add(DiaryCode.MERGE, "category" to TransferCategory.BOOKMARKS, "added" to outcome.bookmarks?.added, "same" to outcome.bookmarks?.alreadyThere)
                 }
             )
@@ -364,9 +370,10 @@ class PcTransfer(
                     )
                     done(
                         category, it.added + it.updated,
-                        if (it.invalid + it.partitioned + it.keptNewer == 0) null
-                        else Notice(NoticeId.COOKIES_LEFT_OUT, category, it.expired, it.invalid, it.partitioned, it.keptNewer),
-                        if (outcome.googleSignIn == 0) null else Notice(NoticeId.COOKIES_GOOGLE, category)
+                        if (it.expired == 0) null else Notice(NoticeId.COOKIES_EXPIRED, category, it.expired),
+                        if (it.invalid + it.partitioned == 0) null else Notice(NoticeId.COOKIES_REFUSED, category, it.invalid + it.partitioned, label),
+                        if (outcome.googleSignIn == 0) null else Notice(NoticeId.COOKIES_GOOGLE, category),
+                        there = it.keptNewer
                     )
                 }
             }
@@ -392,7 +399,8 @@ class PcTransfer(
             )
             return done(
                 TransferCategory.PASSWORDS, it.added + it.changed,
-                if (it.keptNewer == 0) null else Notice(NoticeId.PASSWORDS_KEPT, TransferCategory.PASSWORDS, it.keptNewer, label)
+                if (it.keptNewer == 0) null else Notice(NoticeId.PASSWORDS_KEPT, TransferCategory.PASSWORDS, it.keptNewer, label),
+                there = it.same + it.keptNewer
             )
         }
 
@@ -411,7 +419,7 @@ class PcTransfer(
                 count
             }
             diary.add(DiaryCode.MERGE, "category" to category, "added" to added, "same" to list.size - added)
-            return done(category, added)
+            return done(category, added, there = list.size - added)
         }
 
         private suspend fun tabs(tabs: List<PortableTab>): CategoryResult {
@@ -435,7 +443,7 @@ class PcTransfer(
                 if (!files.pushBytes(next.bytes, path) || !files.pushText(changed, prefs, "")) return failed(category)
             }
             diary.add(DiaryCode.MERGE, "category" to category, "added" to next.added, "same" to next.alreadyOpen)
-            return done(category, next.added, if (next.added == 0) null else Notice(NoticeId.TABS_AT_NEXT_START, category, label))
+            return done(category, next.added, if (next.added == 0) null else Notice(NoticeId.TABS_AT_NEXT_START, category, label), there = next.alreadyOpen)
         }
 
         /** Browsers accept extensions only from their store. So the user gets the right pages. */
@@ -446,7 +454,7 @@ class PcTransfer(
             val missing = list.filter { it.id !in there && twins.twin(it.id) !in there }
             links = missing.map { StoreLink(it.name, twins.storeUrl(it.id, it.name, profile.browser.engine, phone = false)) }
             diary.add(DiaryCode.MERGE, "category" to category, "links" to links.size, "same" to list.size - missing.size)
-            if (missing.isEmpty()) return done(category, 0, Notice(NoticeId.EXTENSIONS_THERE, category, list.size, label))
+            if (missing.isEmpty()) return done(category, 0, Notice(NoticeId.EXTENSIONS_THERE, category, list.size, label), there = list.size)
             return partly(category, 0, Notice(NoticeId.EXTENSIONS_FROM_STORE, category, missing.size, label))
         }
     }

@@ -280,16 +280,10 @@ class Cli(private val args: List<String>) {
     private fun restore(): Int {
         val id = next("cli.which_backup")
         val backup = PcBackup.list(machine).firstOrNull { it.id == id } ?: throw Usage(texts["cli.no_backup", id])
-        val profile = BrowserFinder(machine).find().flatMap { it.profiles }.firstOrNull { it.folder.absoluteFile == backup.profileFolder.absoluteFile }
-            ?: throw Usage(texts["cli.backup_browser_gone", backup.browserLabel])
-        if (RunningCheck.isRunning(profile, machine.os)) throw PcStopped(PcStopped.Reason.TARGET_RUNNING, profile.browser.label)
         if (!yes(texts["cli.confirm_restore", backup.browserLabel])) return Exit.REFUSED
-        // The present state is saved first, so a restore can be undone like a transfer.
-        val present = PcBackup.begin(machine, profile, System.currentTimeMillis())
-        val ok = backup.restore { target -> listOf("", "-wal", "-journal").forEach { present.keep(File(target.path + it)) } }
-        diary.add(DiaryCode.RESTORE, "ok" to ok, "files" to backup.fileCount)
-        say(if (ok) texts["cli.restored", backup.browserLabel, present.id] else texts["stopped.RESTORE_INCOMPLETE", backup.browserLabel])
-        return if (ok) Exit.OK else Exit.STOPPED
+        val present = PcBackup.undo(machine, backup, diary)
+        say(texts["cli.restored", backup.browserLabel, present.id])
+        return Exit.OK
     }
 
     // ---- Shared by several commands -------------------------------------------------
@@ -317,7 +311,7 @@ class Cli(private val args: List<String>) {
                 .put("complete", result.complete)
                 .put("backup", result.backup?.id ?: JSONObject.NULL)
                 .put("categories", JSONArray().also { all ->
-                    result.categories.forEach { all.put(JSONObject().put("category", it.category.name).put("state", it.state.name).put("moved", it.moved).put("notices", notices(it.notices))) }
+                    result.categories.forEach { all.put(JSONObject().put("category", it.category.name).put("state", it.state.name).put("moved", it.moved).put("there", it.there).put("notices", notices(it.notices))) }
                 })
                 .put("source_notices", notices(sourceNotices))
                 .put("tabs_to_open", JSONArray(result.tabsToOpen))
@@ -326,7 +320,7 @@ class Cli(private val args: List<String>) {
             return
         }
         say("")
-        table(null, result.categories.map { listOf("  " + texts.category(it.category), texts.state(it.state), it.moved.toString()) })
+        table(null, result.categories.map { listOf("  " + texts.category(it.category), texts.state(it.state), it.moved.toString(), if (it.there == 0) "" else texts["cli.there", it.there]) })
         show(sourceNotices + result.categories.flatMap { it.notices })
         if (result.storeLinks.isNotEmpty()) {
             say("")

@@ -1,5 +1,7 @@
 package com.omersusin.geckorium.pc
 
+import com.omersusin.geckorium.core.diary.Diary
+import com.omersusin.geckorium.core.diary.DiaryCode
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -121,6 +123,22 @@ class PcBackup private constructor(
             null
         } catch (_: JSONException) {
             null
+        }
+
+        /**
+         * Puts [backup] back and returns a backup of what was there, so this can be undone as well.
+         * Throws [PcStopped] when that is not possible.
+         */
+        fun undo(machine: Machine, backup: PcBackup, diary: Diary): PcBackup {
+            val label = backup.browserLabel
+            val profile = BrowserFinder(machine).find().flatMap { it.profiles }.firstOrNull { it.folder.absoluteFile == backup.profileFolder.absoluteFile }
+                ?: throw PcStopped(PcStopped.Reason.BACKUP_BROWSER_GONE, label)
+            if (RunningCheck.isRunning(profile, machine.os)) throw PcStopped(PcStopped.Reason.TARGET_RUNNING, profile.browser.label)
+            val present = begin(machine, profile, System.currentTimeMillis())
+            val ok = backup.restore { target -> listOf("", "-wal", "-journal").forEach { present.keep(File(target.path + it)) } }
+            diary.add(DiaryCode.RESTORE, "ok" to ok, "files" to backup.fileCount)
+            if (!ok) throw PcStopped(PcStopped.Reason.RESTORE_INCOMPLETE, label)
+            return present
         }
 
         internal fun sha256(file: File): String {

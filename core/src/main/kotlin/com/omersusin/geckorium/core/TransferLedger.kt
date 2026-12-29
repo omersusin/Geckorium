@@ -15,7 +15,9 @@ data class CategoryTally(
     val state: StepState = StepState.PENDING,
     val moved: Long = UNKNOWN,
     val skipped: Long = UNKNOWN,
-    val note: String = ""
+    val note: String = "",
+    /** Items that the target already had. They are neither moved nor lost. */
+    val there: Long = UNKNOWN
 ) {
     val hasCount: Boolean get() = moved >= 0
 
@@ -45,11 +47,12 @@ class TransferLedger(
     }
 
     /** Adds to the counters; call it once per database or once per batch. */
-    fun moved(category: TransferCategory, moved: Long, skipped: Long = 0) = update(category) {
+    fun moved(category: TransferCategory, moved: Long, skipped: Long = 0, there: Long = 0) = update(category) {
         it.copy(
             state = if (it.state == StepState.PENDING) StepState.ACTIVE else it.state,
             moved = it.moved.coerceAtLeast(0) + moved.coerceAtLeast(0),
-            skipped = it.skipped.coerceAtLeast(0) + skipped.coerceAtLeast(0)
+            skipped = it.skipped.coerceAtLeast(0) + skipped.coerceAtLeast(0),
+            there = it.there.coerceAtLeast(0) + there.coerceAtLeast(0)
         )
     }
 

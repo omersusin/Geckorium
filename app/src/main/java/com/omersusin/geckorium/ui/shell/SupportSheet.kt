@@ -10,7 +10,6 @@ import com.omersusin.geckorium.core.SupportPromptStore
 import com.omersusin.geckorium.databinding.SheetSupportBinding
 import com.omersusin.geckorium.graph
 import com.omersusin.geckorium.ui.kit.KitSheet
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.openLink
 import com.omersusin.geckorium.ui.shareText
@@ -24,7 +23,7 @@ class SupportSheet : KitSheet<SheetSupportBinding>(SheetSupportBinding::inflate)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         frame.sheetIcon.isVisible = true
-        frame.sheetIcon.set(R.drawable.sym_favorite, KitShape.HEART, Tone.RHODONITE)
+        frame.sheetIcon.set(R.drawable.sym_favorite, Tone.NEUTRAL)
         title = getString(R.string.support_prompt_title)
         text = getString(R.string.support_prompt_body)
         binding.supportHub.setOnClickListener { leave { openLink(SupportLinks.SUPPORT_HUB_GECKORIUM) } }

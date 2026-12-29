@@ -25,8 +25,8 @@ import com.omersusin.geckorium.ui.shell.shell
 import kotlinx.coroutines.flow.combine
 
 /**
- * Home answers one question: from where to where? The gecko on the route shows
- * how close the user is to a transfer, and one big button leads on.
+ * Home answers one question: from where to where? The gecko on the line
+ * waits at the source until everything is ready, and one button leads on.
  */
 class HomeFragment : ScreenFragment<FragmentHomeBinding>(FragmentHomeBinding::inflate) {
 
@@ -80,11 +80,10 @@ class HomeFragment : ScreenFragment<FragmentHomeBinding>(FragmentHomeBinding::in
 
         binding.homeSource.isVisible = !noSource
         binding.homeTarget.isVisible = !noSource && !noTarget
-        binding.homeSwap.isVisible = !noSource && !noTarget
         binding.homeSwap.isEnabled = graph.browsers.canSwap()
         binding.homeSource.show(route.source?.packageName, route.source?.label, route.source?.icon, animate)
         binding.homeTarget.show(route.target?.packageName, route.target?.label, route.target?.icon, animate)
-        binding.homeRoute.isVisible = !noSource && !noTarget
+        binding.homeBetween.isVisible = !noSource && !noTarget
         binding.homeNotice.isVisible = noSource || noTarget
         if (noSource) {
             binding.homeNoticeTitle.setText(R.string.home_none_title)
@@ -99,13 +98,13 @@ class HomeFragment : ScreenFragment<FragmentHomeBinding>(FragmentHomeBinding::in
 
         val work = model.work
         val ready = when {
-            work is WorkState.Transferring -> (work.percent / 100f).coerceIn(0.12f, 0.96f)
+            work is WorkState.Transferring -> (work.percent / 100f).coerceIn(0f, 0.96f)
             work is WorkState.Transferred -> 1f
-            !model.access.ready -> 0.16f
-            !route.isValid -> 0.34f
-            else -> 0.56f
+            !model.access.ready -> 0f
+            !route.isValid -> 0f
+            else -> 0.5f
         }
-        binding.homeRoute.setReadiness(ready, animate)
+        binding.homeRoute.walkTo(ready, animate)
         setAction(
             when {
                 work is WorkState.Active -> Action.PROGRESS
@@ -176,14 +175,14 @@ class HomeFragment : ScreenFragment<FragmentHomeBinding>(FragmentHomeBinding::in
         Haptics.play(binding.homeSwap, Haptics.Event.SELECT)
         if (Motion.enabled(requireContext())) {
             binding.homeSwap.animate().rotationBy(180f).setDuration(Motion.ENTER)
-                .setInterpolator(Motion.EMPHASIZED).start()
+                .setInterpolator(Motion.CURVE).start()
         }
     }
 
     private fun bindLast(last: HistoryRecord) {
         val row = binding.homeLast
         val look = HistoryLook.of(last.status)
-        row.setIcon(look.icon, look.shape, look.tone)
+        row.setIcon(look.icon, look.tone)
         row.title = getString(R.string.route_a_to_b, last.sourceLabel, last.targetLabel)
         val whenText = requireContext().formatWhen(last.createdAt)
         row.text = if (last.status == HistoryStatus.UNKNOWN) whenText

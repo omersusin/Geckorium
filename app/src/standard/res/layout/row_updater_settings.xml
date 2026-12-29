@@ -4,7 +4,6 @@
     android:id="@+id/rowUpdater"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    app:kitShape="circle"
     app:rowIcon="@drawable/sym_download"
     app:rowTitle="@string/updater_settings_title"
     app:rowTrailing="chevron" />

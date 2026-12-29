@@ -8,6 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Every kind of line in a log. [meaning] and [look] also fill the table in
@@ -34,6 +35,17 @@ enum class DiaryCode(val meaning: String, val look: String) {
 }
 
 /**
+ * The name of a browser file for a log. Files of the browser itself have fixed
+ * names. A name that is made from a site or an extension becomes "private".
+ */
+fun safeFileName(path: String): String {
+    val name = path.trimEnd('/').substringAfterLast('/')
+    return if (PRIVATE_NAME.containsMatchIn(name)) "private" else name
+}
+
+private val PRIVATE_NAME = Regex("[@{+]|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-|[a-p]{32}|[0-9a-f]{32}|https?_")
+
+/**
  * The detailed log of one transfer.
  *
  * It is made to be sent to a stranger. So it takes only numbers, yes/no, enums
@@ -43,7 +55,7 @@ enum class DiaryCode(val meaning: String, val look: String) {
  */
 class Diary(
     private val clock: () -> Long = System::currentTimeMillis,
-    private val onLine: (String) -> Unit = {}
+    onLine: (String) -> Unit = {}
 ) {
     class Event(val atMillis: Long, val code: DiaryCode, val fields: Map<String, Any?>) {
         override fun toString(): String = buildString {
@@ -55,6 +67,12 @@ class Diary(
     private val start = clock()
     private val events = ArrayList<Event>()
     private var left = 0
+    private val listeners = CopyOnWriteArrayList(listOf(onLine))
+
+    /** [onLine] gets every line from now on. */
+    fun listen(onLine: (String) -> Unit) {
+        listeners.add(onLine)
+    }
 
     fun add(code: DiaryCode, vararg fields: Pair<String, Any?>) {
         val event = Event(clock() - start, code, fields.associate { (name, value) -> name to clean(value) })
@@ -65,7 +83,8 @@ class Diary(
             }
             events.add(event)
         }
-        onLine(event.toString())
+        val line = event.toString()
+        listeners.forEach { it(line) }
     }
 
     fun error(where: String, error: Throwable) = add(

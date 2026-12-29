@@ -133,7 +133,8 @@ internal data class TransferSetup(
                 source = source,
                 target = target,
                 options = MigrationOptions(chosen, excludedExtensionIds = left, fullBackupHash = checkEveryFile),
-                extensionDecisions = if (withExtensions) decisions(preflight, left) else emptyList()
+                extensionDecisions = if (withExtensions) decisions(preflight, left) else emptyList(),
+                counts = setup.items.filter { it.moves && it.count >= 0 }.associate { it.category to it.count }
             )
         }
 

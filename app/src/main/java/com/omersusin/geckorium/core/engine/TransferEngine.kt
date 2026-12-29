@@ -11,6 +11,8 @@ import com.omersusin.geckorium.core.TransferOrder
 import com.omersusin.geckorium.core.capability.EngineKind
 import com.omersusin.geckorium.core.capability.TransferCategory
 import com.omersusin.geckorium.core.capability.TransferRouter
+import com.omersusin.geckorium.core.diary.Diary
+import com.omersusin.geckorium.core.diary.DiaryCode
 import com.omersusin.geckorium.core.extensions.ExtensionTwins
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.RootFiles
@@ -45,11 +47,12 @@ internal class TransferEngine(
     suspend fun run(
         order: TransferOrder,
         ledger: TransferLedger,
+        diary: Diary,
         onProgress: suspend (MigrationResult.Progress) -> Unit
     ): MigrationResult {
-        val session = TransferSession(Workspace(context), ledger, cancelled, onProgress)
+        val session = TransferSession(Workspace(context), ledger, diary, cancelled, onProgress)
         return session.run {
-            RootFiles(context.cacheDir, FOLDER).use { files -> transfer(session, files, order) }
+            RootFiles(context.cacheDir, FOLDER, diary).use { files -> transfer(session, files, order) }
         }
     }
 
@@ -59,6 +62,7 @@ internal class TransferEngine(
         if (order.sourcePackage == targetPackage) session.stop(CoreMessageId.SAME_SOURCE_TARGET)
         if (!RootHelper.checkRoot()) session.stop(CoreMessageId.ROOT_REQUIRED)
 
+        session.diary.add(DiaryCode.SYSTEM, *DeviceFacts.of(context))
         session.step("Locate", "Looking at both browsers", 2)
         val places = BrowserPlaces(context, session, files)
         val targetEngine = places.engineOf(targetPackage)
@@ -72,6 +76,12 @@ internal class TransferEngine(
             ?: openSource(session, places, files, order.sourcePackage, targetEngine)
         val target = places.prepare(targetPackage, targetEngine)
             ?: session.stop(CoreMessageId.TARGET_NOT_READY, places.labelOf(targetPackage))
+
+        if (source.packageName.isNotEmpty()) {
+            val engine = source.place?.let { if (it is BrowserPlace.Gecko) EngineKind.GECKO else EngineKind.CHROMIUM } ?: EngineKind.WEBVIEW
+            session.diary.add(DiaryCode.BROWSER, "role" to "SOURCE", "engine" to engine, *DeviceFacts.browser(context, source.packageName))
+        }
+        session.diary.add(DiaryCode.BROWSER, "role" to "TARGET", "engine" to targetEngine, *DeviceFacts.browser(context, targetPackage))
 
         session.step("Close", "Closing both browsers", 8)
         session.script.stop(listOf(source.packageName, targetPackage).filter { it.isNotEmpty() })
@@ -95,7 +105,6 @@ internal class TransferEngine(
             .let { if (it == EngineKind.UNKNOWN) EngineKind.WEBVIEW else it }
         val adapter = BrowserCatalog.adapterIdFor(packageName) ?: SourceAdapterId.GENERIC.id
         if (!TransferRouter.route(engine, target, sourceAdapterId = adapter).canStart) session.stop(CoreMessageId.ENGINE_UNKNOWN)
-        session.show("Engines: ${engine.name} to ${target.name}")
         val label = places.labelOf(packageName)
         val source = if (engine == EngineKind.WEBVIEW) {
             WebViewSourceAdapters.resolve(packageName)?.let { WebViewSource(it, label, files) }
@@ -109,6 +118,7 @@ internal class TransferEngine(
         session.step("Backup", "Backing up the target", 10)
         val item = backupTarget(target)
         Workspace.space(item.dataDir)?.let {
+            session.diary.add(DiaryCode.BACKUP, "needed_kb" to it.neededKb, "free_kb" to it.freeKb, "fits" to it.fits)
             if (!it.fits) {
                 session.stop(
                     CoreMessageId.NO_SPACE, StorageSpacePolicy.megabytes(it.neededKb), StorageSpacePolicy.megabytes(it.freeKb)
@@ -118,6 +128,7 @@ internal class TransferEngine(
         val path = session.script.backup(item, options.fullBackupHash)
         session.checkCancelled()
         session.backupReady(path ?: session.stop(CoreMessageId.BACKUP_FAILED, target.label))
+        session.diary.add(DiaryCode.BACKUP, "ready" to true)
         // A big backup takes a while. The browser may have been woken up in the meantime.
         session.script.stop(listOf(target.packageName))
     }

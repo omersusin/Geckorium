@@ -9,7 +9,6 @@ import com.omersusin.geckorium.graph
 import com.omersusin.geckorium.ui.formatWhen
 import com.omersusin.geckorium.ui.kit.Haptics
 import com.omersusin.geckorium.ui.kit.KitSheet
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Tone
 
 /** Offered when the last transfer was killed half way and a backup exists. */
@@ -19,7 +18,7 @@ class RecoverySheet : KitSheet<SheetRecoveryBinding>(SheetRecoveryBinding::infla
         val transfers = requireContext().graph.transfers
         val found = transfers.interrupted.value ?: return dismiss()
         frame.sheetIcon.isVisible = true
-        frame.sheetIcon.set(R.drawable.sym_warning, KitShape.SOFT_BOOM, Tone.CITRINE)
+        frame.sheetIcon.set(R.drawable.sym_warning, Tone.WARN)
         title = getString(R.string.rec_title)
         text = getString(R.string.rec_text, found.label, requireContext().formatWhen(found.startedAt))
         binding.recoveryRestore.setOnClickListener {

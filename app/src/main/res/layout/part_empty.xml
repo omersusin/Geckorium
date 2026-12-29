@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What a screen shows when it has nothing to show: shape, one sentence, one way on. -->
+<!-- What a screen shows when it has nothing to show: icon, one sentence, one way on. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -13,17 +13,17 @@
     android:visibility="gone"
     tools:visibility="visible">
 
-    <com.omersusin.geckorium.ui.kit.ShapeIconView
+    <com.omersusin.geckorium.ui.kit.SymbolView
         android:id="@+id/emptyIcon"
-        android:layout_width="112dp"
-        android:layout_height="112dp"
-        app:shapeIconSize="44dp" />
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        app:symbolSize="40dp" />
 
     <TextView
         android:id="@+id/emptyTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
+        android:layout_marginTop="16dp"
         android:gravity="center"
         android:textAppearance="@style/Text.Title"
         tools:text="@string/hist_empty" />
@@ -39,7 +39,7 @@
         android:textAppearance="@style/Text.Body.Quiet"
         tools:text="@string/hist_empty_text" />
 
-    <com.omersusin.geckorium.ui.kit.MorphButton
+    <com.omersusin.geckorium.ui.kit.KitButton
         android:id="@+id/emptyAction"
         style="@style/Widget.Kit.Button.Tonal"
         android:layout_width="wrap_content"

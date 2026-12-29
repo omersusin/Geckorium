@@ -15,7 +15,6 @@ import com.omersusin.geckorium.core.storage.HistoryRecord
 import com.omersusin.geckorium.databinding.FragmentListBinding
 import com.omersusin.geckorium.ui.ScreenFragment
 import com.omersusin.geckorium.ui.kit.GroupedList
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.ListEntry
 import com.omersusin.geckorium.ui.kit.RowView
 import com.omersusin.geckorium.ui.kit.Tone
@@ -65,7 +64,7 @@ class StoreListFragment : ScreenFragment<FragmentListBinding>(FragmentListBindin
         binding.listLoading.isVisible = false
         binding.listEmpty.root.isVisible = open.isEmpty()
         if (open.isEmpty()) {
-            binding.listEmpty.emptyIcon.set(R.drawable.sym_extension, KitShape.PUFFY, Tone.NEUTRAL)
+            binding.listEmpty.emptyIcon.set(R.drawable.sym_extension, Tone.NEUTRAL)
             binding.listEmpty.emptyTitle.setText(R.string.ext_empty)
             binding.listEmpty.emptyText.text = null
         }
@@ -74,8 +73,8 @@ class StoreListFragment : ScreenFragment<FragmentListBinding>(FragmentListBindin
             ListEntry.Row(extension.id, done) {
                 title = extension.name
                 text = if (done) getString(R.string.ext_there, record.targetLabel) else getString(R.string.ext_store)
-                if (done) setIcon(R.drawable.sym_check, KitShape.COOKIE_9, Tone.MALACHITE)
-                else setIcon(R.drawable.sym_extension, KitShape.PUFFY, Tone.AQUAMARINE)
+                if (done) setIcon(R.drawable.sym_check, Tone.ACCENT)
+                else setIcon(R.drawable.sym_extension, Tone.NEUTRAL)
                 trailing = RowView.Trailing.EXTERNAL
                 setAction { openLink(graph.twins.storeUrl(extension.id, extension.name, engine), record.targetPackage) }
             }

@@ -81,22 +81,4 @@ object RunText {
         HistoryStatus.CANCELLED -> R.string.status_cancelled
         HistoryStatus.UNKNOWN -> R.string.status_unknown
     }
-
-    /** Number or word under a category, for example "2,812, 115 skipped". */
-    fun tally(context: Context, state: String, moved: Long, skipped: Long, format: (Long) -> String): String {
-        val number = if (moved >= 0) format(moved) else ""
-        return when (state) {
-            StepState.DONE.name -> number.ifEmpty { context.getString(R.string.step_done) }
-            StepState.PARTIAL.name -> when {
-                skipped > 0 && number.isNotEmpty() ->
-                    context.getString(R.string.step_count_skipped, number, format(skipped))
-                number.isNotEmpty() -> number
-                else -> context.getString(R.string.step_partial)
-            }
-            StepState.FAILED.name -> context.getString(R.string.step_failed)
-            StepState.ACTIVE.name -> context.getString(R.string.step_active)
-            StepState.PENDING.name -> context.getString(R.string.step_waiting)
-            else -> context.getString(R.string.step_skipped)
-        }
-    }
 }

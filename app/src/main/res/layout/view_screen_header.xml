@@ -21,6 +21,11 @@
         tools:targetApi="28" />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/headerSecond"
+        style="@style/Widget.Kit.IconButton"
+        android:visibility="gone" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/headerAction"
         style="@style/Widget.Kit.IconButton"
         android:visibility="gone" />

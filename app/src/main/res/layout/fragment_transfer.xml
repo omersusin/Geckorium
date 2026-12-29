@@ -72,7 +72,6 @@
                     android:id="@+id/transferFileRow"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="gem"
                     app:rowIcon="@drawable/sym_upload_file"
                     app:rowText="@string/pwfile_text"
                     app:rowTitle="@string/pwfile_title"
@@ -155,7 +154,7 @@
             android:visibility="gone"
             tools:text="@string/transfer_need_item" />
 
-        <com.omersusin.geckorium.ui.kit.MorphButton
+        <com.omersusin.geckorium.ui.kit.KitButton
             android:id="@+id/transferStart"
             style="@style/Widget.Kit.Button.Hero"
             android:layout_width="match_parent"

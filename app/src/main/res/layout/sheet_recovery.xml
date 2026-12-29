@@ -6,14 +6,14 @@
     android:paddingHorizontal="24dp"
     android:paddingTop="16dp">
 
-    <com.omersusin.geckorium.ui.kit.MorphButton
+    <com.omersusin.geckorium.ui.kit.KitButton
         android:id="@+id/recoveryRestore"
         style="@style/Widget.Kit.Button"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/rec_restore" />
 
-    <com.omersusin.geckorium.ui.kit.MorphButton
+    <com.omersusin.geckorium.ui.kit.KitButton
         android:id="@+id/recoveryKeep"
         style="@style/Widget.Kit.Button.Quiet"
         android:layout_width="match_parent"

@@ -6,10 +6,11 @@ import android.view.LayoutInflater
 import android.widget.LinearLayout
 import androidx.core.content.withStyledAttributes
 import androidx.core.view.isVisible
+import com.google.android.material.button.MaterialButton
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.databinding.ViewScreenHeaderBinding
 
-/** Screen title with an optional back button and one optional action. */
+/** Screen title with an optional back button and up to two actions. */
 class ScreenHeader @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
@@ -46,11 +47,18 @@ class ScreenHeader @JvmOverloads constructor(
         }
     }
 
-    fun action(iconRes: Int, description: Int, onClick: (android.view.View) -> Unit) {
-        binding.headerAction.isVisible = true
-        binding.headerAction.setIconResource(iconRes)
-        binding.headerAction.contentDescription = context.getString(description)
-        binding.headerAction.setOnClickListener(onClick)
+    fun action(iconRes: Int, description: Int, onClick: (android.view.View) -> Unit) =
+        set(binding.headerAction, iconRes, description, onClick)
+
+    /** One more action, before the first one. */
+    fun second(iconRes: Int, description: Int, onClick: (android.view.View) -> Unit) =
+        set(binding.headerSecond, iconRes, description, onClick)
+
+    private fun set(button: MaterialButton, iconRes: Int, description: Int, onClick: (android.view.View) -> Unit) {
+        button.isVisible = true
+        button.setIconResource(iconRes)
+        button.contentDescription = context.getString(description)
+        button.setOnClickListener(onClick)
     }
 
     /** Moves TalkBack to the title after a screen change. */

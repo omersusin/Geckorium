@@ -12,36 +12,35 @@ import com.omersusin.geckorium.R
 import com.omersusin.geckorium.graph
 
 /**
- * Motion tokens. Position, size and shape use *spatial* springs and may
- * overshoot. Colour and alpha use *effects* values and never overshoot.
+ * Motion tokens. Things that follow a finger or change their place use a calm
+ * spring without overshoot. Colour and alpha use the short fades.
  *
  * Every helper checks [enabled]. With reduced motion the end state is applied
  * at once, so callers never need their own `if`.
  */
 object Motion {
 
-    /** A Material 3 Expressive spring: damping ratio + stiffness. */
+    /** Damping ratio + stiffness. 1 = never swings past the end. */
     enum class Spatial(val damping: Float, val stiffness: Float) {
         /** Small parts: switches, chips, icons, press feedback. */
-        FAST(0.6f, 800f),
+        FAST(1f, 800f),
 
         /** Most things that move. */
-        DEFAULT(0.8f, 380f),
+        DEFAULT(1f, 380f),
 
         /** Things that cross the whole screen. */
-        SLOW(0.8f, 200f)
+        SLOW(1f, 200f)
     }
 
     const val FADE_FAST = 90L
     const val FADE = 150L
-    const val ENTER = 320L
+    const val ENTER = 240L
     const val EXIT = 160L
     /** Delay between two neighbours in a group entrance. Never more than 6 items. */
     const val STAGGER = 34L
 
-    val EMPHASIZED = PathInterpolator(0.2f, 0f, 0f, 1f)
-    val DECELERATE = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
-    val ACCELERATE = PathInterpolator(0.3f, 0f, 0.8f, 0.15f)
+    /** The one curve of the app: leaves fast, lands softly. */
+    val CURVE = PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
 
     /** False when the system or the user asked for less motion. */
     fun enabled(context: Context): Boolean =
@@ -88,7 +87,7 @@ object Motion {
     ): SpringValue = SpringValue(context, from, speed, visibleChange, set)
 
     /** Content entrance: a short rise with a fade. Use once per screen. */
-    fun enter(views: List<View>, riseDp: Float = 20f) {
+    fun enter(views: List<View>, riseDp: Float = 10f) {
         views.filter { it.visibility == View.VISIBLE }.take(6).forEachIndexed { index, view ->
             if (!enabled(view.context)) {
                 view.alpha = 1f
@@ -98,7 +97,7 @@ object Motion {
             view.alpha = 0f
             view.translationY = riseDp * view.resources.displayMetrics.density
             view.animate().alpha(1f).translationY(0f)
-                .setStartDelay(index * STAGGER).setDuration(ENTER).setInterpolator(DECELERATE)
+                .setStartDelay(index * STAGGER).setDuration(ENTER).setInterpolator(CURVE)
                 .withLayer().start()
         }
     }

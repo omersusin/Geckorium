@@ -1,48 +1,300 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Work in progress and its result. The rows stay where they are when the work ends. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-    <com.omersusin.geckorium.ui.kit.TransferMapView
-        android:id="@+id/runMap"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
-    <include
-        android:id="@+id/head"
-        layout="@layout/part_run_head" />
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
     <LinearLayout
-        android:id="@+id/runFoot"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:paddingTop="32dp"
-        android:paddingBottom="16dp">
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="4dp">
 
-        <com.omersusin.geckorium.ui.kit.MorphButton
-            android:id="@+id/runStop"
-            style="@style/Widget.Kit.Button.Tonal"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="160dp"
-            android:text="@string/run_stop" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/runHide"
+            style="@style/Widget.Kit.IconButton"
+            android:contentDescription="@string/run_hide"
+            app:icon="@drawable/sym_expand_more" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/runLog"
+            style="@style/Widget.Kit.IconButton"
+            android:contentDescription="@string/run_log"
+            app:icon="@drawable/sym_description" />
     </LinearLayout>
 
     <com.omersusin.geckorium.ui.kit.FadeScrollView
-        android:id="@+id/runPanel"
+        android:id="@+id/runScroll"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/kit_panel_top"
-        android:clipToOutline="true"
-        android:clipToPadding="false"
-        android:elevation="0dp"
-        android:visibility="gone">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
 
-        <include
-            android:id="@+id/result"
-            layout="@layout/part_result" />
+        <com.omersusin.geckorium.ui.kit.ColumnLayout
+            android:id="@+id/runColumn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="24dp">
+
+            <LinearLayout
+                android:id="@+id/runRoute"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/kit_panel"
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="16dp">
+
+                <LinearLayout
+                    android:layout_width="84dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <com.omersusin.geckorium.ui.kit.BrowserIconView
+                        android:id="@+id/runSource"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp" />
+
+                    <TextView
+                        android:id="@+id/runSourceName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="2"
+                        android:textAppearance="@style/Text.Small"
+                        tools:text="Chrome" />
+                </LinearLayout>
+
+                <com.omersusin.geckorium.ui.kit.RouteView
+                    android:id="@+id/runWay"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_weight="1" />
+
+                <LinearLayout
+                    android:layout_width="84dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <com.omersusin.geckorium.ui.kit.BrowserIconView
+                        android:id="@+id/runTarget"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp" />
+
+                    <TextView
+                        android:id="@+id/runTargetName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:maxLines="2"
+                        android:textAppearance="@style/Text.Small"
+                        tools:text="Firefox" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/runHead"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical">
+
+                <com.omersusin.geckorium.ui.kit.RollingNumberView
+                    android:id="@+id/runPercent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/Text.HeroNumber" />
+
+                <com.omersusin.geckorium.ui.kit.TrackView
+                    android:id="@+id/runBusy"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:layout_marginVertical="16dp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/runNow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:textAppearance="@style/Text.Title"
+                    tools:text="@string/run_cookies" />
+
+                <TextView
+                    android:id="@+id/runTime"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFeatureSettings="tnum"
+                    android:textAppearance="@style/Text.Body.Quiet"
+                    tools:text="1 min 12 s" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/resultHead"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/resultTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="4dp"
+                    android:accessibilityHeading="true"
+                    android:textAppearance="@style/Text.Headline"
+                    tools:targetApi="28"
+                    tools:text="Firefox is ready" />
+
+                <TextView
+                    android:id="@+id/resultText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="4dp"
+                    android:layout_marginTop="4dp"
+                    android:textAppearance="@style/Text.Body.Quiet"
+                    tools:text="Chrome to Firefox in 3 min 20 s" />
+
+                <com.omersusin.geckorium.ui.kit.KitButton
+                    android:id="@+id/resultAction"
+                    style="@style/Widget.Kit.Button.Hero"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    tools:text="Open Firefox" />
+            </LinearLayout>
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/runRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp" />
+
+            <LinearLayout
+                android:id="@+id/resultMore"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/resultNotesTitle"
+                    style="@style/Widget.Kit.Section"
+                    android:text="@string/done_notes" />
+
+                <com.omersusin.geckorium.ui.kit.GroupLayout
+                    android:id="@+id/resultNotes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <TextView
+                    android:id="@+id/resultNextTitle"
+                    style="@style/Widget.Kit.Section"
+                    android:text="@string/done_next" />
+
+                <com.omersusin.geckorium.ui.kit.GroupLayout
+                    android:id="@+id/resultNext"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <com.omersusin.geckorium.ui.kit.RowView
+                        android:id="@+id/resultPasswords"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone"
+                        app:rowIcon="@drawable/sym_key"
+                        app:rowTitle="@string/pwfile_save"
+                        app:rowTrailing="chevron" />
+
+                    <com.omersusin.geckorium.ui.kit.RowView
+                        android:id="@+id/resultFile"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone"
+                        app:rowIcon="@drawable/sym_delete"
+                        app:rowText="@string/pwfile_delete_text"
+                        app:rowTitle="@string/pwfile_delete"
+                        app:tone="warn" />
+
+                    <com.omersusin.geckorium.ui.kit.RowView
+                        android:id="@+id/resultExtensions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:rowIcon="@drawable/sym_extension"
+                        app:rowText="@string/done_ext_text"
+                        app:rowTitle="@string/done_ext"
+                        app:rowTrailing="chevron" />
+
+                    <com.omersusin.geckorium.ui.kit.RowView
+                        android:id="@+id/resultRestore"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:rowIcon="@drawable/sym_settings_backup_restore"
+                        app:rowTitle="@string/done_restore"
+                        app:rowTrailing="chevron" />
+
+                    <com.omersusin.geckorium.ui.kit.RowView
+                        android:id="@+id/resultAgain"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:rowIcon="@drawable/sym_replay"
+                        app:rowText="@string/done_again_text"
+                        app:rowTitle="@string/done_again"
+                        app:rowTrailing="chevron" />
+
+                    <com.omersusin.geckorium.ui.kit.RowView
+                        android:id="@+id/resultLog"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:rowIcon="@drawable/sym_description"
+                        app:rowText="@string/done_log_text"
+                        app:rowTitle="@string/run_log"
+                        app:rowTrailing="chevron" />
+                </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+                <com.omersusin.geckorium.ui.kit.KitButton
+                    android:id="@+id/resultDone"
+                    style="@style/Widget.Kit.Button.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/action_done" />
+            </LinearLayout>
+        </com.omersusin.geckorium.ui.kit.ColumnLayout>
     </com.omersusin.geckorium.ui.kit.FadeScrollView>
-</FrameLayout>
+
+    <com.omersusin.geckorium.ui.kit.ColumnLayout
+        android:id="@+id/runFoot"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp">
+
+        <com.omersusin.geckorium.ui.kit.KitButton
+            android:id="@+id/runStop"
+            style="@style/Widget.Kit.Button.Tonal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/run_stop" />
+    </com.omersusin.geckorium.ui.kit.ColumnLayout>
+</LinearLayout>

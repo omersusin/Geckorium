@@ -1,24 +1,23 @@
 package com.omersusin.geckorium.ui.run
 
+import android.graphics.drawable.Drawable
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
-import android.view.ViewGroup
 import androidx.core.content.ContextCompat
-import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
-import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.R as M
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.core.BrowserCatalog
 import com.omersusin.geckorium.core.storage.SettingsSchema
 import com.omersusin.geckorium.databinding.FragmentRunBinding
 import com.omersusin.geckorium.model.MigrationResult.Aftermath
 import com.omersusin.geckorium.model.MigrationResult
+import com.omersusin.geckorium.transfer.BrowserRef
 import com.omersusin.geckorium.transfer.HistoryRecorder
 import com.omersusin.geckorium.transfer.HistoryRecorder.toHistory
 import com.omersusin.geckorium.transfer.Outcome
 import com.omersusin.geckorium.transfer.PasswordFiles
+import com.omersusin.geckorium.transfer.TransferRequest
 import com.omersusin.geckorium.transfer.WorkState
 import com.omersusin.geckorium.ui.CoreText
 import com.omersusin.geckorium.ui.ScreenFragment
@@ -27,16 +26,10 @@ import com.omersusin.geckorium.ui.formatWhen
 import com.omersusin.geckorium.ui.kit.BrowserIcons
 import com.omersusin.geckorium.ui.kit.ConfirmSheet
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Motion
 import com.omersusin.geckorium.ui.kit.RowView
-import com.omersusin.geckorium.ui.kit.ShadeDrawable
 import com.omersusin.geckorium.ui.kit.Tone
-import com.omersusin.geckorium.ui.kit.TransferMapView
-import com.omersusin.geckorium.ui.kit.attrColor
-import com.omersusin.geckorium.ui.kit.children
 import com.omersusin.geckorium.ui.kit.collect
-import com.omersusin.geckorium.ui.kit.dp
 import com.omersusin.geckorium.ui.kit.insetPadding
 import com.omersusin.geckorium.ui.kit.onSheet
 import com.omersusin.geckorium.ui.openApp
@@ -56,24 +49,16 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
 
     private var sawWork = false
     private var resultShown = false
-    private val twoColumns by lazy(LazyThreadSafetyMode.NONE) { resources.getBoolean(R.bool.nav_rail) }
+    private var ends = ""
 
     override fun onReady(binding: FragmentRunBinding, first: Boolean) {
         sawWork = false
         resultShown = false
-        binding.head.root.insetPadding(top = true)
-        binding.runFoot.insetPadding(bottom = true)
-        binding.runPanel.insetPadding(top = twoColumns, bottom = true)
-        if (!twoColumns) {
-            binding.runPanel.fade.color = binding.root.attrColor(M.attr.colorSurfaceContainerLow)
-            // The route scrolls behind both bars, so they need a ground.
-            val ground = binding.root.attrColor(android.R.attr.colorBackground)
-            binding.head.root.background = ShadeDrawable(ground, binding.root.dp(24f), fadeAtTop = false)
-            binding.runFoot.background = ShadeDrawable(ground, binding.root.dp(24f), fadeAtTop = true)
-        }
-        binding.head.runPercent.setPattern(getString(R.string.progress_percent, 0))
-        binding.head.runHide.setOnClickListener { leave() }
-        binding.head.runLog.setOnClickListener { shell.push(LogFragment()) }
+        ends = ""
+        binding.root.insetPadding(top = true, bottom = true)
+        binding.runPercent.setPattern(getString(R.string.progress_percent, 0))
+        binding.runHide.setOnClickListener { leave() }
+        binding.runLog.setOnClickListener { shell.push(LogFragment()) }
         binding.runStop.setOnClickListener { askToStop() }
         onSheet(KEY_STOP) { if (it.getBoolean("yes")) graph.transfers.cancel() }
         onSheet(KEY_RESTORE) { answer ->
@@ -88,7 +73,6 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
         collect(combine(graph.passwordFiles.waiting, graph.passwordFiles.exposed) { waiting, file -> waiting to file }) {
             (waiting, file) -> drawPasswordFile(waiting, file)
         }
-        binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeMap() }
         collect(graph.transfers.state) { draw(it) }
         collect(flow { while (true) { emit(Unit); delay(1000) } }) {
             (graph.transfers.state.value as? WorkState.Active)?.let { tick(it) }
@@ -114,8 +98,7 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
                 yes = getString(R.string.pwfile_leave_yes),
                 no = getString(R.string.pwfile_leave_no),
                 icon = R.drawable.sym_key,
-                shape = KitShape.GEM,
-                tone = Tone.AMETHYST
+                tone = Tone.NEUTRAL
             )
         )
         return true
@@ -138,7 +121,7 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
             is WorkState.Idle -> if (!sawWork) binding.root.post { if (isAdded) shell.pop() }
             is WorkState.Active -> drawActive(work)
             is WorkState.Transferred -> {
-                setMapEnds(work.request.source.packageName, work.request.target.packageName)
+                showRoute(work.request.source, work.request.target)
                 val back = work.outcome == Outcome.FAILED || work.outcome == Outcome.CANCELLED
                 drawTransferred(work)
                 finish(back)
@@ -157,57 +140,52 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
         if (resultShown) hideResult()
         val transfer = work as? WorkState.Transferring
         if (transfer != null) {
-            setMapEnds(transfer.request.source.packageName, transfer.request.target.packageName)
+            showRoute(transfer.request.source, transfer.request.target)
         } else {
-            setRestoreEnds((work as WorkState.Restoring).targetPackage)
+            (work as WorkState.Restoring).let { showRestore(it.targetPackage, it.targetLabel) }
         }
-        binding.runMap.render(transfer?.tallies.orEmpty(), TransferMapView.Mode.RUNNING, animate = sawWork)
-        binding.runMap.contentDescription = binding.runMap.describe()
+        Ledger.draw(binding.runRows, transfer?.tallies.orEmpty().map { it.toHistory().copy(state = it.state.name) }, before(transfer?.request), animate = sawWork)
+        binding.runWay.stepHaptics = true
+        binding.runWay.walkTo(if (work.percent < 0) 0.5f else work.percent / 100f, animate = sawWork)
         val now = RunText.now(requireContext(), work)
-        if (binding.head.runNow.text.toString() != now) Motion.swap(binding.head.runNow) { binding.head.runNow.text = now }
+        if (binding.runNow.text.toString() != now) Motion.swap(binding.runNow) { binding.runNow.text = now }
         val known = work.percent >= 0
-        binding.head.runPercent.isVisible = known
-        binding.head.runBusy.isVisible = !known
+        binding.runPercent.isVisible = known
+        binding.runBusy.isVisible = !known
+        if (!known) binding.runBusy.showBusy()
         if (known) {
-            binding.head.runPercent.setNumber(work.percent.toLong(), animate = sawWork)
-            binding.head.runPercent.contentDescription = getString(R.string.run_percent_cd, work.percent)
+            binding.runPercent.setNumber(work.percent.toLong(), animate = sawWork)
+            binding.runPercent.contentDescription = getString(R.string.run_percent_cd, work.percent)
         }
-        binding.runStop.isInvisible = transfer == null
+        binding.runStop.isVisible = transfer != null
         binding.runStop.isEnabled = transfer?.cancelling == false
         tick(work)
     }
 
     private fun tick(work: WorkState.Active) {
-        binding.head.runTime.text = requireContext().formatDuration(System.currentTimeMillis() - work.startedAt)
+        binding.runTime.text = requireContext().formatDuration(System.currentTimeMillis() - work.startedAt)
     }
 
-    private fun setMapEnds(source: String, target: String) {
-        val key = "$source>$target"
-        if (binding.runMap.tag == key) return
-        binding.runMap.tag = key
-        binding.runMap.setEnds(
-            BrowserIcons.load(requireContext(), source), BrowserIcons.load(requireContext(), target)
-        )
-    }
+    private fun before(request: TransferRequest?) = request?.counts.orEmpty().mapKeys { it.key.name }
+
+    private fun showRoute(source: BrowserRef, target: BrowserRef) = showEnds(
+        source.packageName, target.packageName, source.label, target.label
+    ) { BrowserIcons.load(requireContext(), source.packageName) }
 
     /** The source of a restore is a saved copy, so it gets the archive tile. */
-    private fun setRestoreEnds(target: String) {
-        val key = "archive>$target"
-        if (binding.runMap.tag == key) return
-        binding.runMap.tag = key
-        binding.runMap.setEnds(archiveIcon(), BrowserIcons.load(requireContext(), target))
-    }
+    private fun showRestore(target: String, label: String) = showEnds(
+        "archive", target, getString(R.string.run_from_backup), label.ifBlank { BrowserCatalog.labelFor(target) }
+    ) { ContextCompat.getDrawable(requireContext(), R.drawable.kit_archive_tile) }
 
-    private fun archiveIcon() = ContextCompat.getDrawable(requireContext(), R.drawable.kit_archive_tile)
-
-    /** On a phone the head and the Stop button lie on top of the map. */
-    private fun placeMap() {
-        if (!isBound || resultShown) return
-        if (twoColumns) binding.runMap.setInsets(0f, 0f)
-        else binding.runMap.setInsets(
-            binding.head.root.bottom.toFloat(),
-            (binding.root.height - binding.runFoot.top).toFloat()
-        )
+    private fun showEnds(source: String, target: String, from: String, to: String, icon: () -> Drawable?) {
+        val key = "$source>$target"
+        if (ends == key) return
+        ends = key
+        binding.runSource.setIcon(icon())
+        binding.runTarget.setIcon(BrowserIcons.load(requireContext(), target))
+        binding.runSourceName.text = from
+        binding.runTargetName.text = to
+        binding.runRoute.contentDescription = getString(R.string.route_a_to_b, from, to)
     }
 
     private fun askToStop() {
@@ -220,7 +198,6 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
                 yes = getString(R.string.run_stop_yes),
                 no = getString(R.string.run_stop_no),
                 icon = R.drawable.sym_undo,
-                shape = KitShape.SOFT_BOOM,
                 danger = true
             )
         )
@@ -228,67 +205,44 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
 
     // ----------------------------------------------------------------- result
 
-    /** The gecko finishes its walk first; then the result slides in. */
+    /** The gecko finishes its walk first; then the words change. The rows stay. */
     private fun finish(back: Boolean) {
         if (resultShown) return
         val live = sawWork && Motion.enabled(requireContext())
         resultShown = true
-        val map = binding.runMap
-        val tallies = (graph.transfers.state.value as? WorkState.Transferred)?.tallies.orEmpty()
-        val mode = if (back) TransferMapView.Mode.RETURNED else TransferMapView.Mode.ARRIVED
+        val way = binding.runWay
+        way.stepHaptics = live
         binding.runFoot.isVisible = false
-        binding.head.runHide.setIconResource(R.drawable.sym_close)
-        binding.head.runHide.contentDescription = getString(R.string.action_close)
+        binding.runHide.setIconResource(R.drawable.sym_close)
+        binding.runHide.contentDescription = getString(R.string.action_close)
         if (!live) {
-            map.render(tallies, mode, animate = false)
-            showPanel(animate = false)
-            if (sawWork) Haptics.play(map, if (back) Haptics.Event.REJECT else Haptics.Event.CONFIRM)
+            way.walkTo(if (back) 0f else 1f, animate = false)
+            showResult(animate = false)
+            if (sawWork) Haptics.play(way, if (back) Haptics.Event.REJECT else Haptics.Event.CONFIRM)
             return
         }
         var done = false
         val show = {
             if (!done && isBound) {
                 done = true
-                if (back) Haptics.play(map, Haptics.Event.REJECT) else Haptics.landing(map)
-                showPanel(animate = true)
+                way.onArrived = null
+                if (back) Haptics.play(way, Haptics.Event.REJECT) else Haptics.landing(way)
+                showResult(animate = true)
             }
         }
-        map.onArrived = show
-        map.render(tallies, mode, animate = true)
-        // The walk back has no arrival, and a hidden window draws no frames.
-        map.postDelayed(show, if (back) 700L else 2600L)
+        way.onArrived = show
+        way.walkTo(if (back) 0f else 1f)
+        // A hidden window draws no frames, so the gecko may never arrive.
+        way.postDelayed(show, 1600L)
     }
 
-    private fun showPanel(animate: Boolean) {
-        val panel = binding.runPanel
-        val head = listOf(binding.head.runPercent, binding.head.runBusy, binding.head.runNow, binding.head.runTime)
-        if (animate) head.filter { it.isVisible }.forEach { view ->
-            view.animate().alpha(0f).setDuration(Motion.FADE_FAST).withEndAction { view.isVisible = false }.start()
-        } else head.forEach { it.isVisible = false }
-        panel.isVisible = true
-        panel.scrollTo(0, 0)
-        panel.post {
-            if (!isBound) return@post
-            if (!twoColumns) {
-                val top = (binding.root.height * PANEL_TOP).toInt()
-                (panel.layoutParams as ViewGroup.MarginLayoutParams).let {
-                    if (it.topMargin != top) {
-                        it.topMargin = top
-                        panel.requestLayout()
-                    }
-                }
-                val bar = binding.head.runHide.bottom + binding.head.root.paddingTop
-                binding.runMap.setFreeArea(bar.toFloat() * 0.6f, top.toFloat(), animate)
-            }
-            if (!animate) return@post
-            panel.translationY = if (twoColumns) panel.dp(48f) else binding.root.height * (1f - PANEL_TOP)
-            panel.alpha = if (twoColumns) 0f else 1f
-            panel.animate().alpha(1f).setDuration(Motion.FADE).start()
-            Motion.spring(panel, DynamicAnimation.TRANSLATION_Y, 0f, Motion.Spatial.SLOW)
-            Motion.enter(binding.result.resultColumn.children, riseDp = 28f)
-        }
-        binding.result.resultTitle.post {
-            if (isBound) binding.result.resultTitle.sendAccessibilityEvent(
+    private fun showResult(animate: Boolean) {
+        binding.runHead.isVisible = false
+        binding.resultHead.isVisible = true
+        binding.resultMore.isVisible = true
+        if (animate) Motion.enter(listOf(binding.resultHead, binding.resultMore))
+        binding.resultTitle.post {
+            if (isBound) binding.resultTitle.sendAccessibilityEvent(
                 android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED
             )
         }
@@ -298,20 +252,19 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
     private fun hideResult() {
         resultShown = false
         sawWork = false
-        binding.runPanel.isVisible = false
+        ends = ""
+        binding.runHead.isVisible = true
+        binding.resultHead.isVisible = false
+        binding.resultMore.isVisible = false
         binding.runFoot.isVisible = true
-        binding.runMap.setFreeArea(0f, 0f, animate = false)
-        binding.runMap.tag = null
-        binding.head.runHide.setIconResource(R.drawable.sym_expand_more)
-        binding.head.runHide.contentDescription = getString(R.string.run_hide)
-        for (view in listOf(binding.head.runNow, binding.head.runTime, binding.head.runPercent, binding.head.runBusy)) view.alpha = 1f
-        binding.head.runNow.isVisible = true
-        binding.head.runTime.isVisible = true
-        binding.root.requestLayout()
+        binding.runWay.onArrived = null
+        binding.runScroll.scrollTo(0, 0)
+        binding.runHide.setIconResource(R.drawable.sym_expand_more)
+        binding.runHide.contentDescription = getString(R.string.run_hide)
     }
 
     private fun drawTransferred(work: WorkState.Transferred) {
-        val r = binding.result
+        val r = binding
         val context = requireContext()
         val target = work.request.target
         val moved = work.outcome == Outcome.COMPLETE || work.outcome == Outcome.PARTIAL
@@ -333,8 +286,10 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
             else -> primary(getString(R.string.action_retry), R.drawable.sym_replay) { again() }
         }
 
-        r.resultTallies.isVisible = moved
-        if (moved) ResultRows.tallies(r.resultTallies, work.tallies.map { it.toHistory() })
+        // After a rollback nothing of this is in the target, so no numbers are shown.
+        Ledger.draw(
+            r.runRows, if (moved) work.tallies.map { it.toHistory() } else emptyList(), before(work.request), animate = sawWork
+        )
         val raw = if (failure == null) HistoryRecorder.warnings(work.result) else listOf(CoreText.error(context, failure.error))
         val notes = CoreText.notes(context, raw)
         r.resultNotesTitle.isVisible = notes.main.isNotEmpty()
@@ -364,7 +319,7 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
 
     /** Save the file, import it there, delete it. One row leads to the next. */
     private fun drawPasswordFile(waiting: PasswordFiles.Waiting?, file: PasswordFiles.Exposed?) {
-        val row = binding.result.resultPasswords
+        val row = binding.resultPasswords
         val work = graph.transfers.state.value as? WorkState.Transferred
         val target = file?.importInto.orEmpty().takeIf { it == work?.request?.target?.packageName }.orEmpty()
         row.isVisible = waiting != null || target.isNotEmpty()
@@ -382,8 +337,8 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
             row.trailing = RowView.Trailing.EXTERNAL
             row.setAction { if (!openApp(target)) shell.message(getString(R.string.picker_missing)) }
         }
-        binding.result.resultFile.isVisible = file != null
-        binding.result.resultFile.setAction {
+        binding.resultFile.isVisible = file != null
+        binding.resultFile.setAction {
             val resolver = requireContext().contentResolver
             viewLifecycleOwner.lifecycleScope.launch {
                 val gone = graph.passwordFiles.delete(resolver)
@@ -393,8 +348,8 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
     }
 
     private fun drawRestored(work: WorkState.Restored) {
-        val r = binding.result
-        setRestoreEnds(work.targetPackage)
+        val r = binding
+        showRestore(work.targetPackage, work.targetLabel)
         r.resultTitle.text = RunText.headline(requireContext(), work)
         r.resultText.setText(if (work.ok) R.string.done_restored_text else R.string.done_restore_failed_text)
         if (work.ok && work.targetLabel.isNotBlank()) {
@@ -408,7 +363,7 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
         } else {
             r.resultAction.isVisible = false
         }
-        for (view in listOf<View>(r.resultTallies, r.resultNotesTitle, r.resultNotes, r.resultExtensions, r.resultRestore, r.resultAgain)) {
+        for (view in listOf<View>(r.runRows, r.resultNotesTitle, r.resultNotes, r.resultExtensions, r.resultRestore, r.resultAgain)) {
             view.isVisible = false
         }
         r.resultLog.setAction { shell.push(LogFragment()) }
@@ -416,7 +371,7 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
     }
 
     private fun primary(text: String, icon: Int, action: () -> Unit) {
-        val button = binding.result.resultAction
+        val button = binding.resultAction
         button.isVisible = true
         button.text = text
         button.setIconResource(icon)
@@ -439,8 +394,7 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
             yes = getString(R.string.action_restore),
             no = getString(R.string.action_cancel),
             icon = R.drawable.sym_settings_backup_restore,
-            shape = KitShape.COOKIE_9,
-            tone = Tone.CITRINE
+            tone = Tone.WARN
         )
     )
 
@@ -449,8 +403,5 @@ class RunFragment : ScreenFragment<FragmentRunBinding>(FragmentRunBinding::infla
         const val KEY_RESTORE = "restore"
         const val KEY_LEAVE = "leave"
         const val FILE_NAME = "passwords.csv"
-
-        /** The result covers the screen from here down. */
-        const val PANEL_TOP = 0.36f
     }
 }

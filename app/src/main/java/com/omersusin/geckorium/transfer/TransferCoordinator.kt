@@ -9,6 +9,7 @@ import com.omersusin.geckorium.core.RecoveryPolicy
 import com.omersusin.geckorium.core.SupportPromptStore
 import com.omersusin.geckorium.core.TransferLedger
 import com.omersusin.geckorium.core.TransferOrder
+import com.omersusin.geckorium.core.diary.Diary
 import com.omersusin.geckorium.model.MigrationResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -105,8 +106,9 @@ class TransferCoordinator(private val graph: AppGraph) {
                 request.source.packageName, request.target.packageName, request.options,
                 passwordFile = if (request.fromFile) graph.passwordFiles.take() else null
             )
-            val result = graph.mover.migrate(order, ledger) { onProgress(it) }
-            finish(request, startedAt, result, ledger)
+            val diary = Diary(onLine = log::put)
+            val result = graph.mover.migrate(order, ledger, diary) { onProgress(it) }
+            finish(request, startedAt, result, ledger, diary)
         }
         return true
     }
@@ -199,7 +201,8 @@ class TransferCoordinator(private val graph: AppGraph) {
         request: TransferRequest,
         startedAt: Long,
         result: MigrationResult,
-        ledger: TransferLedger
+        ledger: TransferLedger,
+        diary: Diary
     ) {
         val outcome = when (result) {
             is MigrationResult.Success -> Outcome.COMPLETE
@@ -227,6 +230,7 @@ class TransferCoordinator(private val graph: AppGraph) {
         val id = runCatching {
             graph.history.insert(HistoryRecorder.record(finished, log.snapshot()))
         }.getOrDefault(0L)
+        if (id > 0) graph.reports.save(id, log.snapshot(), diary)
         if (outcome == Outcome.COMPLETE) {
             runCatching {
                 SupportPromptStore.recordSuccessfulTransfer(app, "${startedAt}_$finishedAt")

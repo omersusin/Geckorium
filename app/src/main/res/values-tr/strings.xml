@@ -208,4 +208,10 @@
     <string name="core_ext_merge_imported_preserved">%1$s: %2$s yeni ayar içe aktarıldı, hedefteki %3$s mevcut ayar korundu</string>
     <string name="core_ext_preserved_no_new">%1$s: hedefteki mevcut ayarlar korundu; içe aktarılacak yeni anahtar yok</string>
     <string name="core_ext_store_lookup_blocked">%1$s: %2$s için mağaza araması engellendi; uzantıyı seçmek için elle aramayı açın</string>
+    <plurals name="step_there">
+        <item quantity="one">%s tanesi zaten vardı</item>
+        <item quantity="other">%s tanesi zaten vardı</item>
+    </plurals>
+    <string name="log_share">Günlüğü gönder</string>
+    <string name="run_from_backup">Yedek</string>
 </resources>

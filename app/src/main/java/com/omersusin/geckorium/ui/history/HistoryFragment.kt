@@ -15,7 +15,6 @@ import com.omersusin.geckorium.ui.formatTime
 import com.omersusin.geckorium.ui.kit.BrowserIcons
 import com.omersusin.geckorium.ui.kit.GroupedList
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.ListEntry
 import com.omersusin.geckorium.ui.kit.RowView
 import com.omersusin.geckorium.ui.kit.Tone
@@ -104,7 +103,7 @@ class HistoryFragment : ScreenFragment<FragmentHistoryBinding>(FragmentHistoryBi
         val state = getString(look.label)
         val took = if (record.durationMs > 0) row.context.formatDuration(record.durationMs) else null
         row.text = listOfNotNull(state, time, took).joinToString(", ")
-        row.setBadge(look.icon, look.shape, look.tone)
+        row.setBadge(look.icon, look.tone)
         row.isActivated = active
         row.setAction { open(record.id) }
     }
@@ -115,8 +114,7 @@ class HistoryFragment : ScreenFragment<FragmentHistoryBinding>(FragmentHistoryBi
         if (!noMatch) return
         empty.emptyIcon.set(
             if (noHistory) R.drawable.sym_history else R.drawable.sym_search,
-            if (noHistory) KitShape.COOKIE_12 else KitShape.CIRCLE,
-            if (noHistory) Tone.MALACHITE else Tone.NEUTRAL,
+            if (noHistory) Tone.ACCENT else Tone.NEUTRAL,
             animate = true
         )
         empty.emptyTitle.setText(if (noHistory) R.string.hist_empty else R.string.hist_nomatch)

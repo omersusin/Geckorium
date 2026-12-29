@@ -26,7 +26,7 @@
             android:maxLines="1" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <com.omersusin.geckorium.ui.kit.MorphButton
+    <com.omersusin.geckorium.ui.kit.KitButton
         android:id="@+id/packageAdd"
         style="@style/Widget.Kit.Button"
         android:layout_width="match_parent"

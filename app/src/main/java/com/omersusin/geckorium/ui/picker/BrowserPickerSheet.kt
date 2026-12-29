@@ -6,7 +6,6 @@ import androidx.core.os.bundleOf
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
-import com.google.android.material.R as M
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.core.InstalledBrowser
 import com.omersusin.geckorium.core.SupportLinks
@@ -18,7 +17,6 @@ import com.omersusin.geckorium.transfer.Role
 import com.omersusin.geckorium.ui.kit.GroupedList
 import com.omersusin.geckorium.ui.kit.Haptics
 import com.omersusin.geckorium.ui.kit.KitSheet
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.ListEntry
 import com.omersusin.geckorium.ui.kit.RowView
 import com.omersusin.geckorium.ui.kit.Tone
@@ -33,7 +31,7 @@ class BrowserPickerSheet : KitSheet<SheetPickerBinding>(SheetPickerBinding::infl
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         title = getString(if (role == Role.SOURCE) R.string.picker_from else R.string.picker_to)
         val browsers = requireContext().graph.browsers
-        val list = GroupedList(binding.pickerList, M.attr.colorSurfaceContainerHigh)
+        val list = GroupedList(binding.pickerList)
         val draw = { submit(list, browsers.state.value) }
         binding.pickerSearch.doAfterTextChanged { draw() }
         collect(browsers.state) { draw() }
@@ -54,7 +52,7 @@ class BrowserPickerSheet : KitSheet<SheetPickerBinding>(SheetPickerBinding::infl
         }
         if (shown.isEmpty() && state.loaded) {
             entries += ListEntry.Row("empty", query) {
-                setIcon(R.drawable.sym_search, KitShape.CIRCLE, Tone.NEUTRAL)
+                setIcon(R.drawable.sym_search, Tone.NEUTRAL)
                 title = getString(if (all.isEmpty()) R.string.home_none_title else R.string.picker_empty)
                 text = if (all.isEmpty()) getString(R.string.home_none_text) else null
                 trailing = RowView.Trailing.NONE
@@ -62,7 +60,7 @@ class BrowserPickerSheet : KitSheet<SheetPickerBinding>(SheetPickerBinding::infl
             }
         }
         entries += ListEntry.Row("manual", role) {
-            setIcon(R.drawable.sym_add, KitShape.COOKIE_4, Tone.NEUTRAL)
+            setIcon(R.drawable.sym_add, Tone.NEUTRAL)
             title = getString(R.string.picker_other)
             text = getString(R.string.picker_other_text)
             trailing = RowView.Trailing.CHEVRON
@@ -72,7 +70,7 @@ class BrowserPickerSheet : KitSheet<SheetPickerBinding>(SheetPickerBinding::infl
             }
         }
         entries += ListEntry.Row("request", role) {
-            setIcon(R.drawable.sym_campaign, KitShape.SUNNY, Tone.NEUTRAL)
+            setIcon(R.drawable.sym_campaign, Tone.NEUTRAL)
             title = getString(R.string.picker_request)
             text = null
             trailing = RowView.Trailing.EXTERNAL
@@ -82,7 +80,7 @@ class BrowserPickerSheet : KitSheet<SheetPickerBinding>(SheetPickerBinding::infl
     }
 
     private fun bind(row: RowView, browser: InstalledBrowser, selected: Boolean) {
-        row.setBrowser(browser.icon, if (selected) KitShape.SUNNY else KitShape.COOKIE_4)
+        row.setBrowser(browser.icon)
         row.title = browser.label
         val engine = getString(engineName(browser.engine))
         val lines = mutableListOf(engine)

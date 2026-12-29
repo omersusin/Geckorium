@@ -7,7 +7,7 @@
     android:paddingHorizontal="16dp"
     android:paddingTop="16dp">
 
-    <com.omersusin.geckorium.ui.kit.MorphButton
+    <com.omersusin.geckorium.ui.kit.KitButton
         android:id="@+id/supportHub"
         style="@style/Widget.Kit.Button"
         android:layout_width="match_parent"
@@ -18,44 +18,37 @@
     <com.omersusin.geckorium.ui.kit.GroupLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        app:groupColor="?attr/colorSurfaceContainerHigh">
+        android:layout_marginTop="16dp">
 
         <com.omersusin.geckorium.ui.kit.RowView
             android:id="@+id/supportStar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:kitShape="sunny"
             app:rowIcon="@drawable/sym_star"
             app:rowTitle="@string/support_prompt_star"
-            app:tone="citrine" />
+                    app:tone="warn" />
 
         <com.omersusin.geckorium.ui.kit.RowView
             android:id="@+id/supportShare"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:kitShape="cookie4"
             app:rowIcon="@drawable/sym_share"
-            app:rowTitle="@string/support_prompt_share"
-            app:tone="azurite" />
+            app:rowTitle="@string/support_prompt_share" />
 
         <com.omersusin.geckorium.ui.kit.RowView
             android:id="@+id/supportContribute"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:kitShape="slanted"
             app:rowIcon="@drawable/sym_code"
             app:rowTitle="@string/support_prompt_contribute"
-            app:tone="malachite" />
+                    app:tone="accent" />
 
         <com.omersusin.geckorium.ui.kit.RowView
             android:id="@+id/supportTelegram"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:kitShape="clover4"
             app:rowIcon="@drawable/sym_forum"
-            app:rowTitle="@string/support_prompt_telegram"
-            app:tone="aquamarine" />
+            app:rowTitle="@string/support_prompt_telegram" />
     </com.omersusin.geckorium.ui.kit.GroupLayout>
 
     <LinearLayout

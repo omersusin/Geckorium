@@ -4,8 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingHorizontal="16dp"
-    android:paddingTop="8dp"
-    app:groupColor="?attr/colorSurfaceContainerHigh">
+    android:paddingTop="8dp">
 
     <com.omersusin.geckorium.ui.kit.RowView
         android:id="@+id/developerGithub"

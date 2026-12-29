@@ -9,9 +9,7 @@
 
     <com.omersusin.geckorium.ui.kit.GroupLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:groupColor="?attr/colorSurfaceContainerHigh"
-        app:groupOuterRadius="20dp">
+        android:layout_height="wrap_content">
 
         <TextView
             android:id="@+id/diagnosticsText"
@@ -21,7 +19,7 @@
             android:textAppearance="@style/Text.Mono" />
     </com.omersusin.geckorium.ui.kit.GroupLayout>
 
-    <com.omersusin.geckorium.ui.kit.MorphButton
+    <com.omersusin.geckorium.ui.kit.KitButton
         android:id="@+id/diagnosticsIssue"
         style="@style/Widget.Kit.Button"
         android:layout_width="match_parent"
@@ -29,7 +27,7 @@
         android:layout_marginTop="20dp"
         android:text="@string/set_diag_issue" />
 
-    <com.omersusin.geckorium.ui.kit.MorphButton
+    <com.omersusin.geckorium.ui.kit.KitButton
         android:id="@+id/diagnosticsCopy"
         style="@style/Widget.Kit.Button.Quiet"
         android:layout_width="match_parent"

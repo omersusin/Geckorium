@@ -10,6 +10,5 @@
     <com.omersusin.geckorium.ui.kit.GroupLayout
         android:id="@+id/choices"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:groupColor="?attr/colorSurfaceContainerHigh" />
+        android:layout_height="wrap_content" />
 </androidx.core.widget.NestedScrollView>

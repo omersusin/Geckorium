@@ -1,6 +1,7 @@
 package com.omersusin.geckorium.core
 
 import android.content.Context
+import com.omersusin.geckorium.core.diary.Diary
 import com.omersusin.geckorium.core.engine.TransferEngine
 import com.omersusin.geckorium.core.engine.WorkScript
 import com.omersusin.geckorium.core.engine.Workspace
@@ -39,10 +40,11 @@ class DataMover(
     suspend fun migrate(
         order: TransferOrder,
         ledger: TransferLedger,
+        diary: Diary,
         onProgress: suspend (MigrationResult.Progress) -> Unit
     ): MigrationResult = withContext(Dispatchers.IO) {
         cancelRequested = false
-        TransferEngine(context, twins(), { cancelRequested }, ::keepForFile).run(order, ledger, onProgress)
+        TransferEngine(context, twins(), { cancelRequested }, ::keepForFile).run(order, ledger, diary, onProgress)
     }
 
     private fun keepForFile(target: BrowserPlace, logins: List<SavedLogin>) =

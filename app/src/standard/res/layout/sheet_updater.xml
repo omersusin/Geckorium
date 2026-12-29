@@ -15,15 +15,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
-        <com.omersusin.geckorium.ui.kit.ShapeIconView
+        <com.omersusin.geckorium.ui.kit.SymbolView
             android:id="@+id/imgStatus"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
             android:layout_marginHorizontal="24dp"
             android:layout_marginBottom="16dp"
-            app:shapeIcon="@drawable/sym_download"
-            app:shapeIconSize="32dp"
-            app:tone="azurite" />
+            app:symbol="@drawable/sym_download"
+            app:symbolSize="28dp" />
 
         <TextView
             android:id="@+id/txtStatusTitle"
@@ -70,7 +69,7 @@
             android:textAppearance="@style/Text.Small"
             android:visibility="gone" />
 
-        <com.omersusin.geckorium.ui.kit.MorphButton
+        <com.omersusin.geckorium.ui.kit.KitButton
             android:id="@+id/btnUpdaterPrimary"
             style="@style/Widget.Kit.Button"
             android:layout_width="match_parent"
@@ -79,7 +78,7 @@
             android:layout_marginTop="20dp"
             android:text="@string/updater_action_check" />
 
-        <com.omersusin.geckorium.ui.kit.MorphButton
+        <com.omersusin.geckorium.ui.kit.KitButton
             android:id="@+id/btnUpdaterSecondary"
             style="@style/Widget.Kit.Button.Quiet"
             android:layout_width="match_parent"
@@ -123,8 +122,7 @@
             android:id="@+id/groupChannel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            app:groupColor="?attr/colorSurfaceContainerHigh">
+            android:layout_marginHorizontal="16dp">
 
             <com.omersusin.geckorium.ui.kit.RowView
                 android:id="@+id/radioStable"

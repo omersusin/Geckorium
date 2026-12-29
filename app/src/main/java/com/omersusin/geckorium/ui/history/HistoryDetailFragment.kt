@@ -18,7 +18,6 @@ import com.omersusin.geckorium.ui.formatWhen
 import com.omersusin.geckorium.ui.kit.BrowserIcons
 import com.omersusin.geckorium.ui.kit.ConfirmSheet
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Motion
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.children
@@ -27,6 +26,7 @@ import com.omersusin.geckorium.ui.kit.collect
 import com.omersusin.geckorium.ui.kit.insetPadding
 import com.omersusin.geckorium.ui.kit.onSheet
 import com.omersusin.geckorium.ui.run.LogFragment
+import com.omersusin.geckorium.ui.run.Ledger
 import com.omersusin.geckorium.ui.run.ResultRows
 import com.omersusin.geckorium.ui.shell.shell
 import com.omersusin.geckorium.ui.transfer.StoreList
@@ -72,7 +72,7 @@ class HistoryDetailFragment :
         val look = HistoryLook.of(record.status)
         b.detailPair.set(BrowserIcons.load(context, record.sourcePackage), BrowserIcons.load(context, record.targetPackage))
         b.detailTitle.text = getString(R.string.route_a_to_b, record.sourceLabel, record.targetLabel)
-        b.detailBadge.set(look.icon, look.shape, look.tone)
+        b.detailBadge.set(look.icon, look.tone)
         b.detailStatus.setText(look.label)
         b.detailWhen.isVisible = record.createdAt > 0 && !record.isLegacy
         b.detailWhen.value = if (record.createdAt > 0) context.formatWhen(record.createdAt) else null
@@ -84,7 +84,7 @@ class HistoryDetailFragment :
         val tallies = record.tallies.ifEmpty {
             record.selectedCategories.map { HistoryTally(it, state(record.status)) }
         }
-        ResultRows.tallies(b.detailTallies, tallies)
+        Ledger.draw(b.detailTallies, tallies)
         b.detailTalliesTitle.isVisible = b.detailTallies.isVisible
 
         val raw = record.warnings.ifEmpty {
@@ -143,7 +143,7 @@ class HistoryDetailFragment :
             yes = getString(R.string.action_restore),
             no = getString(R.string.action_cancel),
             icon = R.drawable.sym_settings_backup_restore,
-            tone = Tone.CITRINE
+            tone = Tone.WARN
         )
     )
 
@@ -155,7 +155,6 @@ class HistoryDetailFragment :
             yes = getString(R.string.action_delete),
             no = getString(R.string.action_cancel),
             icon = R.drawable.sym_delete,
-            shape = KitShape.SOFT_BOOM,
             danger = true
         )
     )

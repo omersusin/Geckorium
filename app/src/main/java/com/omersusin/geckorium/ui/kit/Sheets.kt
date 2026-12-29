@@ -131,7 +131,6 @@ class ConfirmSheet : KitSheet<SheetConfirmBinding>(SheetConfirmBinding::inflate)
         frame.sheetIcon.isVisible = true
         frame.sheetIcon.set(
             args.getInt("icon"),
-            KitShape.of(args.getInt("shape")),
             if (danger) Tone.DANGER else Tone.of(args.getInt("tone"))
         )
         val yes = if (danger) binding.confirmDanger else binding.confirmYes
@@ -160,8 +159,7 @@ class ConfirmSheet : KitSheet<SheetConfirmBinding>(SheetConfirmBinding::inflate)
         val yes: String,
         val no: String,
         @DrawableRes val icon: Int,
-        val shape: KitShape = KitShape.COOKIE_9,
-        val tone: Tone = Tone.MALACHITE,
+        val tone: Tone = Tone.NEUTRAL,
         val danger: Boolean = false,
         val extra: String? = null
     )
@@ -173,7 +171,7 @@ class ConfirmSheet : KitSheet<SheetConfirmBinding>(SheetConfirmBinding::inflate)
             ConfirmSheet().apply {
                 arguments = bundleOf(
                     "key" to key, "title" to spec.title, "text" to spec.text, "yes" to spec.yes,
-                    "no" to spec.no, "icon" to spec.icon, "shape" to spec.shape.ordinal,
+                    "no" to spec.no, "icon" to spec.icon,
                     "tone" to spec.tone.ordinal, "danger" to spec.danger, "extra" to spec.extra
                 )
             }.open(manager)

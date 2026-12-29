@@ -16,7 +16,6 @@ import com.omersusin.geckorium.ui.kit.ChoiceSheet
 import com.omersusin.geckorium.ui.kit.ConfirmSheet
 import com.omersusin.geckorium.ui.kit.GroupedList
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.ListEntry
 import com.omersusin.geckorium.ui.kit.RowView
 import com.omersusin.geckorium.ui.kit.Tone
@@ -86,8 +85,7 @@ class BackupsFragment : ScreenFragment<FragmentBackupsBinding>(FragmentBackupsBi
         binding.backupEmpty.root.isVisible = items.isEmpty() && (state.items != null || !access)
         binding.backupEmpty.emptyIcon.set(
             if (access) R.drawable.sym_archive else R.drawable.sym_shield_lock,
-            if (access) KitShape.SQUARE else KitShape.COOKIE_4,
-            if (access) Tone.NEUTRAL else Tone.CITRINE
+            if (access) Tone.NEUTRAL else Tone.WARN
         )
         binding.backupEmpty.emptyTitle.setText(if (access) R.string.bk_empty else R.string.access_pill_none)
         binding.backupEmpty.emptyText.setText(if (access) R.string.bk_empty_text else R.string.bk_need_access)
@@ -146,7 +144,7 @@ class BackupsFragment : ScreenFragment<FragmentBackupsBinding>(FragmentBackupsBi
             yes = getString(R.string.action_restore),
             no = getString(R.string.action_cancel),
             icon = R.drawable.sym_settings_backup_restore,
-            tone = Tone.CITRINE,
+            tone = Tone.WARN,
             extra = info.path
         )
     )
@@ -164,7 +162,7 @@ class BackupsFragment : ScreenFragment<FragmentBackupsBinding>(FragmentBackupsBi
         this, key,
         ConfirmSheet.Spec(
             title = title, text = text, yes = yes, no = getString(R.string.action_cancel),
-            icon = R.drawable.sym_delete, shape = KitShape.SOFT_BOOM, danger = true, extra = extra
+            icon = R.drawable.sym_delete, danger = true, extra = extra
         )
     )
 

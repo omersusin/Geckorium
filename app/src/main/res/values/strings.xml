@@ -208,4 +208,10 @@
     <string name="core_ext_merge_imported_preserved">%1$s: imported %2$s new setting(s); preserved %3$s existing target setting(s)</string>
     <string name="core_ext_preserved_no_new">%1$s: existing target settings preserved; no new keys to import</string>
     <string name="core_ext_store_lookup_blocked">%1$s: store lookup was blocked for %2$s; open manual search to choose the extension</string>
+    <plurals name="step_there">
+        <item quantity="one">%s was already there</item>
+        <item quantity="other">%s were already there</item>
+    </plurals>
+    <string name="log_share">Send log</string>
+    <string name="run_from_backup">Backup</string>
 </resources>

@@ -19,6 +19,7 @@ import com.omersusin.geckorium.transfer.BrowserStore
 import com.omersusin.geckorium.transfer.HistoryStore
 import com.omersusin.geckorium.transfer.PasswordFiles
 import com.omersusin.geckorium.transfer.PreflightStore
+import com.omersusin.geckorium.transfer.ReportStore
 import com.omersusin.geckorium.transfer.SelectionStore
 import com.omersusin.geckorium.transfer.TransferCoordinator
 import com.omersusin.geckorium.ui.kit.Feel
@@ -58,6 +59,7 @@ class AppGraph(val app: Application) {
     internal val preflight by lazy { PreflightStore(this) }
     val backups by lazy { BackupStore(this) }
     val selection by lazy { SelectionStore(this) }
+    val reports by lazy { ReportStore(app) }
     val records by lazy { HistoryStore(this) }
     val feel by lazy { Feel(this) }
 

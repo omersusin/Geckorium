@@ -2,6 +2,7 @@ package com.omersusin.geckorium.ui.kit
 
 import android.app.Activity
 import android.content.res.Configuration
+import androidx.annotation.ColorRes
 import androidx.annotation.StyleRes
 import com.google.android.material.color.DynamicColors
 import com.omersusin.geckorium.AppGraph
@@ -11,15 +12,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Accent choices. "wallpaper" follows the system palette on Android 12+. */
-enum class Accent(val id: String, @StyleRes val overlay: Int, val tone: Tone?) {
-    MALACHITE("malachite", 0, Tone.MALACHITE),
-    AZURITE("azurite", R.style.ThemeOverlay_Geckorium_Accent_Azurite, Tone.AZURITE),
-    CITRINE("citrine", R.style.ThemeOverlay_Geckorium_Accent_Citrine, Tone.CITRINE),
-    RHODONITE("rhodonite", R.style.ThemeOverlay_Geckorium_Accent_Rhodonite, Tone.RHODONITE),
-    AMETHYST("amethyst", R.style.ThemeOverlay_Geckorium_Accent_Amethyst, Tone.AMETHYST),
-    AQUAMARINE("aquamarine", R.style.ThemeOverlay_Geckorium_Accent_Aquamarine, Tone.AQUAMARINE),
-    WALLPAPER("wallpaper", 0, null);
+/** Accent choices with the colour of their sample. "wallpaper" follows the system palette on Android 12+. */
+enum class Accent(val id: String, @StyleRes val overlay: Int, @ColorRes val sample: Int) {
+    MALACHITE("malachite", 0, R.color.gk_accent),
+    AZURITE("azurite", R.style.ThemeOverlay_Geckorium_Accent_Azurite, R.color.tone_azurite_accent),
+    CITRINE("citrine", R.style.ThemeOverlay_Geckorium_Accent_Citrine, R.color.tone_citrine_accent),
+    RHODONITE("rhodonite", R.style.ThemeOverlay_Geckorium_Accent_Rhodonite, R.color.tone_rhodonite_accent),
+    AMETHYST("amethyst", R.style.ThemeOverlay_Geckorium_Accent_Amethyst, R.color.tone_amethyst_accent),
+    AQUAMARINE("aquamarine", R.style.ThemeOverlay_Geckorium_Accent_Aquamarine, R.color.tone_aquamarine_accent),
+    WALLPAPER("wallpaper", 0, 0);
 
     companion object {
         fun of(id: String) = entries.firstOrNull { it.id == id } ?: MALACHITE

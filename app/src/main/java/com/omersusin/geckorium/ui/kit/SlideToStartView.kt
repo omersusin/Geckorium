@@ -3,8 +3,6 @@ package com.omersusin.geckorium.ui.kit
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.AttributeSet
@@ -14,6 +12,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import com.google.android.material.R as M
 import com.omersusin.geckorium.R
 
@@ -39,10 +38,9 @@ class SlideToStartView @JvmOverloads constructor(
 
     private val track = Paint(Paint.ANTI_ALIAS_FLAG)
     private val knob = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 18f, resources.displayMetrics)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
+        typeface = ResourcesCompat.getFont(context, R.font.instrument_sans_semibold)
         textAlign = Paint.Align.CENTER
     }
     private val arrow = ContextCompat.getDrawable(context, R.drawable.sym_arrow_forward)?.mutate()
@@ -61,7 +59,7 @@ class SlideToStartView @JvmOverloads constructor(
         isClickable = true
         isFocusable = true
         contentDescription = label
-        minimumHeight = dp(68)
+        minimumHeight = dp(56)
     }
 
     fun reset() {
@@ -71,10 +69,10 @@ class SlideToStartView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(
-        getDefaultSize(suggestedMinimumWidth, widthMeasureSpec), resolveSize(dp(68), heightMeasureSpec)
+        getDefaultSize(suggestedMinimumWidth, widthMeasureSpec), resolveSize(dp(56), heightMeasureSpec)
     )
 
-    private val pad get() = dp(6f)
+    private val pad get() = dp(4f)
     private val knobSize get() = height - pad * 2
     private val room get() = (width - pad * 2 - knobSize).coerceAtLeast(1f)
     private val rtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
@@ -128,33 +126,33 @@ class SlideToStartView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         val h = height.toFloat()
-        val base = attrColor(if (isEnabled) M.attr.colorPrimaryContainer else M.attr.colorSurfaceContainerHighest)
-        val strong = attrColor(androidx.appcompat.R.attr.colorPrimary)
+        val base = attrColor(M.attr.colorSurfaceContainerHigh)
+        val strong = attrColor(M.attr.colorOnSurface)
+        val r = dp(12f)
         track.color = base
-        canvas.drawRoundRect(0f, 0f, width.toFloat(), h, h / 2f, h / 2f, track)
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), h, r, r, track)
         val left = pad + slide * room
         val cx = if (rtl) width - (left + knobSize / 2f) else left + knobSize / 2f
         // The way that is already done fills with the strong colour.
         if (isEnabled && slide > 0.01f) {
-            track.color = mix(base, strong, 0.35f + 0.65f * slide)
+            track.color = mix(base, strong, slide)
             val l = if (rtl) cx - knobSize / 2f - pad else 0f
-            val r = if (rtl) width.toFloat() else cx + knobSize / 2f + pad
-            canvas.drawRoundRect(l, 0f, r, h, h / 2f, h / 2f, track)
+            val end = if (rtl) width.toFloat() else cx + knobSize / 2f + pad
+            canvas.drawRoundRect(l, 0f, end, h, r, r, track)
         }
-        text.color = attrColor(if (isEnabled) M.attr.colorOnPrimaryContainer else M.attr.colorOnSurfaceVariant)
+        text.color = attrColor(if (isEnabled) M.attr.colorOnSurface else M.attr.colorOnSurfaceVariant)
         text.alpha = ((1f - slide * 1.8f).coerceIn(0f, 1f) * if (isEnabled) 255 else 150).toInt()
         val space = width - knobSize - pad * 2 - dp(32f)
         val shown = TextUtils.ellipsize(label, text, space, TextUtils.TruncateAt.END).toString()
         val middle = if (rtl) (width - knobSize - pad) / 2f else (width + knobSize + pad) / 2f
         canvas.drawText(shown, middle, h / 2f - (text.ascent() + text.descent()) / 2f, text)
-        knob.color = if (isEnabled) strong else attrColor(M.attr.colorSurfaceContainerHigh)
-        KitShape.morph(KitShape.CIRCLE, KitShape.COOKIE_9)
-            .writeTo(path, slide, cx, h / 2f, knobSize, rotation = slide * 120f)
-        canvas.drawPath(path, knob)
+        knob.color = if (isEnabled) strong else attrColor(M.attr.colorSurface)
+        val half = knobSize / 2f
+        canvas.drawRoundRect(cx - half, pad, cx + half, h - pad, r - dp(3f), r - dp(3f), knob)
         val icon = (if (finished) done else arrow) ?: return
-        val half = dp(13)
-        icon.setTint(attrColor(if (isEnabled) M.attr.colorOnPrimary else M.attr.colorOnSurfaceVariant))
-        icon.setBounds((cx - half).toInt(), height / 2 - half, (cx + half).toInt(), height / 2 + half)
+        val size = dp(12)
+        icon.setTint(attrColor(if (isEnabled) M.attr.colorSurface else M.attr.colorOnSurfaceVariant))
+        icon.setBounds((cx - size).toInt(), height / 2 - size, (cx + size).toInt(), height / 2 + size)
         icon.draw(canvas)
     }
 

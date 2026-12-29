@@ -95,13 +95,21 @@ described in [docs/design/next-design-guide.md](docs/design/next-design-guide.md
 
 ## Computer version and command line
 
+Version 1.0.0. The latest
+[GitHub Releases](https://github.com/omersusin/Geckorium/releases/latest) page
+attaches the computer packages and command line archives built by the PC
+workflow:
+
 | System | Files |
 | --- | --- |
-| Windows 10 and 11 | `.msi`, or the command as a folder |
-| Linux x64 | `.deb`, `.rpm`, `.tar.gz` for all others, or the command as `.tar.gz` |
-| macOS | built by the workflow `PC`; **not tested yet** |
+| Windows 10 and 11 | `Geckorium-1.0.0.msi`, or the command as `geckorium-cli-windows-x64.zip` |
+| Linux x64 | `geckorium-1.0.0-x86_64.deb`, `geckorium-1.0.0-x86_64.rpm`, `geckorium-1.0.0-linux-x86_64.tar.gz`, or the command as `geckorium-cli-linux-x86_64.tar.gz` |
+| macOS arm64 | `Geckorium-1.0.0.dmg`, or the command as `geckorium-cli-macos-arm64.tar.gz`; built by CI, not yet opened on a Mac |
 
-They bring their own Java. The files are not signed yet, so Windows asks once.
+They bring their own Java. Windows and macOS packages are not code-signed yet,
+so SmartScreen or Gatekeeper may show a warning; verify the SHA-256 in
+`SHA256SUMS-pc.txt` or build from source. Do not disable system protection
+globally.
 
 ```sh
 geckorium list
@@ -139,12 +147,14 @@ For Android:
 
 ## Download and install
 
-Signed standard-flavor builds are published on
-[GitHub Releases](https://github.com/omersusin/Geckorium/releases). Assets
-contain `Geckorium-v<versionCode>-universal.apk` and `SHA256SUMS.txt`; GitHub
-also records an asset SHA-256 digest. Nightly is a rolling pre-release, Stable
-is a non-prerelease release, and both report `versionName` 3.0.0. The standard
-flavor includes the
+Android and computer builds are published on
+[GitHub Releases](https://github.com/omersusin/Geckorium/releases). The Stable
+release contains the signed Android APK
+(`Geckorium-v<versionCode>-universal.apk`) with `SHA256SUMS.txt`, plus the
+computer packages listed above with `SHA256SUMS-pc.txt`. GitHub also records an
+asset SHA-256 digest. Nightly is a rolling Android pre-release; Stable is a
+non-prerelease release. Both Android builds report `versionName` 3.0.0; the
+computer version reports 1.0.0. The standard Android flavor includes the
 [optional in-app updater](#in-app-updater-standard-github-builds). The `fdroid`
 flavor is built from source without updater functionality or install permissions.
 
@@ -443,9 +453,10 @@ on startup, and keeps exactly one launcher alias enabled.
 
 ## Project status
 
-Tested on an Android emulator, Windows 11 and Ubuntu 24.04 with test profiles. Not tested
-yet: macOS, this version on a real phone, Snap and Flatpak browsers. The full and honest
-list is [docs/gap-list.md](docs/gap-list.md), and each point has a task in
+Tested on an Android emulator, Windows 11 and Ubuntu 24.04 with test profiles. The PC
+workflow builds Linux, Windows and macOS packages in CI; macOS has not yet been opened on
+a real Mac. Not tested yet: this version on a real phone, Snap and Flatpak browsers. The
+full and honest list is [docs/gap-list.md](docs/gap-list.md), and each point has a task in
 [docs/task-cards.md](docs/task-cards.md).
 
 ## Documentation

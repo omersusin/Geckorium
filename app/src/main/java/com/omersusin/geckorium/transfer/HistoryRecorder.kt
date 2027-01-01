@@ -67,6 +67,7 @@ internal object HistoryRecorder {
         state = state.takeUnless { it == StepState.ACTIVE || it == StepState.PENDING }?.name
             ?: StepState.SKIPPED.name,
         moved = moved,
-        skipped = skipped
+        skipped = skipped,
+        there = there
     )
 }

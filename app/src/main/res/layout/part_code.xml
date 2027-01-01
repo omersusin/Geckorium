@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The six digits that both devices show, and what the person can say about them. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/kit_panel"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:visibility="gone">
+
+    <TextView
+        android:id="@+id/codeTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:textAppearance="@style/Text.Title" />
+
+    <TextView
+        android:id="@+id/codeDigits"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:fontFeatureSettings="tnum"
+        android:maxLines="1"
+        android:textAppearance="@style/Text.HeroNumber" />
+
+    <com.omersusin.geckorium.ui.kit.TrackView
+        android:id="@+id/codeTrack"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginTop="16dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/codeText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="16dp"
+        android:textAppearance="@style/Text.Body.Quiet" />
+
+    <com.omersusin.geckorium.ui.kit.KitButton
+        android:id="@+id/codeYes"
+        style="@style/Widget.Kit.Button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" />
+
+    <com.omersusin.geckorium.ui.kit.KitButton
+        android:id="@+id/codeNo"
+        style="@style/Widget.Kit.Button.Quiet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" />
+</LinearLayout>

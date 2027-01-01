@@ -1,5 +1,6 @@
 package com.omersusin.geckorium.ui.run
 
+import android.content.Intent
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.os.bundleOf
@@ -8,10 +9,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.databinding.FragmentLogBinding
+import com.omersusin.geckorium.transfer.WorkState
 import com.omersusin.geckorium.ui.ScreenFragment
 import com.omersusin.geckorium.ui.copyText
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.collect
 import com.omersusin.geckorium.ui.kit.insetPadding
@@ -21,7 +22,7 @@ import kotlinx.coroutines.flow.map
 
 /**
  * The redacted technical log: live while work runs, or from one History entry.
- * Only a tap on Copy ever takes it out of the app.
+ * Only a tap on Copy or Send ever takes it out of the app.
  */
 class LogFragment : ScreenFragment<FragmentLogBinding>(FragmentLogBinding::inflate) {
 
@@ -31,6 +32,7 @@ class LogFragment : ScreenFragment<FragmentLogBinding>(FragmentLogBinding::infla
         binding.root.insetPadding(top = true)
         binding.logList.insetPadding(bottom = true, sides = false)
         binding.logHeader.onBack { shell.pop() }
+        binding.logHeader.second(R.drawable.sym_share, R.string.log_share) { share() }
         binding.logHeader.action(R.drawable.sym_content_copy, R.string.action_copy) {
             Haptics.play(it, Haptics.Event.CONFIRM)
             requireContext().copyText(getString(R.string.run_log), lines.joinToString("\n"))
@@ -44,6 +46,8 @@ class LogFragment : ScreenFragment<FragmentLogBinding>(FragmentLogBinding::infla
 
         val id = arguments?.getLong(ARG_RECORD, 0L) ?: 0L
         if (id > 0) {
+            val full = graph.reports.lines(id)
+            if (full != null) return show(adapter, full)
             collect(graph.records.state.map { list -> list?.firstOrNull { it.id == id }?.safeLog }) { text ->
                 if (text != null) show(adapter, text.lines().filter { it.isNotBlank() })
             }
@@ -59,12 +63,22 @@ class LogFragment : ScreenFragment<FragmentLogBinding>(FragmentLogBinding::infla
         }
     }
 
+    private fun share() {
+        val done = graph.transfers.state.value as? WorkState.Transferred
+        val id = arguments?.getLong(ARG_RECORD, 0L)?.takeIf { it > 0 } ?: done?.historyId ?: 0L
+        val uri = graph.reports.toShare(id, lines)
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, getString(R.string.log_share)))
+    }
+
     private fun show(adapter: LineAdapter, next: List<String>) {
         lines = next
         adapter.submit(next)
         binding.logHeader.binding.headerAction.isVisible = next.isNotEmpty()
+        binding.logHeader.binding.headerSecond.isVisible = next.isNotEmpty()
         binding.logEmpty.root.isVisible = next.isEmpty()
-        binding.logEmpty.emptyIcon.set(R.drawable.sym_description, KitShape.SQUARE, Tone.NEUTRAL)
+        binding.logEmpty.emptyIcon.set(R.drawable.sym_description, Tone.NEUTRAL)
         binding.logEmpty.emptyTitle.setText(R.string.run_log_empty)
         binding.logEmpty.emptyText.isVisible = false
     }

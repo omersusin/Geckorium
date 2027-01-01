@@ -12,14 +12,15 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 
-    <com.omersusin.geckorium.ui.kit.ShapeIconView
+    <com.omersusin.geckorium.ui.kit.SymbolView
         android:id="@+id/sheetIcon"
-        android:layout_width="64dp"
-        android:layout_height="64dp"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
         android:layout_marginHorizontal="24dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="12dp"
         android:visibility="gone"
-        app:shapeIconSize="32dp"
+        app:symbolSize="28dp"
         tools:visibility="visible" />
 
     <TextView

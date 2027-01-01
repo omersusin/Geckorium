@@ -1,57 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Accent colours in the dark theme. -->
 <resources>
-    <!-- Geckorium Mineral palette, dark theme. Approved 2026-12-24. -->
-    <color name="md_primary">#7ED9CE</color>
-    <color name="md_on_primary">#003731</color>
-    <color name="md_primary_container">#005049</color>
-    <color name="md_on_primary_container">#9BF2E7</color>
-
-    <color name="md_secondary">#BFC4F0</color>
-    <color name="md_on_secondary">#282E58</color>
-    <color name="md_secondary_container">#3F4670</color>
-    <color name="md_on_secondary_container">#DDE1FF</color>
-
-    <color name="md_tertiary">#C1CE66</color>
-    <color name="md_on_tertiary">#2D3500</color>
-    <color name="md_tertiary_container">#444F00</color>
-    <color name="md_on_tertiary_container">#DDEB7A</color>
-
-    <color name="md_error">#FFB4AB</color>
-    <color name="md_on_error">#690005</color>
-    <color name="md_error_container">#93000A</color>
-    <color name="md_on_error_container">#FFDAD6</color>
-
-    <color name="md_background">#0E1513</color>
-    <color name="md_on_background">#DDE5E1</color>
-    <color name="md_surface">#0E1513</color>
-    <color name="md_on_surface">#DDE5E1</color>
-    <color name="md_surface_variant">#3D4946</color>
-    <color name="md_on_surface_variant">#BDC9C4</color>
-
-    <color name="md_surface_container_lowest">#090F0E</color>
-    <color name="md_surface_container_low">#161D1B</color>
-    <color name="md_surface_container">#1A211F</color>
-    <color name="md_surface_container_high">#242C2A</color>
-    <color name="md_surface_container_highest">#2F3735</color>
-
-    <color name="md_outline">#87938F</color>
-    <color name="md_outline_variant">#3D4946</color>
-
-    <color name="md_inverse_surface">#DDE5E1</color>
-    <color name="md_inverse_on_surface">#293230</color>
-    <color name="md_inverse_primary">#006A62</color>
-
-    <color name="md_success">#7ED9CE</color>
-    <color name="md_warning">#C1CE66</color>
-    <color name="md_info">#BFC4F0</color>
-    <color name="md_scrim">#000000</color>
-
-
-    <!-- Mineral tones. Used for data categories, accents and charts. -->
-    <color name="tone_malachite_container">#005049</color>
-    <color name="tone_malachite_on_container">#9BF2E7</color>
-    <color name="tone_malachite_accent">#7ED9CE</color>
-    <color name="tone_malachite_on_accent">#003731</color>
     <color name="tone_azurite_container">#3F4670</color>
     <color name="tone_azurite_on_container">#DDE1FF</color>
     <color name="tone_azurite_accent">#BFC4F0</color>

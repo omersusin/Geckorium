@@ -1,0 +1,102 @@
+# Tests and packs the version for computers. It has no secrets and publishes
+# nothing: the files are artifacts of the run. A release needs a decision of a person.
+name: PC
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'pc/**', 'core/**', 'app/src/main/res/**', '.github/workflows/pc.yml' ]
+  pull_request:
+    paths: [ 'pc/**', 'core/**', 'app/src/main/res/**', '.github/workflows/pc.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pc:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # An old Ubuntu on purpose: the files then also run on newer systems.
+          - { os: ubuntu-22.04, name: linux-x64 }
+          - { os: windows-latest, name: windows-x64 }
+          - { os: macos-latest, name: macos-arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: pc
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6.3.0
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v6.5.0
+      with:
+        validate-wrappers: true
+
+    - name: Tests
+      run: ./gradlew :core:test :engine:test :desktop:test
+
+    - name: Linux packages
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update -q
+        sudo apt-get install -yq fakeroot rpm
+        sh package-linux.sh
+
+    - name: Windows packages
+      if: runner.os == 'Windows'
+      run: |
+        ./gradlew :desktop:packageMsi :cli:bundle
+        mkdir -p build/dist
+        cp desktop/build/compose/binaries/main/msi/*.msi build/dist/
+        cd cli/build/bundle && 7z a -bd ../../../build/dist/geckorium-cli-windows-x64.zip geckorium
+
+    - name: macOS packages
+      if: runner.os == 'macOS'
+      run: |
+        ./gradlew :desktop:packageDmg :cli:bundle
+        mkdir -p build/dist
+        cp desktop/build/compose/binaries/main/dmg/*.dmg build/dist/
+        tar -C cli/build/bundle -czf build/dist/geckorium-cli-macos-arm64.tar.gz geckorium.app
+
+    - name: The command line version starts
+      run: |
+        case "$RUNNER_OS" in
+          Linux) tool=cli/build/bundle/geckorium/bin/geckorium ;;
+          Windows) tool=cli/build/bundle/geckorium/geckorium.exe ;;
+          macOS) tool=cli/build/bundle/geckorium.app/Contents/MacOS/geckorium ;;
+        esac
+        mkdir -p "$RUNNER_TEMP/empty-home"
+        "$tool" --version
+        "$tool" list --home "$RUNNER_TEMP/empty-home"
+
+    - name: Keep the files
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: geckorium-${{ matrix.name }}
+        path: pc/build/dist/*
+        if-no-files-found: error
+
+    - name: Keep the pictures of the screens
+      if: always()
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: screens-${{ matrix.name }}
+        path: pc/desktop/build/screens/*.png
+        if-no-files-found: ignore

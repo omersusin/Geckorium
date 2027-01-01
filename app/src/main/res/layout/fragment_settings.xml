@@ -232,7 +232,6 @@
                     android:id="@+id/setBackups"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_archive"
                     app:rowTitle="@string/set_backups"
                     app:rowTrailing="chevron" />
@@ -240,7 +239,6 @@
                     android:id="@+id/setClear"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_cleaning_services"
                     app:rowText="@string/set_clear_text"
                     app:rowTitle="@string/set_clear" />
@@ -248,7 +246,6 @@
                     android:id="@+id/setTrestle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_download"
                     app:rowTitle="@string/set_trestle"
                     app:rowTrailing="chevron" />
@@ -275,7 +272,6 @@
                     android:id="@+id/setBug"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_bug_report"
                     app:rowText="@string/set_bug_text"
                     app:rowTitle="@string/set_bug"
@@ -285,7 +281,6 @@
                     android:id="@+id/setFeature"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_lightbulb"
                     app:rowTitle="@string/set_feature"
                     app:rowTrailing="external" />
@@ -294,7 +289,6 @@
                     android:id="@+id/setBrowser"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_travel_explore"
                     app:rowTitle="@string/set_browser"
                     app:rowTrailing="external" />
@@ -312,7 +306,6 @@
                     android:id="@+id/setSupport"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_favorite"
                     app:rowTitle="@string/set_support"
                     app:rowTrailing="external" />
@@ -321,7 +314,6 @@
                     android:id="@+id/setCode"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_code"
                     app:rowTitle="@string/set_code"
                     app:rowTrailing="external" />
@@ -330,7 +322,6 @@
                     android:id="@+id/setContribute"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_volunteer_activism"
                     app:rowTitle="@string/set_contribute"
                     app:rowTrailing="external" />
@@ -339,7 +330,6 @@
                     android:id="@+id/setChannel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_campaign"
                     app:rowTitle="@string/set_channel"
                     app:rowTrailing="external" />
@@ -348,7 +338,6 @@
                     android:id="@+id/setGroup"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_forum"
                     app:rowTitle="@string/set_group"
                     app:rowTrailing="external" />
@@ -357,7 +346,6 @@
                     android:id="@+id/setDeveloper"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:kitShape="circle"
                     app:rowIcon="@drawable/sym_person"
                     app:rowTitle="@string/set_developer"
                     app:rowTrailing="chevron" />

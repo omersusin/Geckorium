@@ -28,10 +28,9 @@ import com.omersusin.geckorium.ui.kit.BrowserIconView
 import com.omersusin.geckorium.ui.kit.ChoiceSheet
 import com.omersusin.geckorium.ui.kit.ConfirmSheet
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
-import com.omersusin.geckorium.ui.kit.ShapeIconView
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.attrColor
+import com.omersusin.geckorium.ui.kit.children
 import com.omersusin.geckorium.ui.kit.collect
 import com.omersusin.geckorium.ui.kit.dp
 import com.omersusin.geckorium.ui.kit.formatCount
@@ -91,8 +90,7 @@ class SettingsFragment : ScreenFragment<FragmentSettingsBinding>(FragmentSetting
         binding.setAccess.text = getString(if (state.ready) R.string.check_access_ok else R.string.check_access_no)
         binding.setAccess.setIcon(
             if (state.ready) R.drawable.sym_verified_user else R.drawable.sym_gpp_maybe,
-            if (state.ready) KitShape.SUNNY else KitShape.COOKIE_4,
-            if (state.ready) Tone.MALACHITE else if (state.checking) Tone.NEUTRAL else Tone.CITRINE
+            if (state.ready) Tone.ACCENT else if (state.checking) Tone.NEUTRAL else Tone.WARN
         )
     }
 
@@ -123,43 +121,22 @@ class SettingsFragment : ScreenFragment<FragmentSettingsBinding>(FragmentSetting
         bindLanguage()
     }
 
-    /** Circles that turn into their mineral when chosen. */
     private fun bindAccents() {
         val current = graph.feel.accent
         binding.accentGrid.removeAllViews()
         for (accent in Accent.available()) {
-            val swatch = ShapeIconView(requireContext())
-            val chosen = accent == current
-            paintSwatch(swatch, accent, chosen, animate = false)
+            val swatch = SwatchView(requireContext())
+            swatch.show(accent)
+            swatch.isSelected = accent == current
             val name = getString(accentName(accent))
-            val cell = pickerCell(swatch, 52, name, chosen) { cell ->
+            val cell = pickerCell(swatch, 48, name, accent == current) { cell ->
                 if (graph.feel.accent == accent) return@pickerCell
                 Haptics.play(cell, Haptics.Event.SELECT)
-                paintSwatch(swatch, accent, chosen = true, animate = true)
-                cell.postDelayed({ graph.feel.changeAccent(accent) }, 220)
+                binding.accentGrid.children.forEach { it.isSelected = it === cell }
+                cell.postDelayed({ graph.feel.changeAccent(accent) }, 160)
             }
             binding.accentGrid.addView(cell)
         }
-    }
-
-    private fun paintSwatch(view: ShapeIconView, accent: Accent, chosen: Boolean, animate: Boolean) {
-        val tone = accent.tone
-        val icon = if (chosen) R.drawable.sym_check else if (tone == null) R.drawable.sym_palette else 0
-        view.set(icon, if (chosen) mineral(accent) else KitShape.CIRCLE, tone ?: Tone.NEUTRAL, animate)
-        if (tone != null) {
-            // The strong colour, because this is a colour sample, not a chip.
-            view.colors(tone.accent(requireContext()), view.attrColor(M.attr.colorSurface), animate)
-        }
-    }
-
-    private fun mineral(accent: Accent): KitShape = when (accent) {
-        Accent.MALACHITE -> KitShape.COOKIE_9
-        Accent.AZURITE -> KitShape.GEM
-        Accent.CITRINE -> KitShape.SUNNY
-        Accent.RHODONITE -> KitShape.CLOVER_4
-        Accent.AMETHYST -> KitShape.COOKIE_6
-        Accent.AQUAMARINE -> KitShape.PUFFY
-        Accent.WALLPAPER -> KitShape.FLOWER
     }
 
     private fun accentName(accent: Accent): Int = when (accent) {
@@ -191,7 +168,7 @@ class SettingsFragment : ScreenFragment<FragmentSettingsBinding>(FragmentSetting
             }
             val view = BrowserIconView(requireContext())
             view.setIcon(ContextCompat.getDrawable(requireContext(), drawable))
-            view.morphTo(if (icon == current) KitShape.COOKIE_9 else KitShape.SQUARE, animate = false)
+            view.isSelected = icon == current
             binding.iconGrid.addView(pickerCell(view, 56, getString(label), icon == current) { switchIcon(it, view, icon) })
         }
     }
@@ -203,7 +180,7 @@ class SettingsFragment : ScreenFragment<FragmentSettingsBinding>(FragmentSetting
             return shell.message(getString(R.string.set_busy))
         }
         Haptics.play(cell, Haptics.Event.SELECT)
-        view.morphTo(KitShape.COOKIE_9)
+        view.isSelected = true
         val app = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             val done = withContext(Dispatchers.IO) { LauncherIconManager.select(app, icon) }
@@ -295,9 +272,7 @@ class SettingsFragment : ScreenFragment<FragmentSettingsBinding>(FragmentSetting
                     text = getString(R.string.set_clear_q_text),
                     yes = getString(R.string.set_clear_yes),
                     no = getString(R.string.action_cancel),
-                    icon = R.drawable.sym_cleaning_services,
-                    shape = KitShape.CLOVER_4,
-                    tone = Tone.AQUAMARINE
+                    icon = R.drawable.sym_cleaning_services
                 )
             )
         }
@@ -319,6 +294,7 @@ class SettingsFragment : ScreenFragment<FragmentSettingsBinding>(FragmentSetting
         val ok = getString(R.string.set_cleared)
         val bad = getString(R.string.set_clear_failed)
         graph.scope.launch {
+            graph.reports.clear()
             val done = runCatching { graph.mover.clearLogsAndTemp() }.getOrDefault(false)
             shell.message(if (done) ok else bad)
         }

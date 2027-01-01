@@ -1,7 +1,6 @@
 package com.omersusin.geckorium.core.engine
 
 import android.content.Context
-import com.omersusin.geckorium.core.BrowserCatalog
 import com.omersusin.geckorium.core.CoreMessageId
 import com.omersusin.geckorium.core.MigrationOptions
 import com.omersusin.geckorium.core.PackageValidator
@@ -10,13 +9,13 @@ import com.omersusin.geckorium.core.TransferLedger
 import com.omersusin.geckorium.core.TransferOrder
 import com.omersusin.geckorium.core.capability.EngineKind
 import com.omersusin.geckorium.core.capability.TransferCategory
-import com.omersusin.geckorium.core.capability.TransferRouter
+import com.omersusin.geckorium.core.diary.Diary
+import com.omersusin.geckorium.core.diary.DiaryCode
+import com.omersusin.geckorium.core.extensions.ExtensionReader
 import com.omersusin.geckorium.core.extensions.ExtensionTwins
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.RootFiles
 import com.omersusin.geckorium.core.portable.SavedLogin
-import com.omersusin.geckorium.core.source.SourceAdapterId
-import com.omersusin.geckorium.core.source.WebViewSourceAdapters
 import com.omersusin.geckorium.model.MigrationResult
 import com.omersusin.geckorium.root.RootHelper
 
@@ -45,11 +44,12 @@ internal class TransferEngine(
     suspend fun run(
         order: TransferOrder,
         ledger: TransferLedger,
+        diary: Diary,
         onProgress: suspend (MigrationResult.Progress) -> Unit
     ): MigrationResult {
-        val session = TransferSession(Workspace(context), ledger, cancelled, onProgress)
+        val session = TransferSession(Workspace(context), ledger, diary, cancelled, onProgress)
         return session.run {
-            RootFiles(context.cacheDir, FOLDER).use { files -> transfer(session, files, order) }
+            RootFiles(context.cacheDir, FOLDER, diary).use { files -> transfer(session, files, order) }
         }
     }
 
@@ -59,6 +59,7 @@ internal class TransferEngine(
         if (order.sourcePackage == targetPackage) session.stop(CoreMessageId.SAME_SOURCE_TARGET)
         if (!RootHelper.checkRoot()) session.stop(CoreMessageId.ROOT_REQUIRED)
 
+        session.diary.add(DiaryCode.SYSTEM, *DeviceFacts.of(context))
         session.step("Locate", "Looking at both browsers", 2)
         val places = BrowserPlaces(context, session, files)
         val targetEngine = places.engineOf(targetPackage)
@@ -69,12 +70,22 @@ internal class TransferEngine(
         if (!started) session.stop(CoreMessageId.SCRIPT_EXTRACTION_FAILED)
 
         val source = order.passwordFile?.let(::PasswordFileSource)
-            ?: openSource(session, places, files, order.sourcePackage, targetEngine)
+            ?: order.parcel?.let { ParcelReader(order.sourcePackage, it) }
+            ?: places.openSource(order.sourcePackage, targetEngine)
         val target = places.prepare(targetPackage, targetEngine)
             ?: session.stop(CoreMessageId.TARGET_NOT_READY, places.labelOf(targetPackage))
 
+        if (order.parcel != null) {
+            val from = order.parcel.source
+            session.diary.add(DiaryCode.BROWSER, "role" to "SOURCE", "engine" to from.engine, "system" to from.system, "parcel" to true)
+        } else if (source.packageName.isNotEmpty()) {
+            val engine = source.place?.let { if (it is BrowserPlace.Gecko) EngineKind.GECKO else EngineKind.CHROMIUM } ?: EngineKind.WEBVIEW
+            session.diary.add(DiaryCode.BROWSER, "role" to "SOURCE", "engine" to engine, *DeviceFacts.browser(context, source.packageName))
+        }
+        session.diary.add(DiaryCode.BROWSER, "role" to "TARGET", "engine" to targetEngine, *DeviceFacts.browser(context, targetPackage))
+
         session.step("Close", "Closing both browsers", 8)
-        session.script.stop(listOf(source.packageName, targetPackage).filter { it.isNotEmpty() })
+        session.script.stop(listOfNotNull(source.packageName.takeIf { it.isNotEmpty() && order.parcel == null }, targetPackage))
         backUp(session, target, order.options)
 
         session.targetChanges()
@@ -82,33 +93,11 @@ internal class TransferEngine(
         session.step("Finish", "Finishing", 97)
     }
 
-    private suspend fun openSource(
-        session: TransferSession,
-        places: BrowserPlaces,
-        files: RootFiles,
-        packageName: String,
-        target: EngineKind
-    ): SourceReader {
-        PackageValidator.validateOrThrow(packageName, "Source")
-        val engine = places.engineOf(packageName)
-            // The user chose this app as a source, and it is no browser. Then it can only be a WebView app.
-            .let { if (it == EngineKind.UNKNOWN) EngineKind.WEBVIEW else it }
-        val adapter = BrowserCatalog.adapterIdFor(packageName) ?: SourceAdapterId.GENERIC.id
-        if (!TransferRouter.route(engine, target, sourceAdapterId = adapter).canStart) session.stop(CoreMessageId.ENGINE_UNKNOWN)
-        session.show("Engines: ${engine.name} to ${target.name}")
-        val label = places.labelOf(packageName)
-        val source = if (engine == EngineKind.WEBVIEW) {
-            WebViewSourceAdapters.resolve(packageName)?.let { WebViewSource(it, label, files) }
-        } else {
-            places.find(packageName, engine)?.let { BrowserSource(it, files) }
-        }
-        return source ?: session.stop(CoreMessageId.SOURCE_NOT_READY, label)
-    }
-
     private suspend fun backUp(session: TransferSession, target: BrowserPlace, options: MigrationOptions) {
         session.step("Backup", "Backing up the target", 10)
         val item = backupTarget(target)
         Workspace.space(item.dataDir)?.let {
+            session.diary.add(DiaryCode.BACKUP, "needed_kb" to it.neededKb, "free_kb" to it.freeKb, "fits" to it.fits)
             if (!it.fits) {
                 session.stop(
                     CoreMessageId.NO_SPACE, StorageSpacePolicy.megabytes(it.neededKb), StorageSpacePolicy.megabytes(it.freeKb)
@@ -118,6 +107,7 @@ internal class TransferEngine(
         val path = session.script.backup(item, options.fullBackupHash)
         session.checkCancelled()
         session.backupReady(path ?: session.stop(CoreMessageId.BACKUP_FAILED, target.label))
+        session.diary.add(DiaryCode.BACKUP, "ready" to true)
         // A big backup takes a while. The browser may have been woken up in the meantime.
         session.script.stop(listOf(target.packageName))
     }
@@ -144,6 +134,11 @@ internal class TransferEngine(
             place?.let {
                 Step(TransferCategory.EXTENSIONS, CoreMessageId.EXT_NOT_WRITTEN) {
                     ExtensionStep(session, files, it, target, options, twins).run()
+                }
+            },
+            source.extensions?.let {
+                Step(TransferCategory.EXTENSIONS, CoreMessageId.EXT_NOT_WRITTEN) {
+                    StoreExtensions(session, twins, target).run(it, ExtensionReader(files).read(target))
                 }
             },
             place?.let {

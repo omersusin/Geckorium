@@ -5,7 +5,6 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
@@ -25,8 +24,6 @@ class PairIconView @JvmOverloads constructor(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val plate = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cut = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
-    private val path = Path()
-    private val scratch = Matrix()
     private var source: Drawable? = null
     private var target: Drawable? = null
     private var sourceShader: BitmapShader? = null
@@ -61,19 +58,22 @@ class PairIconView @JvmOverloads constructor(
         sourceShader = sourceShader ?: shader(source, icon)
         targetShader = targetShader ?: shader(target, icon)
         drawIcon(canvas, sourceShader, back, back, icon)
-        KitShape.morph(KitShape.COOKIE_4, KitShape.COOKIE_4)
-            .writeTo(path, 0f, front, front, icon + dp(6f), scratch = scratch)
-        canvas.drawPath(path, cut)
+        square(canvas, front, front, icon + dp(4f), cut)
         drawIcon(canvas, targetShader, front, front, icon)
     }
 
     private fun drawIcon(canvas: Canvas, shader: BitmapShader?, cx: Float, cy: Float, size: Float) {
-        KitShape.morph(KitShape.COOKIE_4, KitShape.COOKIE_4).writeTo(path, 0f, cx, cy, size, scratch = scratch)
-        canvas.drawPath(path, plate)
+        square(canvas, cx, cy, size, plate)
         shader ?: return
         shader.setLocalMatrix(Matrix().apply { setTranslate(cx - size / 2f, cy - size / 2f) })
         paint.shader = shader
-        canvas.drawPath(path, paint)
+        square(canvas, cx, cy, size, paint)
+    }
+
+    private fun square(canvas: Canvas, cx: Float, cy: Float, size: Float, paint: Paint) {
+        val h = size / 2
+        val r = size * BrowserIconView.CORNER
+        canvas.drawRoundRect(cx - h, cy - h, cx + h, cy + h, r, r, paint)
     }
 
     private fun shader(icon: Drawable?, size: Float) = BitmapShader(

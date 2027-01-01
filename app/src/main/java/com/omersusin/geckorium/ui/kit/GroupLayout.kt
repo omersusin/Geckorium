@@ -1,161 +1,146 @@
 package com.omersusin.geckorium.ui.kit
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
-import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.RippleDrawable
 import android.util.AttributeSet
 import android.view.View
 import android.widget.LinearLayout
-import androidx.core.content.withStyledAttributes
+import com.google.android.material.R as M
 import com.omersusin.geckorium.R
 
 /**
- * Segmented group: rows with a 2dp gap that share one outer shape. It replaces
- * "card with a border that contains cards".
+ * One card with rows in it: a hairline around the card and a hairline between
+ * the rows. Cards never contain cards.
  *
- * Just add rows. The layout gives every visible child the right corners, also
- * when rows appear or disappear. A pressed row rounds its corners.
+ * Just add rows. Every visible child gets its slice of the card, also when
+ * rows appear or disappear.
  */
 class GroupLayout @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : LinearLayout(context, attrs) {
 
-    private var color = 0
-    private var outer = 0f
-    private var inner = 0f
-    private var gap = 0
-
     init {
         orientation = VERTICAL
-        color = attrColor(com.google.android.material.R.attr.colorSurfaceContainer)
-        outer = dp(28f)
-        inner = dp(4f)
-        gap = dp(2)
-        context.withStyledAttributes(attrs, R.styleable.GroupLayout) {
-            color = getColor(R.styleable.GroupLayout_groupColor, color)
-            outer = getDimension(R.styleable.GroupLayout_groupOuterRadius, outer)
-            inner = getDimension(R.styleable.GroupLayout_groupInnerRadius, inner)
-            gap = getDimensionPixelSize(R.styleable.GroupLayout_groupGap, gap)
-        }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        shapeChildren()
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-    }
-
-    private fun shapeChildren() {
         val shown = children.filter { it.visibility != View.GONE }
-        shown.forEachIndexed { index, child ->
-            val params = child.layoutParams as LayoutParams
-            val margin = if (index == 0) 0 else gap
-            if (params.topMargin != margin) params.topMargin = margin
-            val top = if (index == 0) outer else inner
-            val bottom = if (index == shown.lastIndex) outer else inner
-            applySegment(child, color, top, bottom, dp(20f))
-        }
-    }
-
-    companion object {
-        /** Also used by RecyclerView rows, where every row is its own view. */
-        fun applySegment(view: View, color: Int, top: Float, bottom: Float, pressed: Float) {
-            val existing = view.getTag(R.id.tag_segment) as? SegmentDrawable
-            if (existing != null) {
-                existing.color = color
-                existing.setCorners(top, bottom)
-                return
-            }
-            val segment = SegmentDrawable(view.context, color, top, bottom, pressed)
-            view.setTag(R.id.tag_segment, segment)
-            val ink = view.attrColor(com.google.android.material.R.attr.colorOnSurface)
-            view.background = RippleDrawable(rippleColor(ink), segment, null)
-            view.clipToOutline = true
-        }
+        shown.forEachIndexed { i, child -> CardSlice.apply(child, first = i == 0, last = i == shown.lastIndex) }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 }
 
-/** Rounded segment whose corners open up while it is pressed. */
-class SegmentDrawable(
-    context: Context,
-    color: Int,
-    private var top: Float,
-    private var bottom: Float,
-    private val pressedRadius: Float
-) : Drawable() {
+/**
+ * The part of a card that belongs to one row. [GroupLayout] and [GroupedList]
+ * both use it, so a short group and a long list look the same.
+ */
+class CardSlice private constructor(view: View, private val mask: Boolean) : Drawable() {
 
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-    private val path = Path()
-    private val rect = RectF()
-    private val radii = FloatArray(8)
-    private var press = 0f
-    private val spring = Motion.springValue(context, 0f, Motion.Spatial.FAST) {
-        press = it
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = view.attrColor(M.attr.colorSurfaceContainer) }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = view.attrColor(M.attr.colorOutlineVariant)
+        style = Paint.Style.STROKE
+        strokeWidth = view.dp(1f).coerceAtLeast(1f)
+    }
+    private val radius = view.resources.getDimension(R.dimen.gk_radius_card)
+    private val area = Path()
+    private val edge = Path()
+    private var first = false
+    private var last = false
+    private var inset = 0f
+    private var rtl = false
+
+    private fun update(first: Boolean, last: Boolean, inset: Float, rtl: Boolean) {
+        if (this.first == first && this.last == last && this.inset == inset && this.rtl == rtl) return
+        this.first = first
+        this.last = last
+        this.inset = inset
+        this.rtl = rtl
         rebuild()
         invalidateSelf()
-    }
-
-    var color: Int
-        get() = paint.color
-        set(value) {
-            if (paint.color == value) return
-            paint.color = value
-            invalidateSelf()
-        }
-
-    fun setCorners(top: Float, bottom: Float) {
-        if (this.top == top && this.bottom == bottom) return
-        this.top = top
-        this.bottom = bottom
-        rebuild()
-        invalidateSelf()
-    }
-
-    override fun isStateful() = true
-
-    override fun onStateChange(state: IntArray): Boolean {
-        spring.to(if (android.R.attr.state_pressed in state) 1f else 0f)
-        return true
     }
 
     override fun onBoundsChange(bounds: android.graphics.Rect) = rebuild()
 
     private fun rebuild() {
-        val t = (top + (maxOf(top, pressedRadius) - top) * press).coerceAtLeast(0f)
-        val b = (bottom + (maxOf(bottom, pressedRadius) - bottom) * press).coerceAtLeast(0f)
-        radii.fill(t, 0, 4)
-        radii.fill(b, 4, 8)
-        rect.set(bounds)
-        path.rewind()
-        path.addRoundRect(rect, radii, Path.Direction.CW)
+        val h = line.strokeWidth / 2
+        val l = bounds.left + h
+        val r = bounds.right - h
+        val t = bounds.top + if (first) h else 0f
+        val b = bounds.bottom - if (last) h else 0f
+        val top = if (first) radius else 0f
+        val bottom = if (last) radius else 0f
+        area.rewind()
+        area.addRoundRect(l, t, r, b, floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom), Path.Direction.CW)
+        edge.rewind()
+        if (first && last) {
+            edge.addPath(area)
+            return
+        }
+        // Open at the side where the next row continues.
+        if (first) {
+            edge.moveTo(l, b)
+            edge.lineTo(l, t + top)
+            edge.arcTo(l, t, l + 2 * top, t + 2 * top, 180f, 90f, false)
+            edge.lineTo(r - top, t)
+            edge.arcTo(r - 2 * top, t, r, t + 2 * top, 270f, 90f, false)
+            edge.lineTo(r, b)
+        } else if (last) {
+            edge.moveTo(r, t)
+            edge.lineTo(r, b - bottom)
+            edge.arcTo(r - 2 * bottom, b - 2 * bottom, r, b, 0f, 90f, false)
+            edge.lineTo(l + bottom, b)
+            edge.arcTo(l, b - 2 * bottom, l + 2 * bottom, b, 90f, 90f, false)
+            edge.lineTo(l, t)
+        } else {
+            edge.moveTo(l, t)
+            edge.lineTo(l, b)
+            edge.moveTo(r, t)
+            edge.lineTo(r, b)
+        }
+        if (last) return
+        edge.moveTo(if (rtl) l else l + inset, b - h)
+        edge.lineTo(if (rtl) r - inset else r, b - h)
     }
 
-    override fun draw(canvas: Canvas) = canvas.drawPath(path, paint)
-
-    override fun getOutline(outline: Outline) {
-        outline.alpha = 0f
-        if (android.os.Build.VERSION.SDK_INT >= 30) outline.setPath(path)
-        else outline.setRoundRect(bounds, minOf(top, bottom))
+    override fun draw(canvas: Canvas) {
+        canvas.drawPath(area, fill)
+        if (!mask) canvas.drawPath(edge, line)
     }
 
     override fun setAlpha(alpha: Int) {
-        paint.alpha = alpha
+        fill.alpha = alpha
     }
 
     override fun setColorFilter(filter: ColorFilter?) {
-        paint.colorFilter = filter
+        fill.colorFilter = filter
     }
-
-    override fun setTintList(tint: ColorStateList?) = Unit
 
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
+
+    companion object {
+        fun apply(view: View, first: Boolean, last: Boolean) {
+            @Suppress("UNCHECKED_CAST")
+            val parts = view.getTag(R.id.tag_segment) as? Pair<CardSlice, CardSlice> ?: run {
+                val made = CardSlice(view, mask = false) to CardSlice(view, mask = true)
+                view.setTag(R.id.tag_segment, made)
+                // The mask keeps the press colour inside the round corners.
+                view.background = RippleDrawable(rippleColor(view.attrColor(M.attr.colorOnSurface)), made.first, made.second)
+                made
+            }
+            // The divider starts under the words, not under the icon.
+            val inset = (view as? RowView)?.textStart ?: view.dp(16)
+            val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            parts.first.update(first, last, inset.toFloat(), rtl)
+            parts.second.update(first, last, inset.toFloat(), rtl)
+        }
+    }
 }

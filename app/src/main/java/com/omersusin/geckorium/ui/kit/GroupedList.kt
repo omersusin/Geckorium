@@ -3,13 +3,11 @@ package com.omersusin.geckorium.ui.kit
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import androidx.annotation.AttrRes
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.R as M
 import com.omersusin.geckorium.R
 
 /** One line of a [GroupedList]. */
@@ -34,16 +32,16 @@ sealed interface ListEntry {
 
 /**
  * Long lists in the same look as [GroupLayout]: rows that follow each other
- * share one outer shape. Use it whenever a list can grow past ten rows.
+ * share one card. Use it whenever a list can grow past ten rows.
  *
  * ```
  * val list = GroupedList(binding.list)
  * list.submit(records.map { ListEntry.Row(it.id, it) { title = it.title } })
  * ```
  */
-class GroupedList(view: RecyclerView, @AttrRes rowColor: Int = M.attr.colorSurfaceContainer) {
+class GroupedList(view: RecyclerView) {
 
-    private val adapter = Adapter(view.attrColor(rowColor))
+    private val adapter = Adapter()
 
     init {
         view.layoutManager = LinearLayoutManager(view.context)
@@ -68,7 +66,7 @@ class GroupedList(view: RecyclerView, @AttrRes rowColor: Int = M.attr.colorSurfa
 
     private class Holder(view: View) : RecyclerView.ViewHolder(view)
 
-    private class Adapter(private val color: Int) : ListAdapter<Placed, Holder>(object : DiffUtil.ItemCallback<Placed>() {
+    private class Adapter : ListAdapter<Placed, Holder>(object : DiffUtil.ItemCallback<Placed>() {
         override fun areItemsTheSame(old: Placed, new: Placed) =
             old.entry.javaClass == new.entry.javaClass && old.entry.key == new.entry.key
 
@@ -79,7 +77,7 @@ class GroupedList(view: RecyclerView, @AttrRes rowColor: Int = M.attr.colorSurfa
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val view = if (viewType == ROW) RowView(parent.context) else TextView(parent.context).apply {
                 setTextAppearance(R.style.Text_Section)
-                setPaddingRelative(dp(8), dp(24), dp(8), dp(10))
+                setPaddingRelative(dp(4), dp(28), dp(4), dp(8))
                 ViewCompat.setAccessibilityHeading(this, true)
             }
             view.layoutParams = RecyclerView.LayoutParams(
@@ -96,14 +94,7 @@ class GroupedList(view: RecyclerView, @AttrRes rowColor: Int = M.attr.colorSurfa
                 is ListEntry.Row -> {
                     val row = view as RowView
                     entry.bind(row)
-                    (row.layoutParams as RecyclerView.LayoutParams).topMargin = if (placed.first) 0 else row.dp(2)
-                    GroupLayout.applySegment(
-                        row,
-                        color,
-                        top = row.dp(if (placed.first) 28f else 4f),
-                        bottom = row.dp(if (placed.last) 28f else 4f),
-                        pressed = row.dp(20f)
-                    )
+                    CardSlice.apply(row, placed.first, placed.last)
                 }
             }
         }

@@ -5,7 +5,6 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.core.view.isVisible
-import com.google.android.material.R as M
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.core.StepState
 import com.omersusin.geckorium.databinding.ViewWorkBarBinding
@@ -13,9 +12,8 @@ import com.omersusin.geckorium.transfer.Outcome
 import com.omersusin.geckorium.transfer.WorkState
 import com.omersusin.geckorium.ui.kit.CategoryLook
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Motion
-import com.omersusin.geckorium.ui.kit.attrColor
+import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.dp
 import com.omersusin.geckorium.ui.run.RunText
 
@@ -50,10 +48,18 @@ class WorkBarView @JvmOverloads constructor(
                     Outcome.COMPLETE -> R.drawable.sym_check
                     Outcome.PARTIAL -> R.drawable.sym_info
                     else -> R.drawable.sym_error
+                },
+                when (work.outcome) {
+                    Outcome.COMPLETE -> Tone.ACCENT
+                    Outcome.PARTIAL -> Tone.WARN
+                    else -> Tone.DANGER
                 }
             )
-            is WorkState.Restored ->
-                finished(RunText.headline(context, work), if (work.ok) R.drawable.sym_check else R.drawable.sym_error)
+            is WorkState.Restored -> finished(
+                RunText.headline(context, work),
+                if (work.ok) R.drawable.sym_check else R.drawable.sym_error,
+                if (work.ok) Tone.ACCENT else Tone.DANGER
+            )
         }
         setShown(visible)
     }
@@ -63,8 +69,8 @@ class WorkBarView @JvmOverloads constructor(
         val title = RunText.now(context, work)
         val category = (work as? WorkState.Transferring)?.tallies
             ?.firstOrNull { it.state == StepState.ACTIVE }?.category
-        if (category != null) binding.workBarIcon.set(CategoryLook.of(category), animate = true)
-        else binding.workBarIcon.set(R.drawable.sym_route, KitShape.COOKIE_9, animate = true)
+        if (category != null) binding.workBarIcon.set(CategoryLook.of(category).icon, animate = true)
+        else binding.workBarIcon.set(R.drawable.sym_route, animate = true)
         binding.workBarTitle.text = title
         binding.workBarProgress.isVisible = true
         binding.workBarProgress.isIndeterminate = percent < 0
@@ -74,11 +80,8 @@ class WorkBarView @JvmOverloads constructor(
             context.getString(R.string.run_bar_cd, title, percent.coerceAtLeast(0))
     }
 
-    private fun finished(title: String, icon: Int) {
-        binding.workBarIcon.set(icon, KitShape.SOFT_BURST, animate = true)
-        binding.workBarIcon.colors(
-            attrColor(androidx.appcompat.R.attr.colorPrimary), attrColor(M.attr.colorOnPrimary), animate = true
-        )
+    private fun finished(title: String, icon: Int, tone: Tone) {
+        binding.workBarIcon.set(icon, tone, animate = true)
         binding.workBarTitle.text = title
         binding.workBarProgress.isVisible = false
         binding.workBarValue.text = ""
@@ -101,6 +104,6 @@ class WorkBarView @JvmOverloads constructor(
         }
         translationY = dp(40f)
         alpha = 0f
-        animate().translationY(0f).alpha(1f).setDuration(Motion.ENTER).setInterpolator(Motion.DECELERATE).start()
+        animate().translationY(0f).alpha(1f).setDuration(Motion.ENTER).setInterpolator(Motion.CURVE).start()
     }
 }

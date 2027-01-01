@@ -2,12 +2,18 @@ package com.omersusin.geckorium.core.extensions
 
 import com.omersusin.geckorium.core.ChromiumProfile
 import com.omersusin.geckorium.core.GeckoProfile
+import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.ChromiumExtensions
 import com.omersusin.geckorium.core.portable.GeckoAddons
 import com.omersusin.geckorium.core.portable.RootFiles
 
 /** Lists the extensions of a browser. One small file per browser, so the Transfer screen can ask, too. */
 class ExtensionReader(private val files: RootFiles) {
+
+    suspend fun read(place: BrowserPlace): List<BrowserExtension> = when (place) {
+        is BrowserPlace.Gecko -> gecko(place.profile)
+        is BrowserPlace.Chromium -> chromium(place.profile)
+    }
 
     suspend fun chromium(profile: ChromiumProfile): List<BrowserExtension> =
         ChromiumExtensions.list(files.pullText(profile.preferences)).map {

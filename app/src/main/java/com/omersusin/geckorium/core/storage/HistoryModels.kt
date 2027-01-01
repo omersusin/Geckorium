@@ -45,7 +45,9 @@ data class HistoryTally(
     val category: String,
     val state: String,
     val moved: Long = -1,
-    val skipped: Long = -1
+    val skipped: Long = -1,
+    /** Items that the target already had. -1 in rows of older versions. */
+    val there: Long = -1
 )
 
 data class HistoryRecord(

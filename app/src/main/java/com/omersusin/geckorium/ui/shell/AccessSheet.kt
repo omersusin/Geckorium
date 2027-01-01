@@ -10,7 +10,6 @@ import com.omersusin.geckorium.root.RootHelper.AccessMode
 import com.omersusin.geckorium.transfer.AccessState
 import com.omersusin.geckorium.ui.kit.Haptics
 import com.omersusin.geckorium.ui.kit.KitSheet
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.collect
 import com.omersusin.geckorium.ui.openApp
@@ -43,8 +42,7 @@ class AccessSheet : KitSheet<SheetAccessBinding>(SheetAccessBinding::inflate) {
         }
         frame.sheetIcon.set(
             icon,
-            if (state.ready) KitShape.SUNNY else KitShape.COOKIE_4,
-            if (state.ready) Tone.MALACHITE else Tone.CITRINE,
+            if (state.ready) Tone.ACCENT else Tone.WARN,
             animate = true
         )
         binding.accessState.setText(text)

@@ -1,10 +1,13 @@
 package com.omersusin.geckorium.core
 
 import android.content.Context
+import com.omersusin.geckorium.core.diary.Diary
+import com.omersusin.geckorium.core.engine.ParcelExport
 import com.omersusin.geckorium.core.engine.TransferEngine
 import com.omersusin.geckorium.core.engine.WorkScript
 import com.omersusin.geckorium.core.engine.Workspace
 import com.omersusin.geckorium.core.extensions.ExtensionTwins
+import com.omersusin.geckorium.core.parcel.Parcel
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.LoginReadResult
 import com.omersusin.geckorium.core.portable.SavedLogin
@@ -19,7 +22,9 @@ class TransferOrder(
     val sourcePackage: String,
     val targetPackage: String,
     val options: MigrationOptions,
-    val passwordFile: LoginReadResult? = null
+    val passwordFile: LoginReadResult? = null,
+    /** Data that came from another device or from a .geckorium file. */
+    val parcel: Parcel? = null
 )
 
 /**
@@ -39,10 +44,22 @@ class DataMover(
     suspend fun migrate(
         order: TransferOrder,
         ledger: TransferLedger,
+        diary: Diary,
         onProgress: suspend (MigrationResult.Progress) -> Unit
     ): MigrationResult = withContext(Dispatchers.IO) {
         cancelRequested = false
-        TransferEngine(context, twins(), { cancelRequested }, ::keepForFile).run(order, ledger, onProgress)
+        TransferEngine(context, twins(), { cancelRequested }, ::keepForFile).run(order, ledger, diary, onProgress)
+    }
+
+    /** Reads a browser into a parcel for another device. Nothing on the phone changes. Null when it could not start or was stopped. */
+    suspend fun pack(
+        packageName: String,
+        ledger: TransferLedger,
+        diary: Diary,
+        onProgress: suspend (MigrationResult.Progress) -> Unit
+    ): Pair<MigrationResult, Parcel?> = withContext(Dispatchers.IO) {
+        cancelRequested = false
+        ParcelExport(context) { cancelRequested }.run(packageName, ledger, diary, onProgress)
     }
 
     private fun keepForFile(target: BrowserPlace, logins: List<SavedLogin>) =
@@ -59,7 +76,7 @@ class DataMover(
     suspend fun rollback(backupPath: String, onLine: suspend (String) -> Unit): Boolean =
         withContext(Dispatchers.IO) {
             val workspace = Workspace(context)
-            if (!workspace.installScripts() || !workspace.beginRestore()) return@withContext false
+            if (!workspace.installScripts() || !workspace.beginLog("restore")) return@withContext false
             val script = WorkScript { line ->
                 workspace.log(line)
                 onLine(line)

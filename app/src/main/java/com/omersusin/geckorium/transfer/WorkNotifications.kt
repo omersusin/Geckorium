@@ -18,7 +18,6 @@ import androidx.core.content.ContextCompat
 import com.omersusin.geckorium.MainActivity
 import com.omersusin.geckorium.MigrationService
 import com.omersusin.geckorium.R
-import com.omersusin.geckorium.ui.kit.CategoryLook
 import com.omersusin.geckorium.ui.run.RunText
 
 /**
@@ -113,10 +112,10 @@ object WorkNotifications {
             val rows = (state as? WorkState.Transferring)?.tallies.orEmpty()
             style.setProgressSegments(
                 if (rows.isEmpty()) listOf(Notification.ProgressStyle.Segment(100))
-                else rows.mapIndexed { i, row ->
+                else rows.indices.map { i ->
                     val length = 100 / rows.size + if (i < 100 % rows.size) 1 else 0
                     Notification.ProgressStyle.Segment(length)
-                        .setColor(CategoryLook.of(row.category).tone.accent(context))
+                        .setColor(ContextCompat.getColor(context, R.color.gk_accent))
                 }
             )
             style.setProgress(percent)

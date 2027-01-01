@@ -1,94 +1,75 @@
-# Geckorium feature list
+# What Geckorium can do
 
-Status: 2026-12-25, `geckorium-next` preview. This describes what the code in
-this branch implements; device acceptance items are tracked in
-[`gap-list.md`](gap-list.md) and [`task-cards.md`](task-cards.md).
+Status: 2026-12-29, branch `geckorium-cross`. This says what the code does. What nobody
+has proven yet is in [`gap-list.md`](gap-list.md).
 
-## Interface
+## Kinds of data
 
-- Four top-level tabs: **Home**, **Transfer**, **History**, **Settings**.
-- Bottom navigation bar on phones, navigation rail on `w600dp` and wider
-  layouts; separate `w600dp` / `w840dp` resources for larger windows.
-- Home route card: source and target browsers, a drawn gecko along the route,
-  swap button, readiness state, access pill and last transfer shortcut.
-- Transfer screen: one switch per category, password consent per pair,
-  per-extension switches, preflight counts, backup/free-space check and
-  "not possible for this pair" reasons.
-- Run screen: live phase/progress, animated transfer map, cancellable Stop with
-  rollback, result counts, category rows and technical log sheet.
-- History: search, status filters, extension decisions, result details,
-  open-tab list, log view and restore action.
-- Settings: theme mode, language, six mineral accents or Android 12+ wallpaper
-  colours, pure-black dark theme, haptic level, reduce motion, slide-to-start,
-  backups page, launcher icon picker, diagnostics, Support Hub links, Trestle
-  import and updater (standard flavor only).
-- In-code design kit: 24 morphing Material shapes, eight tones (six mineral plus
-  neutral and danger), spatial/effect motion springs, haptics, rows, grouped
-  lists, edge fades, sheets, rolling numbers, transfer map and accessible
-  headers.
+| Kind | Android | Computer | File and network |
+|---|---|---|---|
+| History, with every visit | yes | yes | yes |
+| Bookmarks, with folders | yes | yes | yes |
+| Open tabs | yes | Firefox: written. Chromium: Geckorium opens them | yes |
+| Cookies | yes | yes, not `v20` | yes |
+| Website storage | same engine | no | no |
+| Passwords | yes, or CSV | yes, not `v20`, or CSV | yes |
+| Addresses | yes | yes | yes |
+| Form entries | yes | no | no |
+| Extensions | same engine: program and data. Else store links and known settings | store links | list, for store links |
+| Browser settings | same engine | no | no |
+| Firefox account | Firefox family | no | no |
 
-## Transfer engine
+Everything is **merged**: what the target had stays. The newer password and the website
+that was used last win.
 
-- One Kotlin engine for every browser pair, with shell scripts limited to
-  file copy, backup, stop and rollback operations.
-- Categories:
-  - History and bookmarks (merged; existing target rows stay).
-  - Open tabs (added to target tabs; target's own tabs preserved; visit dates
-    repaired where supported).
-  - Cookies and website sessions (merged with target-newer protection; encrypted
-    values converted where supported; partitioned cookies kept inside one
-    engine).
-  - Passwords (same and cross-engine conversion where the browser keeps local
-    logins; CSV file bridge for Google Password Manager targets; 30-minute
-    in-memory password expiry).
-  - Addresses and form entries.
-  - Extensions (same-engine program/settings/registration; Gecko to Chromium
-    known settings bridge plus store links; Chromium to Gecko store links;
-    target extension UI checked).
-  - Browser settings (same engine only).
-  - Firefox Account (same Gecko only; real account still needs device proof).
-- Target-first safety: validates package, creates a verified target backup and
-  journal, writes through private copies and atomic swaps, restores backup on
-  failure/cancel where possible, keeps backups in
-  `/data/local/tmp/geckorium/backup_*`, and never touches legacy
-  `/data/local/tmp/browser_relay/backup_*`.
-- Backup manifests (`GECKORIUM_BACKUP_V2`, with legacy Trestle V2 recognition)
-  validate counts, 64-bit byte totals, SHA-256 payloads, path traversal,
-  symlinks and package ownership.
+## Android
 
-## Browser support and detection
+- Four tabs: Home, Transfer, History, Settings. A rail on wide screens, two columns on tablets.
+- Home: two browsers, the gecko between them, access state, the last transfer.
+- Transfer: one row for each kind with its real count, extensions one by one, checks before the
+  start (access, space, profiles), reasons for what cannot move, consent for passwords.
+- Run: the same rows with real progress. Stop puts everything back.
+- Result: what arrived, what did not and why, store list, open tabs, detailed log, Restore.
+- Send to a device, receive from a device, save and open an encrypted file.
+- Backups: check, restore, delete. Import from Trestle.
+- Look: light, dark, system, pure black, accent, wallpaper colours. Haptics in three levels, less
+  motion, slide to start, keep the screen on. Four launcher icons.
+- Updates inside the app (standard version only).
 
-- Catalog: Gecko (Firefox family, Iceraven, Sideraven, Waterfox, Tor, Mull,
-  Fennec, Focus/Klar, WebLibre, IceCat, Clint, NicoFox) and Chromium (Chrome
-  family, Bare, Brave, Kiwi, Vivaldi, Edge, Opera, Samsung Internet, Yandex,
-  Mi, UC, Quark, Helium, Cromite, Bromite).
-- Dynamic detection: web-link package query, APK/split/shared-library marker
-  scan for Gecko and Chromium libraries (`libxul`, `libmozglue`, `libchrome`,
-  `libmonochrome*`, Chromium Android linker, `libwebviewchromium`), package
-  label/name hints, and profile evidence fallback during transfers.
-- DuckDuckGo Android is a read-only WebView source, not a Chromium profile.
-- Read-only WebView sources: Maglev, 1DM+ explicit adapters; generic WebView
-  probe supported for manual selection and cookie extraction.
+## Computer window
 
-## Localization and accessibility
+- Transfer: choose two browsers, or a file as the source, or a device or a file as the target.
+- Receive, with the six digits and the address for typing.
+- History with numbers, log, "Undo" and delete.
+- Settings: theme, language, folder.
+- Says when a browser is open, when a keyring is locked, when Firefox asks for its primary password.
 
-- English and Turkish resource keys at parity; new core messages use localized
-  string lookup.
-- Content descriptions, live-region progress, accessibility headings and
-  overlay focus isolation; reduced-motion setting respected by motion helpers.
-- Dynamic-text / large-font and tablet layouts exist in resources; real-device
-  200% and TalkBack acceptance still open.
+## Command line
 
-## Privacy, storage and updates
+`list`, `inspect`, `move`, `export`, `import`, `send`, `receive`, `backups`, `restore`, with
+`--dry-run` and `--json`. See [`cli.md`](cli.md).
 
-- Local-first: no analytics, ads, crash reporting or telemetry SDKs.
-- Migration and extension inventory perform no network requests.
-- Standard GitHub builds only: HTTPS-only in-app updater with bounded redirects,
-  strict GitHub host allowlist, checksum/digest/size verification and
-  certificate checks; `INTERNET` and install permissions exist only in that
-  flavor.
-- F-Droid flavor contains no updater classes, UI, install permissions or
-  `INTERNET` permission.
-- Settings cleanup removes only Geckorium logs/temp files and preserves all
-  backups and legacy Trestle data. Diagnostics include only allowlisted
-  technical fields, never raw logs, browser data, URLs or cookies.
+## Finding browsers
+
+- Android: a list of known packages, then any app that opens websites and carries the library
+  of Gecko or Chromium. WebView apps can only be read. A package name can be typed in.
+- Computer: by the files in a folder, not by names. A browser that nobody listed is found too.
+
+## Safety
+
+- Backup of the target before the first change. On a computer only the files that change.
+- Work happens in copies. A finished file replaces the old one in one step and is checked.
+- A browser that runs is never read or written.
+- Stop, error and an ended app: the old state comes back, or the next start offers it.
+- Files are AES-256-GCM with PBKDF2 (600 000 rounds). The network uses a fresh key each time
+  and six digits that two people compare.
+- No account, server, analytics or crash reports.
+
+## Log
+
+One line for every file, schema, read, merge, write and root command, with counts and times, as
+text and as JSON. Checked by a test to hold no address, name or value. See [`log-codes.md`](log-codes.md).
+
+## Languages
+
+English and Turkish, all texts, checked by tests on both systems.

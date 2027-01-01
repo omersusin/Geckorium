@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * transfer. Here a line costs O(1); the UI watches [version] and copies the
  * buffer only when it draws.
  */
-class WorkLog(private val capacity: Int = 800) {
+class WorkLog(private val capacity: Int = 6_000) {
     private val lines = ArrayDeque<String>(capacity)
     private val _version = MutableStateFlow(0L)
     val version: StateFlow<Long> = _version.asStateFlow()
@@ -24,13 +24,17 @@ class WorkLog(private val capacity: Int = 800) {
 
     fun add(raw: String): String {
         val safe = SafeLog.redactLine(raw.trim(), MAX_LINE)
-        if (safe.isEmpty()) return safe
+        if (safe.isNotEmpty()) put(safe)
+        return safe
+    }
+
+    /** A line of the diary. It is clean already, and redaction would only damage its numbers. */
+    fun put(safe: String) {
         synchronized(lines) {
             if (lines.size == capacity) lines.removeFirst()
             lines.addLast(safe)
         }
         _version.value++
-        return safe
     }
 
     fun snapshot(): List<String> = synchronized(lines) { lines.toList() }

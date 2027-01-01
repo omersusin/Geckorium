@@ -1,5 +1,6 @@
 package com.omersusin.geckorium.core.engine
 
+import com.omersusin.geckorium.core.diary.DiaryCode
 import android.content.Context
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.PortableTab
@@ -39,6 +40,9 @@ internal class TabOpener(
         } finally {
             screen.comeBack()
         }
+        session.diary.add(
+            DiaryCode.MERGE, "category" to "OPEN_TABS", "way" to "INTENTS", "tabs" to tabs.size, "pages" to pages.size, "opened" to opened
+        )
         if (opened == 0) return Result(pages.size, 0, newDates = false)
         session.script.stop(listOf(target.packageName))
         return Result(pages.size, opened, newDates = !restoreDates(target, pages, startedAt))
@@ -55,6 +59,7 @@ internal class TabOpener(
             is BrowserPlace.Chromium -> TabVisits.repairChromium(file, tabs, startedAt)
             is BrowserPlace.Gecko -> TabVisits.repairFirefox(file, tabs, startedAt)
         }
+        session.diary.add(DiaryCode.MERGE, "category" to "OPEN_TABS", "dates_restored" to changed)
         return changed == 0 || files.push(file, path, target.packageName)
     }
 

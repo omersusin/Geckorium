@@ -226,6 +226,7 @@ class HistoryRepository(private val helper: AppDatabase) {
                         .put("state", safeToken(tally.state))
                         .put("moved", tally.moved)
                         .put("skipped", tally.skipped)
+                        .put("there", tally.there)
                 )
             }
             return array.toString()
@@ -241,7 +242,8 @@ class HistoryRepository(private val helper: AppDatabase) {
                         category = obj.optString("category", "UNKNOWN"),
                         state = obj.optString("state", "UNKNOWN"),
                         moved = obj.optLong("moved", -1),
-                        skipped = obj.optLong("skipped", -1)
+                        skipped = obj.optLong("skipped", -1),
+                        there = obj.optLong("there", -1)
                     )
                 }
             } catch (_: Exception) {

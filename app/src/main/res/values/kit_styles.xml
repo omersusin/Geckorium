@@ -2,95 +2,101 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <item name="tag_segment" type="id" />
+    <item name="tag_state" type="id" />
     <item name="tag_springs" type="id" />
 
     <!-- ============================ Text ============================
-         Headings use the condensed cut of the system font, body text uses the
-         normal cut. Never set textSize in a layout: pick a style here.
+         The font is Instrument Sans in three weights, see res/font. Never set textSize in a layout: pick a style here.
          Set fontFamily AND android:fontFamily. AppCompat reads the first one,
          and the Material parent already fills it. -->
 
     <style name="Text" parent="TextAppearance.Material3.BodyLarge">
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:letterSpacing">0</item>
-        <item name="fontFamily">sans-serif</item>
-        <item name="android:fontFamily">sans-serif</item>
+        <item name="fontFamily">@font/instrument_sans_regular</item>
+        <item name="android:fontFamily">@font/instrument_sans_regular</item>
         <item name="android:textSize">16sp</item>
         <item name="lineHeight">23sp</item>
         <item name="android:lineHeight" tools:targetApi="28">23sp</item>
     </style>
 
-    <!-- 88sp: the percentage on the Run screen. One per screen. -->
+    <!-- the percentage on the Run screen. One per screen. -->
     <style name="Text.HeroNumber">
-        <item name="fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:textSize">88sp</item>
-        <item name="lineHeight">88sp</item>
-        <item name="android:lineHeight" tools:targetApi="28">88sp</item>
+        <item name="fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:textSize">64sp</item>
+        <item name="lineHeight">68sp</item>
+        <item name="android:lineHeight" tools:targetApi="28">68sp</item>
         <item name="android:letterSpacing">-0.02</item>
     </style>
 
-    <!-- 42sp: result headline. -->
+    <!-- result headline. -->
     <style name="Text.Headline">
-        <item name="fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:textSize">42sp</item>
-        <item name="lineHeight">44sp</item>
-        <item name="android:lineHeight" tools:targetApi="28">44sp</item>
+        <item name="fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:textSize">28sp</item>
+        <item name="lineHeight">34sp</item>
+        <item name="android:lineHeight" tools:targetApi="28">34sp</item>
+        <item name="android:letterSpacing">-0.015</item>
     </style>
 
-    <!-- 34sp: browser names on Home. -->
+    <!-- browser names on Home. -->
     <style name="Text.Hero">
-        <item name="fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:textSize">34sp</item>
-        <item name="lineHeight">38sp</item>
-        <item name="android:lineHeight" tools:targetApi="28">38sp</item>
-    </style>
-
-    <!-- 32sp: screen titles. -->
-    <style name="Text.Screen">
-        <item name="fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:textSize">32sp</item>
-        <item name="lineHeight">36sp</item>
-        <item name="android:lineHeight" tools:targetApi="28">36sp</item>
-    </style>
-
-    <!-- 24sp: sheet and dialog titles. -->
-    <style name="Text.Title">
-        <item name="fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:fontFamily">sans-serif-condensed-medium</item>
-        <item name="android:textSize">24sp</item>
+        <item name="fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:textSize">22sp</item>
         <item name="lineHeight">28sp</item>
         <item name="android:lineHeight" tools:targetApi="28">28sp</item>
+        <item name="android:letterSpacing">-0.015</item>
     </style>
 
-    <!-- 16sp medium: title above a group. Sentence case, never all caps. -->
+    <!-- screen titles. -->
+    <style name="Text.Screen">
+        <item name="fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:textSize">28sp</item>
+        <item name="lineHeight">34sp</item>
+        <item name="android:lineHeight" tools:targetApi="28">34sp</item>
+        <item name="android:letterSpacing">-0.015</item>
+    </style>
+
+    <!-- sheet and dialog titles. -->
+    <style name="Text.Title">
+        <item name="fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:fontFamily">@font/instrument_sans_semibold</item>
+        <item name="android:textSize">22sp</item>
+        <item name="lineHeight">28sp</item>
+        <item name="android:lineHeight" tools:targetApi="28">28sp</item>
+        <item name="android:letterSpacing">-0.015</item>
+    </style>
+
+    <!-- title above a group. Sentence case, never all caps. -->
     <style name="Text.Section">
-        <item name="fontFamily">sans-serif-medium</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textSize">16sp</item>
-        <item name="lineHeight">22sp</item>
-        <item name="android:lineHeight" tools:targetApi="28">22sp</item>
+        <item name="fontFamily">@font/instrument_sans_medium</item>
+        <item name="android:fontFamily">@font/instrument_sans_medium</item>
+        <item name="android:textSize">15sp</item>
+        <item name="lineHeight">20sp</item>
+        <item name="android:lineHeight" tools:targetApi="28">20sp</item>
     </style>
 
     <style name="Text.Row.Title" parent="Text">
-        <item name="android:textSize">17sp</item>
+        <item name="android:textSize">16sp</item>
         <item name="lineHeight">22sp</item>
         <item name="android:lineHeight" tools:targetApi="28">22sp</item>
+        <item name="fontFamily">@font/instrument_sans_medium</item>
+        <item name="android:fontFamily">@font/instrument_sans_medium</item>
     </style>
 
     <style name="Text.Row.Supporting" parent="Text">
         <item name="android:textSize">14sp</item>
-        <item name="lineHeight">19sp</item>
-        <item name="android:lineHeight" tools:targetApi="28">19sp</item>
+        <item name="lineHeight">20sp</item>
+        <item name="android:lineHeight" tools:targetApi="28">20sp</item>
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
     <style name="Text.Row.Value" parent="Text">
-        <item name="fontFamily">sans-serif-medium</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="fontFamily">@font/instrument_sans_medium</item>
+        <item name="android:fontFamily">@font/instrument_sans_medium</item>
         <item name="android:textSize">16sp</item>
         <item name="lineHeight">22sp</item>
         <item name="android:lineHeight" tools:targetApi="28">22sp</item>
@@ -111,8 +117,8 @@
     </style>
 
     <style name="Text.Label">
-        <item name="fontFamily">sans-serif-medium</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="fontFamily">@font/instrument_sans_medium</item>
+        <item name="android:fontFamily">@font/instrument_sans_medium</item>
         <item name="android:textSize">15sp</item>
         <item name="lineHeight">20sp</item>
         <item name="android:lineHeight" tools:targetApi="28">20sp</item>
@@ -127,11 +133,21 @@
         <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
     </style>
 
+    <style name="ShapeAppearance.Kit.Control" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
     <!-- =========================== Buttons ===========================
-         One filled button per screen. Everything else is tonal or text. -->
+         One filled button per screen, in the colour of the text. Everything else is quiet. -->
 
     <style name="Widget.Kit.Button" parent="Widget.Material3.Button">
-        <item name="android:minHeight">56dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Kit.Control</item>
+        <item name="backgroundTint">@color/kit_button_bg</item>
+        <item name="android:textColor">@color/kit_button_text</item>
+        <item name="iconTint">@color/kit_button_text</item>
+        <item name="rippleColor">?attr/colorSurface</item>
+        <item name="android:minHeight">52dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:paddingStart">24dp</item>
@@ -149,14 +165,8 @@
     </style>
 
     <style name="Widget.Kit.Button.Hero">
-        <item name="android:minHeight">68dp</item>
-        <item name="android:textSize">18sp</item>
-        <item name="iconGravity">end</item>
-        <item name="iconSize">26dp</item>
-        <item name="android:paddingStart">28dp</item>
-        <item name="android:paddingEnd">24dp</item>
-        <item name="android:textAlignment">viewStart</item>
-        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="iconGravity">textEnd</item>
     </style>
 
     <style name="Widget.Kit.Button.Tonal">
@@ -183,9 +193,9 @@
     <!-- One-line search field. Use an EditText with this style, no wrapper. -->
     <style name="Widget.Kit.Search" parent="Widget.AppCompat.EditText">
         <item name="android:background">@drawable/kit_search</item>
-        <item name="android:minHeight">56dp</item>
-        <item name="android:paddingStart">20dp</item>
-        <item name="android:paddingEnd">20dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
         <item name="android:drawablePadding">12dp</item>
         <item name="android:drawableStart">@drawable/sym_search</item>
         <item name="android:drawableTint">?attr/colorOnSurfaceVariant</item>
@@ -200,6 +210,7 @@
 
     <!-- Small status button in a header, for example "Root ready". -->
     <style name="Widget.Kit.Pill" parent="Widget.Material3.Button">
+        <item name="shapeAppearance">@style/ShapeAppearance.Kit.Control</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:insetTop">4dp</item>
         <item name="android:insetBottom">4dp</item>
@@ -211,8 +222,8 @@
         <item name="android:textAllCaps">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
-        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
-        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
         <item name="iconTint">?attr/colorPrimary</item>
         <item name="rippleColor">?attr/colorOnSurface</item>
         <item name="iconSize">20dp</item>
@@ -238,8 +249,10 @@
     </style>
 
     <style name="Widget.Kit.IconButton.Tonal" parent="Widget.Material3.Button.IconButton.Filled.Tonal">
-        <item name="android:layout_width">56dp</item>
-        <item name="android:layout_height">56dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Kit.Control</item>
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
         <item name="iconSize">24dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
@@ -253,7 +266,7 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">28dp</item>
-        <item name="android:layout_marginBottom">10dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
         <item name="android:paddingStart">4dp</item>
         <item name="android:paddingEnd">4dp</item>
         <item name="android:textAppearance">@style/Text.Section</item>
@@ -261,19 +274,22 @@
     </style>
 
     <style name="Widget.Kit.Chip" parent="Widget.Material3.Chip.Filter">
-        <item name="chipMinHeight">40dp</item>
-        <item name="chipCornerRadius">20dp</item>
-        <item name="android:textSize">15sp</item>
+        <item name="chipMinHeight">36dp</item>
+        <item name="chipCornerRadius">10dp</item>
+        <item name="android:textSize">14sp</item>
         <item name="chipStrokeWidth">0dp</item>
         <item name="chipBackgroundColor">@color/kit_chip_bg</item>
         <item name="android:textColor">@color/kit_chip_text</item>
-        <item name="checkedIconEnabled">false</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="android:textAppearance">@style/Text.Label</item>
         <item name="chipStartPadding">10dp</item>
         <item name="chipEndPadding">10dp</item>
     </style>
 
     <style name="Widget.Kit.NavigationBar" parent="Widget.Material3.BottomNavigationView">
-        <item name="android:minHeight">68dp</item>
+        <item name="itemIconTint">@color/kit_nav</item>
+        <item name="itemTextColor">@color/kit_nav</item>
+        <item name="android:minHeight">60dp</item>
         <item name="backgroundTint">?attr/colorSurfaceContainer</item>
         <item name="itemPaddingTop">8dp</item>
         <item name="itemPaddingBottom">8dp</item>
@@ -286,6 +302,8 @@
     </style>
 
     <style name="Widget.Kit.NavigationRail" parent="Widget.Material3.NavigationRailView">
+        <item name="itemIconTint">@color/kit_nav</item>
+        <item name="itemTextColor">@color/kit_nav</item>
         <item name="android:minWidth">92dp</item>
         <item name="android:background">?attr/colorSurfaceContainer</item>
         <item name="itemActiveIndicatorStyle">@style/Widget.Kit.NavigationIndicator</item>
@@ -297,24 +315,23 @@
 
     <style name="Widget.Kit.NavigationIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:width">60dp</item>
-        <item name="android:height">32dp</item>
-        <item name="android:color">?attr/colorSecondaryContainer</item>
+        <item name="android:height">28dp</item>
+        <item name="android:color">@android:color/transparent</item>
     </style>
 
     <style name="Text.Nav" parent="Text">
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">12sp</item>
         <item name="lineHeight">16sp</item>
         <item name="android:lineHeight" tools:targetApi="28">16sp</item>
     </style>
 
     <style name="Text.Nav.Active">
-        <item name="fontFamily">sans-serif-medium</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="fontFamily">@font/instrument_sans_medium</item>
+        <item name="android:fontFamily">@font/instrument_sans_medium</item>
     </style>
 
     <!-- ========================= Theme overlays =========================
-         An accent replaces only the primary family. Data categories keep their
-         own tones, so a chart never changes its meaning. -->
+         An accent replaces only the primary family. -->
 
     <style name="ThemeOverlay.Geckorium.Accent" parent="" />
     <style name="ThemeOverlay.Geckorium.Accent.Azurite">
@@ -322,8 +339,6 @@
         <item name="colorOnPrimary">@color/tone_azurite_on_accent</item>
         <item name="colorPrimaryContainer">@color/tone_azurite_container</item>
         <item name="colorOnPrimaryContainer">@color/tone_azurite_on_container</item>
-        <item name="colorSecondaryContainer">@color/tone_malachite_container</item>
-        <item name="colorOnSecondaryContainer">@color/tone_malachite_on_container</item>
     </style>
     <style name="ThemeOverlay.Geckorium.Accent.Citrine">
         <item name="colorPrimary">@color/tone_citrine_accent</item>
@@ -356,9 +371,9 @@
         <item name="android:windowBackground">@android:color/black</item>
         <item name="colorSurface">#000000</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
-        <item name="colorSurfaceContainerLow">#0C1110</item>
-        <item name="colorSurfaceContainer">#121817</item>
-        <item name="colorSurfaceContainerHigh">#1B2220</item>
-        <item name="colorSurfaceContainerHighest">#252D2B</item>
+        <item name="colorSurfaceContainerLow">#101213</item>
+        <item name="colorSurfaceContainer">#101213</item>
+        <item name="colorSurfaceContainerHigh">#1D2021</item>
+        <item name="colorSurfaceContainerHighest">#1D2021</item>
     </style>
 </resources>

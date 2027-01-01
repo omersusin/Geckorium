@@ -13,7 +13,7 @@
         android:accessibilityLiveRegion="polite"
         android:textAppearance="@style/Text.Body" />
 
-    <com.omersusin.geckorium.ui.kit.MorphButton
+    <com.omersusin.geckorium.ui.kit.KitButton
         android:id="@+id/trestleImport"
         style="@style/Widget.Kit.Button"
         android:layout_width="match_parent"

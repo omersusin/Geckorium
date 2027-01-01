@@ -5,7 +5,8 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:paddingHorizontal="24dp"
-    android:paddingTop="16dp">
+    android:paddingTop="16dp"
+    android:paddingBottom="@dimen/screen_margin">
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/packageField"
@@ -26,7 +27,7 @@
             android:maxLines="1" />
     </com.google.android.material.textfield.TextInputLayout>
 
-    <com.omersusin.geckorium.ui.kit.MorphButton
+    <com.omersusin.geckorium.ui.kit.KitButton
         android:id="@+id/packageAdd"
         style="@style/Widget.Kit.Button"
         android:layout_width="match_parent"

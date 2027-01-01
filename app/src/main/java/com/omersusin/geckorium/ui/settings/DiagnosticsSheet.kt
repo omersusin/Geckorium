@@ -11,7 +11,6 @@ import com.omersusin.geckorium.graph
 import com.omersusin.geckorium.ui.copyText
 import com.omersusin.geckorium.ui.kit.Haptics
 import com.omersusin.geckorium.ui.kit.KitSheet
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.collect
 import com.omersusin.geckorium.ui.openLink
@@ -25,7 +24,7 @@ class DiagnosticsSheet : KitSheet<SheetDiagnosticsBinding>(SheetDiagnosticsBindi
         title = getString(R.string.set_bug)
         text = getString(R.string.set_diag_text)
         frame.sheetIcon.isVisible = true
-        frame.sheetIcon.set(R.drawable.sym_bug_report, KitShape.COOKIE_7, Tone.AZURITE)
+        frame.sheetIcon.set(R.drawable.sym_bug_report, Tone.NEUTRAL)
         collect(combine(graph.access.state, graph.records.state) { access, records -> access.mode to records }) { (mode, records) ->
             val info = AppInfo.diagnostics(requireContext(), mode, records?.firstOrNull { !it.isLegacy })
             val summary = DiagnosticSummary.render(info)

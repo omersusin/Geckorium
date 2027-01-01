@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:keepScreenOn="true"
+    android:orientation="vertical">
+
+    <com.omersusin.geckorium.ui.kit.ScreenHeader
+        android:id="@+id/sendHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:headerBack="true"
+        app:headerTitle="@string/send_title" />
+
+    <com.omersusin.geckorium.ui.kit.FadeScrollView
+        android:id="@+id/sendScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+
+        <com.omersusin.geckorium.ui.kit.ColumnLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="24dp">
+
+            <TextView
+                android:id="@+id/sendHeadline"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="8dp"
+                android:accessibilityHeading="true"
+                android:visibility="gone"
+                android:textAppearance="@style/Text.Headline" />
+
+            <TextView
+                android:id="@+id/sendHelp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="8dp"
+                android:accessibilityLiveRegion="polite"
+                android:textAppearance="@style/Text.Body.Quiet" />
+
+            <TextView
+                android:id="@+id/sendProblem"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="8dp"
+                android:accessibilityLiveRegion="assertive"
+                android:textColor="?attr/colorError"
+                android:visibility="gone"
+                android:textAppearance="@style/Text.Body" />
+
+            <include
+                android:id="@+id/sendCode"
+                layout="@layout/part_code"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap" />
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/sendDevices"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap">
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/sendLooking"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowIcon="@drawable/sym_search"
+                    app:rowTitle="@string/send_looking"
+                    app:rowText="@string/send_looking_text" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/sendAddress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowIcon="@drawable/sym_language"
+                    app:rowTitle="@string/send_address"
+                    app:rowText="@string/send_address_text"
+                    app:rowTrailing="chevron" />
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/sendFile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowIcon="@drawable/sym_file_save"
+                    app:rowTitle="@string/send_file"
+                    app:rowText="@string/send_file_text"
+                    app:rowTrailing="chevron" />
+            </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/sendFrom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap">
+
+                <com.omersusin.geckorium.ui.kit.RowView
+                    android:id="@+id/sendBrowser"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:rowTrailing="chevron" />
+            </com.omersusin.geckorium.ui.kit.GroupLayout>
+
+            <com.omersusin.geckorium.ui.kit.GroupLayout
+                android:id="@+id/sendItems"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap" />
+
+            <com.omersusin.geckorium.ui.kit.KitButton
+                android:id="@+id/sendAction"
+                style="@style/Widget.Kit.Button.Hero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/block_gap" />
+
+        </com.omersusin.geckorium.ui.kit.ColumnLayout>
+    </com.omersusin.geckorium.ui.kit.FadeScrollView>
+</LinearLayout>

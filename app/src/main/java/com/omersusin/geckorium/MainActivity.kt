@@ -40,7 +40,6 @@ import com.omersusin.geckorium.ui.history.HistoryFragment
 import com.omersusin.geckorium.ui.home.HomeFragment
 import com.omersusin.geckorium.ui.kit.ConfirmSheet
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Motion
 import com.omersusin.geckorium.ui.kit.dp
 import com.omersusin.geckorium.ui.run.RunFragment
@@ -347,8 +346,7 @@ class MainActivity : AppCompatActivity(), Shell {
                 text = getString(R.string.notification_permission_message),
                 yes = getString(R.string.notification_permission_allow),
                 no = getString(R.string.notification_permission_skip),
-                icon = R.drawable.sym_notifications,
-                shape = KitShape.SUNNY
+                icon = R.drawable.sym_notifications
             )
         )
     }

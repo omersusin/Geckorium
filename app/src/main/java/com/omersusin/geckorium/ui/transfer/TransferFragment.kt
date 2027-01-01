@@ -1,7 +1,5 @@
 package com.omersusin.geckorium.ui.transfer
 
-import android.app.Activity
-import android.app.KeyguardManager
 import android.net.Uri
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,8 +32,8 @@ import com.omersusin.geckorium.ui.kit.CategoryLook
 import com.omersusin.geckorium.ui.kit.ConfirmSheet
 import com.omersusin.geckorium.ui.kit.GroupLayout
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.Motion
+import com.omersusin.geckorium.ui.kit.OwnerCheck
 import com.omersusin.geckorium.ui.kit.RowView
 import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.children
@@ -66,9 +64,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
     private var model: Model? = null
 
     /** The phone's own lock screen confirms who is asking for the passwords. */
-    private val ownerCheck = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) allowPasswords() else redraw()
-    }
+    private val ownerCheck = OwnerCheck(this) { if (it) allowPasswords() else redraw() }
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         // The view may be gone when Android closed the app behind the picker.
@@ -83,7 +79,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         binding.transferStart.setOnClickListener { start() }
         binding.transferSlide.onStart = { start() }
         binding.transferFileRow.setAction { openPasswordFile() }
-        onSheet(KEY_PASSWORDS) { if (it.getBoolean("yes")) confirmOwner() else redraw() }
+        onSheet(KEY_PASSWORDS) { if (it.getBoolean("yes")) ownerCheck.ask() else redraw() }
         onSheet(KEY_FILE) { if (it.getBoolean("yes")) addFromFile() else graph.passwordFiles.forget() }
 
         val state = combine(
@@ -151,7 +147,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         row.text = getString(label)
         row.contentDescription = getString(description, row.title)
         if (browser != null) row.setBrowser(browser.icon)
-        else row.setIcon(R.drawable.sym_add, KitShape.COOKIE_4, Tone.NEUTRAL)
+        else row.setIcon(R.drawable.sym_add, Tone.NEUTRAL)
     }
 
     private fun drawItems(m: Model) {
@@ -184,8 +180,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         // A limit is more useful than the general hint, but never replaces a count.
         val generic = main == getString(look.hint)
         row.text = if (limit == null) main else if (generic) limit else main + "\n" + limit
-        // An item that stays behind loses its colour.
-        if (item.moves) row.setIcon(look) else row.setIcon(look.icon, look.shape, Tone.NEUTRAL)
+        row.setIcon(look)
 
         if (item.category == TransferCategory.EXTENSIONS) return drawExtensions(row, item)
         row.setToggle(item.moves) { on -> switch(item.category, on) }
@@ -211,7 +206,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
             row.isVisible = capability != null
             if (capability == null) continue
             val look = CategoryLook.of(category)
-            row.setIcon(look.icon, KitShape.CIRCLE, Tone.NEUTRAL)
+            row.setIcon(look.icon, Tone.NEUTRAL)
             row.title = getString(look.label)
             row.text = ReasonText.impossible(
                 requireContext(), capability, m.route.source?.label.orEmpty(), m.route.target?.label.orEmpty()
@@ -243,7 +238,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         drawBackup(m, target)
         check(
             binding.checkClose, ok = true, icon = R.drawable.sym_block,
-            text = getString(R.string.check_close_text), quiet = true
+            text = getString(R.string.check_close_text)
         )
     }
 
@@ -294,12 +289,12 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
     }
 
     /** [ok] null = still checking. */
-    private fun check(row: RowView, ok: Boolean?, icon: Int, text: String?, quiet: Boolean = false) {
+    private fun check(row: RowView, ok: Boolean?, icon: Int, text: String?) {
         row.text = text
         when (ok) {
-            null -> row.setIcon(R.drawable.sym_pending, KitShape.CIRCLE, Tone.NEUTRAL)
-            true -> row.setIcon(icon, KitShape.CIRCLE, if (quiet) Tone.NEUTRAL else Tone.MALACHITE)
-            false -> row.setIcon(icon, KitShape.SOFT_BOOM, Tone.CITRINE)
+            null -> row.setIcon(R.drawable.sym_pending, Tone.NEUTRAL)
+            true -> row.setIcon(icon, Tone.NEUTRAL)
+            false -> row.setIcon(icon, Tone.WARN)
         }
     }
 
@@ -346,21 +341,9 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
                 yes = getString(R.string.pw_yes),
                 no = getString(R.string.pw_no),
                 icon = R.drawable.sym_key,
-                shape = KitShape.GEM,
-                tone = Tone.AMETHYST
+                tone = Tone.NEUTRAL
             )
         )
-    }
-
-    private fun confirmOwner() {
-        val keyguard = requireContext().getSystemService(KeyguardManager::class.java)
-        @Suppress("DEPRECATION")
-        val ask = keyguard?.takeIf { it.isDeviceSecure }?.createConfirmDeviceCredentialIntent(
-            getString(R.string.pw_lock_title), getString(R.string.pw_lock_text)
-        )
-        // A phone without a lock has nothing to ask for.
-        if (ask == null) return allowPasswords()
-        runCatching { ownerCheck.launch(ask) }.onFailure { allowPasswords() }
     }
 
     private fun allowPasswords() {
@@ -395,8 +378,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
                     yes = getString(R.string.pwfile_yes),
                     no = getString(R.string.action_cancel),
                     icon = R.drawable.sym_key,
-                    shape = KitShape.GEM,
-                    tone = Tone.AMETHYST
+                    tone = Tone.NEUTRAL
                 )
             )
         }
@@ -420,7 +402,7 @@ class TransferFragment : ScreenFragment<FragmentTransferBinding>(FragmentTransfe
         Haptics.play(binding.transferSwap, if (ok) Haptics.Event.SELECT else Haptics.Event.REJECT)
         if (ok && Motion.enabled(requireContext())) {
             binding.transferSwap.animate().rotationBy(180f).setDuration(Motion.ENTER)
-                .setInterpolator(Motion.EMPHASIZED).start()
+                .setInterpolator(Motion.CURVE).start()
         }
     }
 

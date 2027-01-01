@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Geckorium"
-include(":app")
+include(":app", ":core")

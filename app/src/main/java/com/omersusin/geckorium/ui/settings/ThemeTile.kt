@@ -15,7 +15,6 @@ import com.google.android.material.R as M
 import com.omersusin.geckorium.R
 import com.omersusin.geckorium.graph
 import com.omersusin.geckorium.ui.kit.Motion
-import com.omersusin.geckorium.ui.kit.Tone
 import com.omersusin.geckorium.ui.kit.attrColor
 import com.omersusin.geckorium.ui.kit.dp
 import com.omersusin.geckorium.ui.kit.mix
@@ -30,7 +29,8 @@ class ThemeTile @JvmOverloads constructor(
         @ColorInt val surface: Int,
         @ColorInt val panel: Int,
         @ColorInt val line: Int,
-        @ColorInt val accent: Int
+        @ColorInt val accent: Int,
+        @ColorInt val ink: Int
     )
 
     private var mode = 0
@@ -41,7 +41,6 @@ class ThemeTile @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
-    private val path = Path()
     private val clip = Path()
     private val box = RectF()
     private var ring = 0f
@@ -69,17 +68,18 @@ class ThemeTile @JvmOverloads constructor(
         val feel = context.graph.feel
         val black = night && feel.blackTheme
         return Palette(
-            surface = if (black) 0xFF000000.toInt() else ContextCompat.getColor(c, R.color.md_surface),
-            panel = ContextCompat.getColor(c, R.color.md_surface_container_highest),
-            line = ContextCompat.getColor(c, R.color.md_outline_variant),
-            accent = (feel.accent.tone ?: Tone.MALACHITE).accent(c)
+            surface = if (black) 0xFF000000.toInt() else ContextCompat.getColor(c, R.color.gk_canvas),
+            panel = ContextCompat.getColor(c, R.color.gk_surface),
+            line = ContextCompat.getColor(c, R.color.gk_hairline),
+            accent = ContextCompat.getColor(c, feel.accent.sample.takeIf { it != 0 } ?: R.color.gk_accent),
+            ink = ContextCompat.getColor(c, R.color.gk_ink)
         )
     }
 
     override fun onDraw(canvas: Canvas) {
         val inset = dp(3f)
         box.set(inset, inset, width - inset, height - inset)
-        val radius = dp(18f)
+        val radius = dp(12f)
         when (mode) {
             LIGHT -> paint(canvas, light, radius)
             DARK -> paint(canvas, dark, radius)
@@ -106,28 +106,32 @@ class ThemeTile @JvmOverloads constructor(
         val h = box.height()
         fill.color = p.surface
         canvas.drawRoundRect(box, radius, radius, fill)
+        // The route card, two lines of the ledger and the button.
+        val l = box.left + w * 0.13f
+        val r = box.right - w * 0.13f
+        val top = box.top + h * 0.14f
+        val bottom = box.top + h * 0.72f
+        val corner = dp(7f)
         fill.color = p.panel
-        val panelTop = box.top + h * 0.18f
-        val panelBottom = box.top + h * 0.70f
-        canvas.drawRoundRect(
-            box.left + w * 0.12f, panelTop, box.right - w * 0.12f, panelBottom, radius * 0.6f, radius * 0.6f, fill
-        )
-        val ax = box.left + w * 0.30f
-        val ay = panelTop + h * 0.13f
-        val bx = box.right - w * 0.30f
-        val by = panelBottom - h * 0.13f
+        canvas.drawRoundRect(l, top, r, bottom, corner, corner, fill)
         stroke.color = p.line
-        stroke.strokeWidth = dp(3f)
-        path.rewind()
-        path.moveTo(ax, ay)
-        path.cubicTo(ax, by, bx, ay, bx, by)
-        canvas.drawPath(path, stroke)
+        stroke.strokeWidth = dp(1f)
+        canvas.drawRoundRect(l, top, r, bottom, corner, corner, stroke)
+        val x = l + w * 0.14f
+        stroke.strokeWidth = dp(2f)
+        canvas.drawLine(x, top + h * 0.12f, x, bottom - h * 0.12f, stroke)
+        stroke.color = p.accent
+        canvas.drawLine(x, top + h * 0.12f, x, top + h * 0.30f, stroke)
+        val half = w * 0.055f
         fill.color = p.accent
-        canvas.drawCircle(ax, ay, w * 0.07f, fill)
-        canvas.drawCircle(bx, by, w * 0.07f, fill)
-        canvas.drawRoundRect(
-            box.left + w * 0.12f, box.top + h * 0.77f, box.right - w * 0.12f, box.top + h * 0.89f, h, h, fill
-        )
+        for (y in floatArrayOf(top + h * 0.11f, bottom - h * 0.11f)) {
+            canvas.drawRoundRect(x - half, y - half, x + half, y + half, half / 2, half / 2, fill)
+            stroke.color = p.line
+            stroke.strokeWidth = dp(3f)
+            canvas.drawLine(x + w * 0.14f, y, r - w * 0.14f, y, stroke)
+        }
+        fill.color = p.ink
+        canvas.drawRoundRect(l, box.top + h * 0.78f, r, box.top + h * 0.89f, dp(4f), dp(4f), fill)
     }
 
     private companion object {

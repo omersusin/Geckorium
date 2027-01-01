@@ -44,6 +44,7 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
         <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
+        <item name="android:textColorHighlight">@color/gk_accent_soft</item>
         <item name="android:windowActionModeOverlay">true</item>
 
         <!-- Every component starts from the kit, also when a layout sets no style. -->
@@ -55,13 +56,13 @@
 
     <style name="ShapeAppearance.Geckorium.ExtraLarge" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">28dp</item>
+        <item name="cornerSize">20dp</item>
     </style>
 
     <style name="ShapeAppearance.Geckorium.Sheet" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">32dp</item>
-        <item name="cornerSizeTopRight">32dp</item>
+        <item name="cornerSizeTopLeft">@dimen/gk_radius_sheet</item>
+        <item name="cornerSizeTopRight">@dimen/gk_radius_sheet</item>
         <item name="cornerSizeBottomLeft">0dp</item>
         <item name="cornerSizeBottomRight">0dp</item>
     </style>
@@ -88,6 +89,6 @@
 
     <style name="ShapeAppearance.Geckorium.Snackbar" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">16dp</item>
+        <item name="cornerSize">12dp</item>
     </style>
 </resources>

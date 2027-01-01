@@ -10,7 +10,6 @@ import com.omersusin.geckorium.transfer.Preflight
 import com.omersusin.geckorium.ui.ScreenFragment
 import com.omersusin.geckorium.ui.kit.GroupedList
 import com.omersusin.geckorium.ui.kit.Haptics
-import com.omersusin.geckorium.ui.kit.KitShape
 import com.omersusin.geckorium.ui.kit.ListEntry
 import com.omersusin.geckorium.ui.kit.RowView
 import com.omersusin.geckorium.ui.kit.Tone
@@ -44,7 +43,7 @@ class ExtensionsFragment : ScreenFragment<FragmentListBinding>(FragmentListBindi
         binding.listEmpty.root.isVisible = preflight.extensionsLoaded && decisions.isEmpty()
         if (preflight.extensionsLoaded && decisions.isEmpty()) {
             val source = graph.browsers.state.value.route.source?.label.orEmpty()
-            binding.listEmpty.emptyIcon.set(R.drawable.sym_extension, KitShape.PUFFY, Tone.NEUTRAL)
+            binding.listEmpty.emptyIcon.set(R.drawable.sym_extension, Tone.NEUTRAL)
             binding.listEmpty.emptyTitle.setText(if (plan == null) R.string.ext_fail else R.string.ext_empty)
             binding.listEmpty.emptyText.text = if (plan == null) null else getString(R.string.ext_empty_text, source)
         }

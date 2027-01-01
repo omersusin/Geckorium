@@ -1,5 +1,8 @@
 # Geckorium fresh-session handoff
 
+> **History since 2026-12-29.** Start with [`AGENTS.md`](../AGENTS.md) in the root folder and
+> [`task-cards.md`](task-cards.md). The privacy rules, rejected approaches and release rules below still hold.
+
 Status: archival pass completed 2026-12-24 from context at 76%. No updater
 code, sponsor file changes, support repository creation, or P1 scan were
 performed in this pass. All decisions below are locked unless marked open.

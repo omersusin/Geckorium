@@ -14,15 +14,15 @@
         android:clipToOutline="true"
         android:foreground="?attr/selectableItemBackground"
         android:gravity="center_vertical"
-        android:minHeight="64dp"
+        android:minHeight="56dp"
         android:orientation="horizontal"
         android:paddingHorizontal="16dp"
         android:paddingVertical="10dp">
 
-        <com.omersusin.geckorium.ui.kit.ShapeIconView
+        <com.omersusin.geckorium.ui.kit.SymbolView
             android:id="@+id/workBarIcon"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:layout_marginEnd="12dp" />
 
         <LinearLayout
@@ -38,7 +38,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textAppearance="@style/Text.Label"
-                android:textColor="?attr/colorOnPrimaryContainer"
+                android:textColor="?attr/colorOnSurface"
                 tools:text="Moving cookies" />
 
             <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -47,13 +47,10 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:importantForAccessibility="no"
-                app:indicatorColor="?attr/colorOnPrimaryContainer"
-                app:trackColor="@android:color/transparent"
+                app:indicatorColor="?attr/colorPrimary"
+                app:trackColor="?attr/colorOutlineVariant"
                 app:trackCornerRadius="2dp"
-                app:trackThickness="4dp"
-                app:waveAmplitude="3dp"
-                app:waveSpeed="12dp"
-                app:wavelength="28dp" />
+                app:trackThickness="3dp" />
         </LinearLayout>
 
         <TextView
@@ -62,8 +59,8 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
             android:fontFeatureSettings="tnum"
-            android:textAppearance="@style/Text.Title"
-            android:textColor="?attr/colorOnPrimaryContainer"
+            android:textAppearance="@style/Text.Label"
+            android:textColor="?attr/colorOnSurface"
             tools:text="42%" />
     </LinearLayout>
 </merge>

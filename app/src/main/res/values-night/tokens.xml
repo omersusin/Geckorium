@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark theme. See values/tokens.xml. -->
+<resources>
+    <color name="gk_canvas">#0E1011</color>
+    <color name="gk_surface">#17191A</color>
+    <color name="gk_sunken">#232627</color>
+    <color name="gk_hairline">#2A2E2F</color>
+
+    <color name="gk_ink">#F0F2F2</color>
+    <color name="gk_ink_2">#A9B0B1</color>
+    <color name="gk_ink_3">#8D9597</color>
+
+    <color name="gk_accent">#6AD0C3</color>
+    <color name="gk_on_accent">#04211E</color>
+    <color name="gk_accent_soft">#15332F</color>
+
+    <color name="gk_danger">#F28F87</color>
+    <color name="gk_danger_soft">#3D1D1A</color>
+    <color name="gk_warn">#E2B65B</color>
+    <color name="gk_warn_soft">#352A12</color>
+</resources>

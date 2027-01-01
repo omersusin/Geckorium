@@ -1,6 +1,8 @@
 package com.omersusin.geckorium.core.engine
 
 import com.omersusin.geckorium.core.ScriptProtocol
+import com.omersusin.geckorium.core.diary.Diary
+import com.omersusin.geckorium.core.diary.DiaryCode
 import com.omersusin.geckorium.core.portable.RootFiles
 import com.omersusin.geckorium.root.RootHelper
 import java.io.File
@@ -13,7 +15,7 @@ class CopyItem(val from: String, val to: String, val label: String)
  * browsers, backups and copying whole folders. The script only does what it is
  * told. What to copy is decided in Kotlin, where it can be tested.
  */
-internal class WorkScript(private val onLog: suspend (String) -> Unit) {
+internal class WorkScript(private val diary: Diary? = null, private val onLog: suspend (String) -> Unit) {
 
     class Result(val code: Int, val events: List<ScriptProtocol.Event>) {
         val ok: Boolean get() = code == ScriptProtocol.EXIT_COMPLETE
@@ -90,6 +92,8 @@ internal class WorkScript(private val onLog: suspend (String) -> Unit) {
         val events = ArrayList<ScriptProtocol.Event>()
         val code = execute("work.sh", listOf(verb) + arguments, environment) {
             events.add(it)
+            // Item labels are numbers, but the item of a backup is a path. So only the two codes.
+            if (it.status == "FAILED") diary?.add(DiaryCode.SHELL, "job" to verb, "event" to it.code, "status" to it.status)
             onEvent(it)
         }
         return Result(code, events)
@@ -100,16 +104,22 @@ internal class WorkScript(private val onLog: suspend (String) -> Unit) {
         arguments: List<String>,
         environment: Map<String, String>,
         onEvent: suspend (ScriptProtocol.Event) -> Unit
-    ): Int = RootHelper.execStreaming(
-        scriptPath = "${Workspace.SCRIPTS_DIR}/$script",
-        args = arguments,
-        environment = environment,
-        onProtocolLine = { line ->
-            val event = ScriptProtocol.parse(line)
-            if (event != null) onEvent(event) else onLog(line)
-        },
-        onLogLine = onLog
-    )
+    ): Int {
+        val start = System.nanoTime()
+        val code = RootHelper.execStreaming(
+            scriptPath = "${Workspace.SCRIPTS_DIR}/$script",
+            args = arguments,
+            environment = environment,
+            onProtocolLine = { line ->
+                val event = ScriptProtocol.parse(line)
+                if (event != null) onEvent(event) else onLog(line)
+            },
+            onLogLine = onLog
+        )
+        val job = arguments.firstOrNull()?.takeIf { script == "work.sh" }
+        diary?.add(DiaryCode.SHELL, "script" to script, "job" to job, "exit" to code, "ms" to (System.nanoTime() - start) / 1_000_000)
+        return code
+    }
 }
 
 /** What the backup script has to know about a browser. */

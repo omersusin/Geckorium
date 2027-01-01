@@ -15,7 +15,7 @@ import com.omersusin.geckorium.R
 import com.omersusin.geckorium.databinding.ViewRowBinding
 
 /**
- * The one list row of the app: shape icon, title, supporting text, value and an
+ * The one list row of the app: icon, title, supporting text, value and an
  * optional trailing control. Use it inside [GroupLayout].
  *
  * The whole row is the touch target. For [Trailing.TOGGLE] the row behaves as a
@@ -74,9 +74,12 @@ class RowView @JvmOverloads constructor(
     init {
         orientation = HORIZONTAL
         gravity = android.view.Gravity.CENTER_VERTICAL
-        if (minimumHeight == 0) minimumHeight = dp(72)
+        if (minimumHeight == 0) minimumHeight = dp(64)
         setPaddingRelative(dp(16), dp(12), dp(16), dp(12))
         isBaselineAligned = false
+        // The theme would paint over the drawables of the switch.
+        binding.rowSwitch.thumbTintList = null
+        binding.rowSwitch.trackTintList = null
         context.withStyledAttributes(attrs, R.styleable.RowView) {
             title = getString(R.styleable.RowView_rowTitle).orEmpty()
             text = getString(R.styleable.RowView_rowText)
@@ -84,27 +87,22 @@ class RowView @JvmOverloads constructor(
             trailing = Trailing.entries[getInt(R.styleable.RowView_rowTrailing, 0)]
             val icon = getResourceId(R.styleable.RowView_rowIcon, 0)
             if (icon != 0) {
-                setIcon(
-                    icon,
-                    KitShape.of(getInt(R.styleable.RowView_kitShape, 0)),
-                    Tone.of(getInt(R.styleable.RowView_tone, Tone.NEUTRAL.ordinal))
-                )
+                setIcon(icon, Tone.of(getInt(R.styleable.RowView_tone, 0)))
             }
         }
     }
 
-    fun setIcon(@DrawableRes icon: Int, shape: KitShape, tone: Tone, animate: Boolean = false) {
+    fun setIcon(@DrawableRes icon: Int, tone: Tone = Tone.NEUTRAL, animate: Boolean = false) {
         showLeading(binding.rowIcon)
-        binding.rowIcon.set(icon, shape, tone, animate)
+        binding.rowIcon.set(icon, tone, animate)
     }
 
-    fun setIcon(look: CategoryLook) = setIcon(look.icon, look.shape, look.tone)
+    fun setIcon(look: CategoryLook) = setIcon(look.icon)
 
-    /** Shows a browser icon in a mineral shape instead of a symbol. */
-    fun setBrowser(icon: Drawable?, shape: KitShape = KitShape.COOKIE_4) {
+    /** Shows a browser icon instead of a symbol. */
+    fun setBrowser(icon: Drawable?) {
         showLeading(binding.rowBrowser)
         binding.rowBrowser.setIcon(icon)
-        binding.rowBrowser.morphTo(shape, animate = false)
     }
 
     /** Shows source and target of a transfer as one overlapping pair. */
@@ -123,10 +121,21 @@ class RowView @JvmOverloads constructor(
     }
 
     /** Small status mark at the end of the row. 0 removes it. */
-    fun setBadge(@DrawableRes icon: Int, shape: KitShape = KitShape.CIRCLE, tone: Tone = Tone.NEUTRAL) {
+    fun setBadge(@DrawableRes icon: Int, tone: Tone = Tone.NEUTRAL) {
         binding.rowBadge.isVisible = icon != 0
-        if (icon != 0) binding.rowBadge.set(icon, shape, tone)
+        if (icon != 0) binding.rowBadge.set(icon, tone)
     }
+
+    /** Where the words begin, for the divider below the row. */
+    val textStart: Int
+        get() {
+            val leading = listOf<View>(binding.rowIcon, binding.rowBrowser, binding.rowPair).firstOrNull { it.isVisible }
+            return paddingStart + if (leading == null) 0 else leading.layoutParams.width + dp(16)
+        }
+
+    /** The line of a ledger row: what the engine does with it, see [TrackView]. */
+    val track: TrackView
+        get() = binding.rowTrack.also { it.isVisible = true }
 
     /** Turns the row into a switch. [listener] runs only for user changes. */
     fun setToggle(checked: Boolean, listener: (Boolean) -> Unit) {

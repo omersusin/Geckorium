@@ -1,21 +1,23 @@
 # Geckorium privacy statement
 
-Last updated: 2026-12-25
+Last updated: 2026-12-29
 
-Geckorium is a local-first Android browser data transfer tool. It moves data
-directly between installed browsers on your device. It has no accounts, no
+Geckorium is a local-first tool that moves browser data on Android, Windows, macOS
+and Linux. It moves data directly between installed browsers on your device. It has no accounts, no
 analytics, no advertising, no crash reporting and no telemetry SDKs. Browser
 data is not uploaded to a Geckorium server or any cloud service.
 
 ## Permissions and why they exist
 
-Geckorium declares only these Android permissions:
+On Android, Geckorium declares only these permissions:
 
-- `INTERNET` (standard GitHub builds only): used only when you check for app
-  updates or enable the optional automatic updater. Migration, extension
-  inventory and extension store links do not use this permission; store links
-  are opened by the browser you tap them in. The `fdroid` flavor has no
-  updater code and declares no `INTERNET` permission.
+- `INTERNET` and `CHANGE_WIFI_MULTICAST_STATE`: used while a "Send" or
+  "Receive" screen is open, for a direct connection to a device that you choose
+  in the same network (see below). In standard GitHub builds `INTERNET` is also
+  used when you check for app updates or enable the optional automatic updater.
+  The `fdroid` flavor has no updater code and never contacts the internet.
+  Migration, extension inventory and store links do not use this permission;
+  store links are opened by the browser you tap them in.
 - `WAKE_LOCK`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`:
   keep a long-running transfer or restore alive while you switch apps.
 - `POST_NOTIFICATIONS`: requested in context when you start a transfer on
@@ -44,6 +46,18 @@ With root access, Geckorium reads and writes the selected source and target
 browser profiles for the categories you choose. It creates a target profile
 backup before writing and can restore that backup. Browser profiles and the
 transfer workspace can contain sensitive data; they stay on the device.
+
+## On a computer
+
+Geckorium runs with your own rights and reads only the profile folders of browsers.
+It makes no connection to the internet. It keeps backups, a history without content and
+the detailed logs in its own folder: `%LOCALAPPDATA%\Geckorium`,
+`~/.local/share/geckorium` or `~/Library/Application Support/Geckorium`. Backups hold the
+old browser files as the browser had them. "Delete" in the history removes one transfer with its backup. Deleting this
+folder removes everything.
+
+An exported `.geckorium` file is always encrypted with a password. A `.csv` file with
+passwords is not: delete it after the import.
 
 ## Trestle import
 
@@ -94,6 +108,20 @@ service. Store-page links are opened in the browser you choose when you tap
 them; that browser contacts the store under its own privacy policy. Website
 site-data copy is limited to `http` and `https` website origins and excludes
 extension and internal browser origins.
+
+## Sending to another device
+
+Nothing is sent until you choose what to send, choose the device and confirm on
+both devices that they show the same six-digit code.
+
+- The connection goes directly from one device to the other. There is no server.
+- The data is encrypted with a key that exists only for this one connection.
+- While "Receive" is open, the device answers other Geckorium apps in the same
+  network with its name, its system and a port. Otherwise it stays silent.
+- What was read or received waits in memory for at most 30 minutes and is
+  forgotten when you leave the screen.
+- A saved `.geckorium` file is encrypted. Its password is shown once and not
+  stored.
 
 ## Optional in-app updater network destinations (standard GitHub builds)
 

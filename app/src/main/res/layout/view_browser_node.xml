@@ -1,33 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     tools:parentTag="android.widget.LinearLayout">
 
-    <com.omersusin.geckorium.ui.kit.BrowserIconView
-        android:id="@+id/nodeIcon"
-        android:layout_width="80dp"
-        android:layout_height="80dp" />
-
     <LinearLayout
-        android:id="@+id/nodeTexts"
-        android:layout_width="wrap_content"
+        android:id="@+id/nodeBody"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:orientation="vertical">
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/nodeLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/Text.Small" />
+        <com.omersusin.geckorium.ui.kit.BrowserIconView
+            android:id="@+id/nodeIcon"
+            android:layout_width="56dp"
+            android:layout_height="56dp" />
 
-        <TextView
-            android:id="@+id/nodeName"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textAppearance="@style/Text.Hero"
-            tools:text="Firefox" />
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/nodeLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/Text.Small" />
+
+            <TextView
+                android:id="@+id/nodeName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textAppearance="@style/Text.Hero"
+                tools:text="Firefox" />
+        </LinearLayout>
     </LinearLayout>
+
+    <ImageView
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginStart="12dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/sym_expand_more"
+        app:tint="?attr/colorOutline" />
 </merge>

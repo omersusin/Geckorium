@@ -13,12 +13,21 @@
 
     <TextView
         android:id="@+id/headerTitle"
+            android:maxLines="1"
+            app:autoSizeMaxTextSize="28sp"
+            app:autoSizeMinTextSize="14dp"
+            app:autoSizeTextType="uniform"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:accessibilityHeading="true"
         android:textAppearance="@style/Text.Screen"
         tools:targetApi="28" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/headerSecond"
+        style="@style/Widget.Kit.IconButton"
+        android:visibility="gone" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/headerAction"

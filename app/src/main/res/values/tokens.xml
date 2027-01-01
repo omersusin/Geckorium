@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The look of Geckorium on every system. The PC app reads this file and
+     values-night/tokens.xml too, so one change here changes both apps.
+     Meaning of every name: docs/design/design-system.md. -->
+<resources>
+    <!-- Surfaces, from the back to the front. Colourless on purpose: the browser icons bring the colour. -->
+    <color name="gk_canvas">#F4F5F5</color>
+    <color name="gk_surface">#FFFFFF</color>
+    <color name="gk_sunken">#ECEEEE</color>
+    <color name="gk_hairline">#E1E4E4</color>
+
+    <!-- Text and icons: main, supporting, quiet. -->
+    <color name="gk_ink">#15191A</color>
+    <color name="gk_ink_2">#535B5D</color>
+    <color name="gk_ink_3">#656D6F</color>
+
+    <!-- The one colour of the brand: selection, progress, links. -->
+    <color name="gk_accent">#006A62</color>
+    <color name="gk_on_accent">#FFFFFF</color>
+    <color name="gk_accent_soft">#DCEFEC</color>
+
+    <!-- Only with a meaning, and always next to words. -->
+    <color name="gk_danger">#AE2A22</color>
+    <color name="gk_danger_soft">#FAE6E4</color>
+    <color name="gk_warn">#7C5200</color>
+    <color name="gk_warn_soft">#F9EDD3</color>
+
+    <dimen name="gk_radius_control">10dp</dimen>
+    <dimen name="gk_radius_card">16dp</dimen>
+    <dimen name="gk_radius_sheet">20dp</dimen>
+
+    <!-- Milliseconds. press: feedback, move: things that change place, draw: numbers and tracks. -->
+    <integer name="gk_press">110</integer>
+    <integer name="gk_move">240</integer>
+    <integer name="gk_draw">620</integer>
+</resources>

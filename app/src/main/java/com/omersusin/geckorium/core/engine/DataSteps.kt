@@ -3,6 +3,7 @@ package com.omersusin.geckorium.core.engine
 import android.content.Context
 import com.omersusin.geckorium.core.CoreMessageId
 import com.omersusin.geckorium.core.capability.TransferCategory
+import com.omersusin.geckorium.core.diary.DiaryCode
 import com.omersusin.geckorium.core.portable.BrowserPlace
 import com.omersusin.geckorium.core.portable.ChromiumAddressStore
 import com.omersusin.geckorium.core.portable.CookieMover
@@ -18,7 +19,6 @@ import com.omersusin.geckorium.core.portable.SavedLogin
 import com.omersusin.geckorium.core.portable.SavedPlaces
 import com.omersusin.geckorium.core.portable.TabMover
 import com.omersusin.geckorium.core.portable.TabOutcome
-import com.omersusin.geckorium.core.portable.sameEngine
 
 /**
  * The steps for data that every browser has: history, bookmarks, cookies,
@@ -42,8 +42,7 @@ internal class DataSteps(
     private val to get() = target.label
     private val now = System.currentTimeMillis()
 
-    /** Details that only one browser family understands survive a transfer inside this family. */
-    private val same = source.place?.let { sameEngine(it, target) } ?: false
+    private val same = source.isLike(target)
 
     // ---- History and bookmarks ----------------------------------------------
 
@@ -51,6 +50,8 @@ internal class DataSteps(
         val read = source.places(history, bookmarks)
         val pages = read.pages
         val tree = read.bookmarks
+        if (history) noteRead(TransferCategory.HISTORY, pages?.size)
+        if (bookmarks) noteRead(TransferCategory.BOOKMARKS, tree?.bookmarkCount)
         if (history && pages == null) fail(TransferCategory.HISTORY, CoreMessageId.HISTORY_UNREADABLE, from)
         if (bookmarks && tree == null) fail(TransferCategory.BOOKMARKS, CoreMessageId.BOOKMARKS_UNREADABLE, from)
         if (pages?.isEmpty() == true) nothing(TransferCategory.HISTORY, CoreMessageId.HISTORY_NONE)
@@ -61,12 +62,12 @@ internal class DataSteps(
         if (job.pages == null && job.bookmarks == null) return
         val outcome = PlacesMover(files).write(target, job, same, now)
         outcome.history?.let {
-            session.show("History: ${it.pages} pages, ${it.visits} visits added")
-            ledger.moved(TransferCategory.HISTORY, it.pages.toLong())
+            noteWrite(TransferCategory.HISTORY, "pages" to it.pages, "visits" to it.visits, "same_engine" to same)
+            ledger.moved(TransferCategory.HISTORY, it.pages.toLong(), there = pages.orEmpty().size - it.pages.toLong())
         }
         outcome.bookmarks?.let {
-            session.show("Bookmarks: ${it.added} added, ${it.alreadyThere} were there")
-            ledger.moved(TransferCategory.BOOKMARKS, it.added.toLong())
+            noteWrite(TransferCategory.BOOKMARKS, "added" to it.added, "same" to it.alreadyThere)
+            ledger.moved(TransferCategory.BOOKMARKS, it.added.toLong(), there = it.alreadyThere.toLong())
             if (it.alreadyThere > 0) session.note(CoreMessageId.BOOKMARKS_KNOWN, it.alreadyThere, to)
         }
         if (outcome.historyFailed) fail(TransferCategory.HISTORY, CoreMessageId.HISTORY_NOT_WRITTEN, to)
@@ -82,7 +83,7 @@ internal class DataSteps(
         val new = files.pull(to, "forms_target.db") ?: return
         val added = FormEntries.merge(new, FormEntries.read(old))
         if (added > 0) check(files.push(new, to, target.packageName)) { "Form entries were not written" }
-        session.show("Form entries: $added added")
+        noteWrite(TransferCategory.HISTORY, "form_entries" to added)
     }
 
     private fun formFile(place: BrowserPlace): String? = when (place) {
@@ -94,6 +95,7 @@ internal class DataSteps(
 
     suspend fun cookies() {
         val read = source.cookies()
+        noteRead(TransferCategory.COOKIES, read?.cookies?.size, read?.unreadable)
         when {
             read == null || (read.cookies.isEmpty() && read.unreadable == 0) ->
                 return nothing(TransferCategory.COOKIES, CoreMessageId.COOKIES_NONE)
@@ -105,12 +107,12 @@ internal class DataSteps(
             CookieOutcome.WriteFailed -> fail(TransferCategory.COOKIES, CoreMessageId.COOKIES_NOT_WRITTEN, to)
             is CookieOutcome.Moved -> {
                 val done = outcome.write
-                session.show(
-                    "Cookies: ${done.added} added, ${done.updated} updated, ${done.keptNewer} newer in the target, " +
-                        "${done.expired} expired, ${done.invalid} invalid, ${done.partitioned} partitioned, " +
-                        "${outcome.unreadable} locked"
+                noteWrite(
+                    TransferCategory.COOKIES, "added" to done.added, "updated" to done.updated, "newer" to done.keptNewer,
+                    "expired" to done.expired, "invalid" to done.invalid, "partitioned" to done.partitioned,
+                    "unreadable" to outcome.unreadable, "google" to outcome.googleSignIn
                 )
-                ledger.moved(TransferCategory.COOKIES, (done.added + done.updated).toLong(), outcome.unreadable.toLong())
+                ledger.moved(TransferCategory.COOKIES, (done.added + done.updated).toLong(), outcome.unreadable.toLong(), done.keptNewer.toLong())
                 if (outcome.unreadable > 0) session.note(CoreMessageId.COOKIES_LOCKED, outcome.unreadable, from)
                 if (done.invalid + done.partitioned + done.keptNewer > 0) {
                     session.note(
@@ -141,6 +143,7 @@ internal class DataSteps(
             place != null -> mover.move(place, target, now)
             else -> return
         }
+        session.diary.add(DiaryCode.READ, "category" to TransferCategory.PASSWORDS, "result" to outcome.javaClass.simpleName)
         when (outcome) {
             PasswordOutcome.Empty -> nothing(TransferCategory.PASSWORDS, CoreMessageId.PASSWORDS_NONE)
             PasswordOutcome.SourceHasNoStore ->
@@ -158,7 +161,7 @@ internal class DataSteps(
                 fail(TransferCategory.PASSWORDS, CoreMessageId.PASSWORDS_NOT_WRITTEN, to)
             is PasswordOutcome.NeedsFile -> {
                 passwordsForFile(outcome.logins)
-                session.show("Passwords: ${outcome.logins.size} wait for a file")
+                noteWrite(TransferCategory.PASSWORDS, "for_file" to outcome.logins.size, "unreadable" to outcome.unreadable)
                 ledger.partial(TransferCategory.PASSWORDS, "FILE")
                 session.note(CoreMessageId.PASSWORDS_IN_FILE, to, outcome.logins.size)
                 lockedPasswords(outcome.unreadable)
@@ -168,8 +171,11 @@ internal class DataSteps(
     }
 
     private suspend fun report(done: LoginWriteResult, unreadable: Int) {
-        session.show("Passwords: ${done.added} added, ${done.changed} changed, ${done.same} the same, ${done.keptNewer} kept")
-        ledger.moved(TransferCategory.PASSWORDS, (done.added + done.changed).toLong(), unreadable.toLong())
+        noteWrite(
+            TransferCategory.PASSWORDS, "added" to done.added, "updated" to done.changed, "same" to done.same,
+            "newer" to done.keptNewer, "unsupported" to done.unsupported, "unreadable" to unreadable
+        )
+        ledger.moved(TransferCategory.PASSWORDS, (done.added + done.changed).toLong(), unreadable.toLong(), (done.same + done.keptNewer).toLong())
         if (done.keptNewer > 0) session.note(CoreMessageId.PASSWORDS_KEPT, done.keptNewer, to)
         lockedPasswords(unreadable)
     }
@@ -183,11 +189,8 @@ internal class DataSteps(
     // ---- Addresses for forms ------------------------------------------------------
 
     suspend fun addresses() {
-        val place = source.place ?: return
-        // Neither browser creates the file before the first address or form was saved.
-        val found = files.pull(addressFile(place), "addresses_source.db")?.let {
-            if (place is BrowserPlace.Gecko) GeckoAddressStore.read(it) else ChromiumAddressStore.read(it)
-        }.orEmpty().filter { !it.isEmpty }
+        val found = source.addresses() ?: return
+        noteRead(TransferCategory.ADDRESSES, found.size)
         if (found.isEmpty()) return nothing(TransferCategory.ADDRESSES, CoreMessageId.ADDRESSES_NONE)
         val path = addressFile(target)
         val file = files.pull(path, "addresses_target.db")
@@ -197,14 +200,9 @@ internal class DataSteps(
         if (added == null || (added > 0 && !files.push(file, path, target.packageName))) {
             return fail(TransferCategory.ADDRESSES, CoreMessageId.ADDRESSES_NOT_WRITTEN, to)
         }
-        session.show("Addresses: $added added, ${found.size - added} were there")
-        ledger.moved(TransferCategory.ADDRESSES, added.toLong())
+        noteWrite(TransferCategory.ADDRESSES, "added" to added, "same" to found.size - added)
+        ledger.moved(TransferCategory.ADDRESSES, added.toLong(), there = (found.size - added).toLong())
         if (found.size > added) session.note(CoreMessageId.ADDRESSES_KNOWN, found.size - added, to)
-    }
-
-    private fun addressFile(place: BrowserPlace) = when (place) {
-        is BrowserPlace.Gecko -> "${place.profile.dataDir}/databases/${GeckoAddressStore.FILE}"
-        is BrowserPlace.Chromium -> "${place.profile.profileDir}/${ChromiumAddressStore.FILE}"
     }
 
     // ---- Open tabs --------------------------------------------------------------
@@ -212,6 +210,7 @@ internal class DataSteps(
     /** Comes last, because a browser whose tab storage is closed has to be opened for it. */
     suspend fun tabs() {
         val tabs = source.tabs()
+        noteRead(TransferCategory.OPEN_TABS, tabs.size)
         if (tabs.isEmpty()) return nothing(TransferCategory.OPEN_TABS, CoreMessageId.TABS_NONE)
         session.checkCancelled()
         when (val outcome = TabMover(files).write(target, tabs, now)) {
@@ -219,7 +218,7 @@ internal class DataSteps(
             TabOutcome.WriteFailed -> fail(TransferCategory.OPEN_TABS, CoreMessageId.TABS_NOT_WRITTEN, to)
             TabOutcome.NeedsOpening -> {
                 val opened = TabOpener(context, session, files).open(target, tabs)
-                session.show("Open tabs: ${opened.opened} of ${opened.asked} opened one by one")
+                noteWrite(TransferCategory.OPEN_TABS, "opened" to opened.opened, "asked" to opened.asked, "new_dates" to opened.newDates)
                 val missing = opened.asked - opened.opened
                 ledger.moved(TransferCategory.OPEN_TABS, opened.opened.toLong(), missing.toLong())
                 if (missing > 0) session.note(CoreMessageId.TABS_NOT_OPENED, missing, to)
@@ -229,22 +228,29 @@ internal class DataSteps(
     }
 
     private suspend fun tabsPlaced(added: Int, alreadyOpen: Int) {
-        session.show("Open tabs: $added added, $alreadyOpen were open")
-        ledger.moved(TransferCategory.OPEN_TABS, added.toLong())
+        noteWrite(TransferCategory.OPEN_TABS, "added" to added, "same" to alreadyOpen)
+        ledger.moved(TransferCategory.OPEN_TABS, added.toLong(), there = alreadyOpen.toLong())
         if (alreadyOpen > 0) session.note(CoreMessageId.TABS_ALREADY_OPEN, alreadyOpen, to)
     }
+
+    // ---- For the log ----------------------------------------------------------------
+
+    private fun noteRead(category: TransferCategory, items: Int?, unreadable: Int? = 0) =
+        session.diary.add(DiaryCode.READ, "category" to category, "items" to items, "unreadable" to unreadable)
+
+    private fun noteWrite(category: TransferCategory, vararg facts: Pair<String, Any?>) =
+        session.diary.add(DiaryCode.MERGE, "category" to category, *facts)
 
     // ---- Endings ------------------------------------------------------------------
 
     private suspend fun fail(category: TransferCategory, id: CoreMessageId, label: String) {
-        session.show("[ERR] ${category.name}: ${id.name}")
+        session.diary.add(DiaryCode.ERROR, "where" to category, "type" to "FAILED", "id" to id)
         ledger.failed(category, id.name)
         session.note(id, label)
     }
 
     /** The source simply has none of it. That is a complete answer, not an error. */
     private suspend fun nothing(category: TransferCategory, id: CoreMessageId) {
-        session.show("${category.name}: nothing to move")
         ledger.moved(category, 0)
         session.note(id, from)
     }

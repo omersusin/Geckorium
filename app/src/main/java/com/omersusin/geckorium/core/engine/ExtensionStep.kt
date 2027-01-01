@@ -6,6 +6,7 @@ import com.omersusin.geckorium.core.CoreMessageId
 import com.omersusin.geckorium.core.GeckoProfile
 import com.omersusin.geckorium.core.MigrationOptions
 import com.omersusin.geckorium.core.capability.TransferCategory.EXTENSIONS
+import com.omersusin.geckorium.core.diary.DiaryCode
 import com.omersusin.geckorium.core.extensions.BrowserExtension
 import com.omersusin.geckorium.core.extensions.ExtensionPlan
 import com.omersusin.geckorium.core.extensions.ExtensionReader
@@ -50,6 +51,9 @@ internal class ExtensionStep(
             is BrowserPlace.Gecko -> reader.gecko(from.profile)
             is BrowserPlace.Chromium -> reader.chromium(from.profile)
         }.filter { options.isExtensionSelected(it.id) }
+        session.diary.add(
+            DiaryCode.READ, "category" to EXTENSIONS, "chosen" to chosen.size, "from" to from.javaClass.simpleName, "to" to to.javaClass.simpleName
+        )
         if (chosen.isEmpty()) {
             session.show("Extensions: nothing to move")
             return session.ledger.moved(EXTENSIONS, 0)
@@ -101,6 +105,10 @@ internal class ExtensionStep(
             files.pushText(
                 GeckoAddons.merge(old, registered, ids, asBrowserWrites(profile)), "$profile/${GeckoAddons.FILE}", owner
             )
+        session.diary.add(
+            DiaryCode.MERGE, "category" to EXTENSIONS, "part" to "REGISTRATION", "programs" to ids.size, "prefs_changed" to changes.size,
+            "permissions" to (permissions != null), "written" to done
+        )
         if (!done) {
             // Without a registration the programs would be strangers in the profile.
             val before = GeckoAddons.list(old).mapTo(HashSet()) { it.id }
@@ -165,7 +173,9 @@ internal class ExtensionStep(
         }
         if (ids.isEmpty()) return ids
         val merged = ChromiumExtensions.merge(current, files.pullText(from.preferences), ids)
-        return if (files.pushText(merged, to.preferences, owner)) ids else emptySet()
+        val done = files.pushText(merged, to.preferences, owner)
+        session.diary.add(DiaryCode.MERGE, "category" to EXTENSIONS, "part" to "REGISTRATION", "programs" to ids.size, "written" to done)
+        return if (done) ids else emptySet()
     }
 
     /**
@@ -185,6 +195,10 @@ internal class ExtensionStep(
         val result = session.script.copy(parts.flatMap { it.second }, uid, files)
         session.checkCancelled()
         val failed = result.events.filter { it.code == "COPY" && it.status != "OK" }.mapTo(HashSet()) { it.itemId }
+        session.diary.add(
+            DiaryCode.PUSH, "category" to EXTENSIONS, "with_program" to parts.size, "of" to chosen.size,
+            "items" to parts.sumOf { it.second.size }, "failed_items" to failed.size
+        )
         return parts.filter { (_, items) -> items.none { it.label in failed } }.mapTo(LinkedHashSet()) { it.first }
     }
 
@@ -210,6 +224,7 @@ internal class ExtensionStep(
             val values = settingsOf(root, extension.id, uuids[extension.id]?.let { GeckoAddonStorage.folders(stored, it) }.orEmpty())
             if (values.isNotEmpty() && addSettings(values, "${to.profileDir}/Local Extension Settings/$id")) ready++
         }
+        session.diary.add(DiaryCode.MERGE, "category" to EXTENSIONS, "part" to "BRIDGE", "chosen" to chosen.size, "installed" to installed.size, "settings_written" to ready)
         if (ready > 0) session.note(CoreMessageId.EXT_SETTINGS_READY, ready, target.label)
         fromStore(chosen, installed)
     }
@@ -254,10 +269,26 @@ internal class ExtensionStep(
         }
     }
 
-    private suspend fun fromStore(chosen: List<BrowserExtension>, installed: List<BrowserExtension>) {
+    private fun fromStore(chosen: List<BrowserExtension>, installed: List<BrowserExtension>) =
+        StoreExtensions(session, twins, target).run(chosen, installed)
+
+    private companion object {
+        private const val STORAGE = "storage/default"
+        private const val OLD_DATA = "browser-extension-data"
+        private const val SWITCHES = "profile_ext_"
+    }
+}
+
+/** Extensions that only the store can deliver. The user gets a list with links. */
+internal class StoreExtensions(
+    private val session: TransferSession,
+    private val twins: ExtensionTwins,
+    private val target: BrowserPlace
+) {
+    fun run(chosen: List<BrowserExtension>, installed: List<BrowserExtension>) {
         val missing = chosen.count { ExtensionPlan.find(it, installed, twins) == null }
-        session.show("Extensions: $missing of ${chosen.size} have to come from the store")
-        if (missing == 0) return session.ledger.moved(EXTENSIONS, chosen.size.toLong())
+        session.diary.add(DiaryCode.MERGE, "category" to EXTENSIONS, "chosen" to chosen.size, "installed" to installed.size, "from_store" to missing)
+        if (missing == 0) return session.ledger.moved(EXTENSIONS, 0, there = chosen.size.toLong())
         session.ledger.skipped(EXTENSIONS, FROM_STORE)
         session.note(CoreMessageId.EXT_FROM_STORE, missing, target.label)
     }
@@ -265,9 +296,5 @@ internal class ExtensionStep(
     companion object {
         /** Note in the ledger: the work is done, and now it is the user's turn. */
         const val FROM_STORE = "STORE"
-
-        private const val STORAGE = "storage/default"
-        private const val OLD_DATA = "browser-extension-data"
-        private const val SWITCHES = "profile_ext_"
     }
 }

@@ -5,18 +5,17 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.view.View
+import com.google.android.material.R as M
 
 /**
- * A browser icon cut into a mineral shape.
+ * The real icon of an app in a rounded square, the same on every phone.
  *
- * Adaptive icons bring their own background layer, so the shape can be filled
- * to the edge and can even morph. Old square icons are drawn smaller on a
- * neutral plate instead of being cropped.
+ * Adaptive icons bring their own background, so they fill the square. Old
+ * icons are drawn smaller on a quiet plate instead of being cropped.
  */
 class BrowserIconView @JvmOverloads constructor(
     context: Context,
@@ -25,26 +24,13 @@ class BrowserIconView @JvmOverloads constructor(
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val plate = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
-    private val scratch = Matrix()
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private var source: Drawable? = null
     private var renderedFor = 0
-    private var from = KitShape.COOKIE_4
-    private var progress = 1f
-
-    var shape = KitShape.COOKIE_4
-        private set
-
-    private val morphSpring by lazy(LazyThreadSafetyMode.NONE) {
-        Motion.springValue(context, 0f) {
-            progress = it
-            invalidate()
-        }
-    }
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        plate.color = attrColor(com.google.android.material.R.attr.colorSurfaceContainerHighest)
+        plate.color = attrColor(M.attr.colorSurfaceContainerHighest)
     }
 
     fun setIcon(icon: Drawable?) {
@@ -54,32 +40,40 @@ class BrowserIconView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun morphTo(next: KitShape, animate: Boolean = true) {
-        if (next == shape) return
-        from = shape
-        shape = next
-        if (animate) {
-            morphSpring.snap(0f)
-            morphSpring.to(1f)
-        } else {
-            morphSpring.snap(1f)
-        }
+    /** A chosen icon has a ring, so it needs a little room around it. */
+    override fun setSelected(selected: Boolean) {
+        if (selected != isSelected) renderedFor = 0
+        super.setSelected(selected)
     }
 
     override fun onDraw(canvas: Canvas) {
-        val size = minOf(width, height)
+        val box = minOf(width, height)
+        val gap = if (isSelected) dp(5) else 0
+        val size = box - 2 * gap
         if (size <= 0) return
-        if (renderedFor != size) render(size)
-        KitShape.morph(from, shape).writeTo(path, progress, width / 2f, height / 2f, size.toFloat(), scratch = scratch)
-        canvas.drawPath(path, plate)
-        if (paint.shader != null) canvas.drawPath(path, paint)
+        val left = (width - size) / 2f
+        val top = (height - size) / 2f
+        if (renderedFor != size) {
+            renderedFor = size
+            paint.shader = BitmapShader(
+                BrowserIcons.render(context, source, size), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP
+            ).apply { setLocalMatrix(Matrix().apply { setTranslate(left, top) }) }
+        }
+        val r = size * CORNER
+        canvas.drawRoundRect(left, top, left + size, top + size, r, r, plate)
+        canvas.drawRoundRect(left, top, left + size, top + size, r, r, paint)
+        if (gap > 0) {
+            val half = dp(1f)
+            ring.strokeWidth = half * 2
+            ring.color = attrColor(androidx.appcompat.R.attr.colorPrimary)
+            val l = (width - box) / 2f + half
+            val t = (height - box) / 2f + half
+            canvas.drawRoundRect(l, t, l + box - 2 * half, t + box - 2 * half, r + gap, r + gap, ring)
+        }
     }
 
-    private fun render(size: Int) {
-        renderedFor = size
-        val bitmap = BrowserIcons.render(context, source, size)
-        paint.shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-            setLocalMatrix(Matrix().apply { setTranslate((width - size) / 2f, (height - size) / 2f) })
-        }
+    companion object {
+        /** Corner radius as a share of the size. */
+        const val CORNER = 0.24f
     }
 }

@@ -4,27 +4,6 @@ import com.omersusin.geckorium.core.detect.ProfileMap
 import com.omersusin.geckorium.root.RootHelper
 import java.util.concurrent.ConcurrentHashMap
 
-data class ChromiumProfile(
-    val dataDir: String,
-    val baseDir: String,
-    val profileDir: String
-) {
-    val history: String get() = "$profileDir/History"
-    val bookmarks: String get() = "$profileDir/Bookmarks"
-    val preferences: String get() = "$profileDir/Preferences"
-    val securePreferences: String get() = "$profileDir/Secure Preferences"
-    val networkCookies: String get() = "$profileDir/Network/Cookies"
-    val legacyCookies: String get() = "$profileDir/Cookies"
-}
-
-data class GeckoProfile(
-    val dataDir: String,
-    val filesDir: String,
-    /** Null for browsers that keep only the files of Android Components. */
-    val profileDir: String?,
-    val placesDb: String
-)
-
 /**
  * Where a browser keeps its data. Every answer comes through [RootHelper],
  * because an app cannot look into the private folder of another app.
